@@ -1,6 +1,6 @@
 # FitnessPilot roadmap
 
-Reconciled 2026-11-11 against `main` at `d14ff2b` (preview V15.26.14, PR #102). At that commit `npm test` passes 378 of 378 and `node scripts/verify-preview-assets.mjs` passes.
+Reconciled 2026-12-07 against `main` at [`fcfb807`](https://github.com/ToggleHardestMode/Fitness/commit/fcfb80728bec53ec40857229f33280406456800b) (PR #138). The preview banner is the version authority. See the [dated release-readiness plan](docs/plans/2026-12-07-release-readiness.md) for exact source and draft checkpoints, merge evidence, PR inventory and proposed activation gates. Historical reconciliation: 2026-11-11 at `d14ff2b` (PR #102), with 378/378 tests and asset verification reported passing.
 
 This file is the single place where task status lives. It replaces the 116-row backlog of 2026-11-03. Every old B-number is accounted for in the [ID ledger](#id-ledger); none were renumbered. New items start at B117.
 
@@ -21,7 +21,7 @@ Status words, used once per row and nowhere else:
 | In source | Merged to `main`; CI passed |
 | On device | Owner confirmed it on the iPhone (date given) |
 
-"In source" never implies "On device". That is said here once and not repeated in other documents.
+"In source" never implies "On device". That is said here once and not repeated in other documents. For this reconciliation the twelve corrected rows have confirmed merge records and historical PR-reported passing CI; those runs were not independently reproduced or certified by this audit. The device log remains unchanged. Partial work is described below and in the dated plan, not marked complete.
 
 ## Rules that always apply
 
@@ -41,11 +41,11 @@ Take the first Open row whose "Needs" column is satisfied. Check the code before
 
 | Step | ID | Work | Done when | Needs | Status |
 |---|---|---|---|---|---|
-| 1.1 | B117, B102 | Cut `README.md` to: what the app is, links, install, backup, development. Remove every hard-coded version number and "historical status" paragraph from the README; point to the banner in the app instead. Move the release notes in `preview-v101/README.md` to `CHANGELOG.md`. | No document other than `CHANGELOG.md` names a preview version. README is under 80 lines. | — | PR #106 |
-| 1.2 | B096, B098, B099 | Extend `qa/seeded-browser/` to cover, with synthetic data in disposable browser contexts: save a set in Train and see the rest timer; plain JSON backup restored into a clean context with equal records; encrypted two-store backup restored into a clean context; wrong passphrase and corrupted file rejected; page reload while offline; a cache-name change keeps `localStorage`. Add a second CI job that runs it. | The job is green on the pull request and fails if any flow is broken on purpose (show one such failure in the PR description). | — | PR #107 |
-| 1.3 | B124 | Bring in `qa/seeded-browser/mobile_ui.py` from draft pull request #91 (6 views × 3 widths, full-page screenshots plus an overflow and off-screen-control report). Add a comparison to the browser job: capture the pull-request build and `main` in the same run and report changed pixels per screen. Images are CI artifacts only; none are committed. | The job reports changed pixels and overflow per screen. Refactor PRs must report zero changed pixels. | 1.2 | PR #91 |
-| 1.4 | B103 | Start from draft pull request #93 (operator-timed 30-set baseline): rebase it, keep its protocol, and add a scripted run that logs 30 synthetic sets through the Train screen. Record taps, corrections and elapsed time in `docs/qa/logging-baseline.md`. | Baseline file exists with the commit it was measured on. | 1.2 | PR #93 |
-| 1.5 | B125 | Start from draft pull request #100 (QA checklist rebase). Rewrite `preview-v101/qa-checklist.js` so its checks are exactly steps O1–O11 below. Read the version from the banner instead of the hard-coded `V15.15.3`. | `qa.html` shows the eleven steps and exports the report. | — | PR #108 |
+| 1.1 | B117, B102 | Cut `README.md` to: what the app is, links, install, backup, development. Remove every hard-coded version number and "historical status" paragraph from the README; point to the banner in the app instead. Move the release notes in `preview-v101/README.md` to `CHANGELOG.md`. | No document other than `CHANGELOG.md` names a preview version. README is under 80 lines. | — | In source |
+| 1.2 | B096, B098, B099 | Extend `qa/seeded-browser/` to cover, with synthetic data in disposable browser contexts: save a set in Train and see the rest timer; plain JSON backup restored into a clean context with equal records; encrypted two-store backup restored into a clean context; wrong passphrase and corrupted file rejected; page reload while offline; a cache-name change keeps `localStorage`. Add a second CI job that runs it. | The job is green on the pull request and fails if any flow is broken on purpose (show one such failure in the PR description). | — | In source |
+| 1.3 | B124 | Bring in `qa/seeded-browser/mobile_ui.py` from draft pull request #91 (6 views × 3 widths, full-page screenshots plus an overflow and off-screen-control report). Add a comparison to the browser job: capture the pull-request build and `main` in the same run and report changed pixels per screen. Images are CI artifacts only; none are committed. | The job reports changed pixels and overflow per screen. Refactor PRs must report zero changed pixels. | 1.2 | In source |
+| 1.4 | B103 | Start from draft pull request #93 (operator-timed 30-set baseline): rebase it, keep its protocol, and add a scripted run that logs 30 synthetic sets through the Train screen. Record taps, corrections and elapsed time in `docs/qa/logging-baseline.md`. | Baseline file exists with the commit it was measured on. | 1.2 | In source |
+| 1.5 | B125 | Start from draft pull request #100 (QA checklist rebase). Rewrite `preview-v101/qa-checklist.js` so its checks are exactly steps O1–O11 below. Read the version from the banner instead of the hard-coded `V15.15.3`. | `qa.html` shows the eleven steps and exports the report. | — | In source |
 
 ### Stage 2 — make the code cheap to change
 
@@ -53,11 +53,11 @@ No behaviour change in this stage. Every pull request must show zero changed pix
 
 | Step | ID | Work | Done when | Needs | Status |
 |---|---|---|---|---|---|
-| 2.1 | B118 | One shared `html.js` exporting `esc`. Remove the copies in `app.js`, `food-diary-chart.js`, `strength-journey-visual.js`, `exercise-clearance-ui.js`, `exercise-equivalence-ui.js`, `manual-progression-ui.js`, `return-training-ui.js`. The last one does not escape `'`; the shared one must. | One definition; a test covers all five characters. | 1.2 | PR #114 |
-| 2.2 | B119 | Split `preview-v101/app.js` (97 KB, lines up to 2,400 characters) into `state.js` (load/save), `dashboard-view.js`, `train-view.js`, `plan-view.js`, `tools-view.js` and `actions.js` (the click handler). One pull request per file moved. Moved code is reformatted to lines of 140 characters or fewer. | `app.js` is under 150 lines and only wires modules together. | 2.1, 1.3 | PR #121 |
-| 2.3 | B120 | Merge the 19 stylesheets loaded by `index.html` into `tokens.css`, `base.css`, `components.css`, `pages.css` and `theme.css`. One pull request per target file. | `index.html` loads five stylesheets; no file is named after a version. | 1.3 | PR #126 |
-| 2.4 | B121 | 18 test files read source text and match strings. As each module is touched in 2.2 and 2.3, replace those assertions with tests of behaviour that protect the same guarantee. | Each replaced assertion has a `Behaviour change` note (new rule: unchanged) as the permissions record requires. No rule is dropped. | with 2.2, 2.3 | PR #127 |
-| 2.5 | B122 | `manual-progression-ui.js` and `metric-selectors.js` are imported only by tests. For each: wire it into the app if a queue item needs it (see 4.4), otherwise delete it with its tests and cache entry. | No module in `preview-v101/` is unused by the app. | 2.2 | PR #128 |
+| 2.1 | B118 | One shared `html.js` exporting `esc`. Remove the copies in `app.js`, `food-diary-chart.js`, `strength-journey-visual.js`, `exercise-clearance-ui.js`, `exercise-equivalence-ui.js`, `manual-progression-ui.js`, `return-training-ui.js`. The last one does not escape `'`; the shared one must. | One definition; a test covers all five characters. | 1.2 | In source |
+| 2.2 | B119 | Split `preview-v101/app.js` (97 KB, lines up to 2,400 characters) into `state.js` (load/save), `dashboard-view.js`, `train-view.js`, `plan-view.js`, `tools-view.js` and `actions.js` (the click handler). One pull request per file moved. Moved code is reformatted to lines of 140 characters or fewer. | `app.js` is under 150 lines and only wires modules together. | 2.1, 1.3 | In source |
+| 2.3 | B120 | Merge the 19 stylesheets loaded by `index.html` into `tokens.css`, `base.css`, `components.css`, `pages.css` and `theme.css`. One pull request per target file. | `index.html` loads five stylesheets; no file is named after a version. | 1.3 | In source |
+| 2.4 | B121 | 18 test files read source text and match strings. As each module is touched in 2.2 and 2.3, replace those assertions with tests of behaviour that protect the same guarantee. | Each replaced assertion has a `Behaviour change` note (new rule: unchanged) as the permissions record requires. No rule is dropped. | with 2.2, 2.3 | In source |
+| 2.5 | B122 | `manual-progression-ui.js` and `metric-selectors.js` are imported only by tests. For each: wire it into the app if a queue item needs it (see 4.4), otherwise delete it with its tests and cache entry. | No module in `preview-v101/` is unused by the app. | 2.2 | In source |
 
 ### Stage 3 — faster daily logging
 
@@ -78,9 +78,9 @@ Starts after step 1.4 and after the owner's iPhone session (findings from it go 
 
 | Step | ID | Work | Done when | Needs | Status |
 |---|---|---|---|---|---|
-| 4.1 | B077, B094 | Pull request #61 (food missing-versus-zero logic) is open as a draft on 2026-11-11. Rebase it onto `main`, run the checks, and report conflicts for owner review. | #61 is rebased with checks reported, or closed by the owner. | — | PR #61 |
-| 4.2 | B112 | The Dashboard overlap panel only knows V10.2. Load `templates/V10.3_Overlap_Coefficients.csv` data for V10.3 plans (direct 1, secondary 0.5). Custom exercises get no inherited coefficients. | Weekly dose for a V10.3 fixture matches a hand-worked table in the test. | 2.2 | PR #129 |
-| 4.3 | B105 | Calendar export: event UIDs are derived from weekday and workout, not from the export time, so re-importing updates instead of duplicating. | Two exports a day apart give identical UIDs (test). | — | Open |
+| 4.1 | B077, B094 | Pull request #61 (food missing-versus-zero logic) is open as a draft on 2026-11-11. Rebase it onto `main`, run the checks, and report conflicts for owner review. | #61 is rebased with checks reported, or closed by the owner. | — | In source |
+| 4.2 | B112 | The Dashboard overlap panel only knows V10.2. Load `templates/V10.3_Overlap_Coefficients.csv` data for V10.3 plans (direct 1, secondary 0.5). Custom exercises get no inherited coefficients. | Weekly dose for a V10.3 fixture matches a hand-worked table in the test. | 2.2 | In source |
+| 4.3 | B105 | Calendar export: event UIDs are derived from weekday and workout, not from the export time, so re-importing updates instead of duplicating. | Two exports a day apart give identical UIDs (test). | — | PR #109 |
 | 4.4 | B068, B069 | Show the metric dictionary on the Dashboard: each number has a "how is this counted" disclosure with direct and indirect set maths, and missing inputs are shown as missing. | Uses `metric-selectors.js` (ties to 2.5). | 2.2 | Open |
 | 4.5 | B064 | A plain `export.html` page with no dependency on `app.js` that downloads the raw contents of both storage keys as one JSON file. | Works in the browser job with `app.js` deleted from the served folder. | 1.2 | Open |
 | 4.6 | B113 | Pulldown logging units. | — | Owner decision D2 | Blocked |
@@ -91,6 +91,14 @@ Starts after step 1.4 and after the owner's iPhone session (findings from it go 
 | Step | ID | Work | Done when | Needs | Status |
 |---|---|---|---|---|---|
 | 5.1 | B101, B123 | Root `index.html` becomes a short page linking to `preview-v101/`; old root app files move to `archive/root-app/`. The preview URL, storage keys and cache scope do not change. These are production files: the agent lists them and asks, and makes no branch or commit before the owner's explicit production approval. Follow the release gates in `docs/decisions/2026-11-05-roadmap-owner-decisions.md`. | Gate list ticked or marked not applicable in the pull request. | Owner decision D3, production approval, O1–O9 passed | Blocked |
+
+### Reconciliation notes (2026-12-07)
+
+- 12 of 26 queue rows have merged implementations (historical checks reported; no fresh CI certification). Stage 1.4's human timing is still pending. Stage 3 is gated by the owner iPhone session.
+- 3.1 has the compact Today entry from #136, but the two-tap acceptance criterion remains to be established. 3.8 has separate plan and completed CSV paths, including #138 batch import; its complete UX acceptance remains open. 4.4 has the metric engine (#133–#135), not every calculation disclosure. Keep these rows Open; do not repeat work already present.
+- 4.3 is the existing draft #109, not merged. D1–D4 and the original stage 5 production gate remain unchanged.
+- Issue #110 (proposed B126 maintenance research) and draft #111 remain planning-only; this reconciliation does not register a new active task or unpark B070/B071. The ledger proposals #141–#152 are fixture-only, not an approved live architecture rollout or additional active queue.
+- Next action: reproduce the exact main and candidate baselines (read-only checks), then obtain owner device evidence. Existing queue order remains authoritative; see the dated plan for conditional next tasks and proposed integration gates.
 
 ## Owner checklist
 
@@ -154,7 +162,7 @@ Where every old number went.
 | Closed by owner decision | B035, B055, B056, B057, B058, B059, B082 |
 | New in this revision | B117 docs reconcile, B118 shared escape helper, B119 split `app.js`, B120 merge stylesheets, B121 behaviour tests, B122 unused modules, B123 retire root app, B124 screenshot comparison, B125 device checklist page |
 
-Open pull requests on 2026-11-11 that are not queue steps: #95 (V10.4 exercise amendment, draft) and #103 (food barcode/OCR research notes). Both wait for the owner; an agent does not build on them.
+Open pull requests on 2026-11-11 that are not queue steps: #95 (V10.4 exercise amendment, draft) and #103 (food barcode/OCR research notes). Both wait for the owner; an agent does not build on them. The [2026-12-07 PR inventory](docs/plans/2026-12-07-release-readiness.md#open-pull-requests-and-issue) supersedes this historical snapshot for current inventory only.
 
 Shipped since the last revision without a backlog number: return-to-training stages and coverage-first mode (F-093), Food Diary CSV import, backup reminder with persistent-storage control (#89), seeded browser smoke (#59).
 
