@@ -2357,6 +2357,16 @@ Keep chart labels readable and preserve real controls / saved-set behavior. */
 .vt ol { padding-left: 24px; }
 .vt .field { width: 100%; min-width: 0; }
 .vt table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.vt th, .vt td { font-size: .85rem; padding: 8px 5px; border-bottom: 1px solid rgba(199,172,117,.22); text-align: right; white-space: nowrap; }
+.vt th, .vt td { font-size: .85rem; padding: 8px 3px; border-bottom: 1px solid rgba(199,172,117,.22); text-align: right; white-space: nowrap; }
 .vt th:first-child { text-align: left; }
 .vt tbody tr:nth-child(-n+3) { background: rgba(199,172,117,.08); }
+.vt-priorities { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.vt-priorities div { padding: 9px 5px; border: 1px solid rgba(199,172,117,.3); border-radius: 8px; text-align: center; }
+.vt-priorities span { display: block; font-size: .76rem; margin-bottom: 6px; }
+.vt-priorities strong { font-variant-numeric: tabular-nums; }
+.vt ul { padding-left: 18px; }
+.vt td small { display: block; font-size: .75rem; opacity: .85; }
+@media (max-width: 380px) {
+  .vt th, .vt td { font-size: .78rem; }
+  .vt th:first-child { white-space: normal; overflow-wrap: normal; }
+}

@@ -14,7 +14,7 @@ const ptReview = (template, exercise) =>
 const concern = row => row.severity !== 0 || row.tingling !== false ||
   row.numbness !== false || row.location !== "none" || row.functionChange !== "none";
 
-function responseStatus(state, date, templateId, exerciseIndex) {
+export function responseStatus(state, date, templateId, exerciseIndex) {
   const rows = (state.symptomLogs || []).filter(row => row.date === date &&
     (row.templateId == null || (row.templateId === templateId &&
     (row.exerciseIndex == null || row.exerciseIndex === exerciseIndex))));

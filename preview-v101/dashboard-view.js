@@ -1,3 +1,4 @@
+import { taperReview } from './taper-review-ui.js';
 import { workoutBackupStatus } from './backup-reminder.js';
 import { addDays, bestSets, DAYS, weekdayOf, weeklyStats } from './core.js';
 import { dashboardWalkerBanner } from './dashboard-walker.js';
@@ -185,6 +186,7 @@ export function dashboardView(state, selection, helpers, storage) {
     `<button type="button" class="btn secondary small-btn" data-action="week-next">Next week →</button></div>
   ${weeklyInsightsMarkup(snapshot, insights, fmt)}` +
     `${workoutCard(state, nextDay, helpers)}` +
+    `${taperReview(state, s.dates[0], today())}` +
     `${backupReminderCard(storage, today)}` +
     `${strengthDashboard(state, strengthJourneyIndex, { today: today(), metric: strengthViewMetric, range: strengthHistoryFilter })}` +
     `${dashboardWalkerBanner(walkerDataUrl)}${gildedSummary(analysis, lifetimeTrainingSets(state), s.dates, helpers)}` +

@@ -177,6 +177,7 @@ def check_taper(context, base, errors):
     page.get_by_text("Compare weekly volume and overlap", exact=True).click()
     page.locator("#vt-extra").select_option("0")
     assert "Lats 8 → 9" in page.locator("#vt-impact").inner_text()
+    assert page.locator("#vt-impact .v102-overlap-scroll").evaluate("el => el.scrollWidth <= el.clientWidth + 2")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2")
     add = page.locator('[data-action="vt-add"]')
     page.once("dialog", lambda dialog: dialog.dismiss())
@@ -201,6 +202,34 @@ def check_taper(context, base, errors):
     page.locator("#active-workout").select_option(saved["templates"][-2]["id"])
     assert "upper ribs" in page.locator(".codex-log-panel h2").first.inner_text()
     assert get_store(page, WORKOUT_KEY) == saved
+
+    # Three weekly visits to one lift, plus a day with unrelated history in the fixture.
+    demo = {**saved, "assignments": {"0": saved["templates"][-4]["id"], "3": saved["templates"][-2]["id"]},
+            "logs": list(saved["logs"])}
+    for date in ("2026-11-02", "2026-11-09", "2026-11-16"):
+        for n in (1, 2):
+            demo["logs"].append({"id": f"row-{date}-{n}", "date": date, "templateId": demo["assignments"]["0"],
+                                 "exerciseIndex": 0, "set": n, "reps": 10, "kg": 14, "rest": 150,
+                                 "rpe": 8, "technique": "controlled"})
+    set_seed(page, {WORKOUT_KEY: demo})
+    page.reload(wait_until="domcontentloaded")
+    page.locator("[data-action=week-latest]").click()
+    review = page.locator("#vt-week")
+    review.locator(":scope > summary").click()
+    for summary in review.locator("details > summary").all():
+        summary.click()
+    assert "Possible plateau" in review.inner_text()
+    assert "Journal incomplete" in review.inner_text()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2")
+    cells = review.get_by_role("row", name="Lats", exact=False).get_by_role("cell")
+    assert cells.first.inner_text() == "8"
+    assert cells.locator("strong").all_text_contents() == ["8", "2"]
+    assert cells.locator("small").all_text_contents() == ["8 + 0", "2 + 0"]
+    assert review.locator(".v102-overlap-scroll").evaluate("el => el.scrollWidth <= el.clientWidth + 2")
+    page.locator("[data-action=week-prev]").click()
+    assert "0 possible plateaus" in review.inner_text()
+    assert get_store(page, WORKOUT_KEY) == demo
+    assert get_store(page, FOOD_KEY) == fixtures[FOOD_KEY]
 
 
 def check_batch_csv(context, base, errors):
