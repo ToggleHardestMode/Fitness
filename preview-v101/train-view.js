@@ -6,6 +6,7 @@ import { effortHint, effortQuickLabel } from './floating-rest.js';
 import { QUICK_RPE } from './focus-quick-entry.js';
 import { esc } from './html.js';
 import { repeatLastSessionSet } from './quick-repeat.js';
+import { recommendNextExercise } from './strength-journey.js';
 import { strengthNextSession, strengthWorkoutDay } from './strength-journey-ui.js';
 import { symptomPanel } from './symptom-ui.js';
 
@@ -44,13 +45,18 @@ function completedCsvPanel(pending, selected, fmt) {
     preview + '</section>';
 }
 
-function setFieldsMarkup(ex, current, previous, focusMode, focusSet) {
+function setFieldsMarkup(ex, current, previous, focusMode, focusSet, plan) {
   const visibleSetIndices = focusMode ? [focusSet] : Array.from({ length: ex.sets }, (_, i) => i);
   return visibleSetIndices.map(i => {
     const old = current.find(l => l.set === i + 1);
     const prior = previous.find(l => l.set === i + 1);
     const target = ex.setTargets?.[i] ?? { min: ex.min, max: ex.max };
     const unit = ex.repUnit === 'seconds_per_side' ? 'seconds per side' : 'reps';
+    const goal = plan.targets.find(row => row.set === i + 1);
+    const reference = !focusMode && !old && prior ? `Last · ${esc(prior.kg)} kg × ${esc(prior.reps)} ${unit}` : '';
+    const suggestion = goal && !old && ['rep', 'load'].includes(plan.status)
+      ? `Suggested · ${esc(goal.kg)} kg × ${esc(goal.reps)} reps` : '';
+    const context = [reference, suggestion].filter(Boolean).join(' · ');
     const completion = focusMode
       ? `<span class="v152-set-status">${old ? 'Saved' : 'New'}</span>`
       : `<input class="tick" type="checkbox" name="done${i}" aria-label="Mark set ${i + 1} complete" ${old ? 'checked' : ''}>`;
@@ -62,6 +68,7 @@ function setFieldsMarkup(ex, current, previous, focusMode, focusSet) {
       `aria-label="Set ${i + 1} ${unit}" value="${esc(old?.reps ?? prior?.reps ?? '')}">` +
       `<input class="field" inputmode="decimal" type="number" min="1" max="10" step="0.5" name="rpe${i}" ` +
       `aria-label="Set ${i + 1} effort score 1 to 10 (RPE)" value="${esc(old?.rpe ?? '')}">${completion}</div>` +
+      (context ? `<p class="set-reference">${context}</p>` : '') +
       `<select class="field" data-rir="${i}" aria-label="Set ${i + 1} clean reps left (RIR)">` +
       `<option value="" disabled selected>Set ${i + 1} · Clean reps left? (RIR)</option>` +
       '<option value="4+">4+ left · Easy (RPE 6)</option><option value="3">3 left · Moderate (RPE 7)</option>' +
@@ -96,9 +103,10 @@ function focusControls(state, selection, ex, current, previous) {
     ? 'Saved today — values below are editable.'
     : selectedPrior
       ? `Previous: ${esc(selectedPrior.kg)} kg × ${esc(selectedPrior.reps)} ${unit} (${esc(selectedPrior.date)}). Review before saving.`
-      : 'No earlier set recorded. Enter actual values before saving.';
+      : '';
   const intro = `<div class="v152-focus-header"><strong>Set ${focusSet + 1} of ${ex.sets}</strong>` +
-    `<span>${selectedOld ? 'Editing a saved set' : 'Not logged yet'}</span></div><p class="v152-history">${history}</p>`;
+    `<span>${selectedOld ? 'Editing a saved set' : 'Not logged yet'}</span></div>` +
+    (history ? `<p class="v152-history">${history}</p>` : '');
   const navigation = '<div class="v152-set-navigation">' +
     `<button class="btn secondary small-btn" data-focus-set="${focusSet - 1}" type="button" ` +
     `${focusSet === 0 ? 'disabled' : ''}>← Previous set</button>` +
@@ -116,15 +124,11 @@ function logForm(ex, current, fields, focus) {
   const headers = '<div class="log-grid"><span class="micro">SET</span><span class="micro">KG</span>' +
     `<span class="micro">${ex.repUnit === 'seconds_per_side' ? 'SEC/SIDE' : 'REPS'}</span>` +
     '<span class="micro">EFFORT</span><span class="micro">✓</span></div>';
-  const standardHint = '<p class="hint" style="margin-top:10px">Check the sets you completed. ' +
+  const standardHint = '<p class="hint">Check the sets you completed. ' +
     'Saving updates existing checked sets for this day, not historical sets. Use 0 kg for unweighted movements.</p>';
   return `<form id="sets-form">${focus?.intro ?? ''}${headers}${fields}` +
     `<p class="fp-effort-help"><strong>How hard did it feel?</strong> ${esc(effortHint)}</p>` +
     `${focus?.repeatButton ?? ''}${focus?.quickControls ?? ''}<div class="divider"></div>` +
-    '<div class="metrics-grid"><label><span class="form-label">Rest (seconds)</span>' +
-    '<input class="field" type="number" min="0" max="600" inputmode="numeric" name="rest" ' +
-    `value="${current[0]?.rest ?? ex.rest}"></label><label><span class="form-label">Tempo (optional)</span>` +
-    `<input class="field" name="tempo" maxlength="40" placeholder="e.g. 3-1-1" value="${esc(current[0]?.tempo ?? '')}"></label></div>` +
     '<div class="metrics-grid"><label><span class="form-label">How did this exercise feel?</span>' +
     '<select class="field" name="difficulty">' + keep + '<option value="">Not rated</option>' +
     `<option value="too_easy" ${feedback?.difficulty === 'too_easy' ? 'selected' : ''}>Too easy</option>` +
@@ -135,9 +139,14 @@ function logForm(ex, current, fields, focus) {
     `<option value="controlled" ${feedback?.technique === 'controlled' ? 'selected' : ''}>Controlled</option>` +
     `<option value="unstable" ${feedback?.technique === 'unstable' ? 'selected' : ''}>Unstable</option></select></label></div>` +
     '<p class="hint">Feedback applies to each set you save now. Choose clean reps left to fill effort, or leave it blank if unsure. Increases require controlled technique.</p>' +
+    '<details class="train-details"><summary>Rest, tempo and session note</summary>' +
+    '<div class="metrics-grid"><label><span class="form-label">Rest (seconds)</span>' +
+    '<input class="field" type="number" min="0" max="600" inputmode="numeric" name="rest" ' +
+    `value="${current[0]?.rest ?? ex.rest}"></label><label><span class="form-label">Tempo (optional)</span>` +
+    `<input class="field" name="tempo" maxlength="40" placeholder="e.g. 3-1-1" value="${esc(current[0]?.tempo ?? '')}"></label></div>` +
     '<label><span class="form-label">Session note (optional)</span>' +
     '<input class="field" name="notes" maxlength="250" placeholder="How did this movement feel?" ' +
-    `value="${esc(current[0]?.notes ?? '')}"></label><div class="form-actions">` +
+    `value="${esc(current[0]?.notes ?? '')}"></label></details><div class="form-actions">` +
     `<button class="btn" type="submit">${focus ? 'Save this set' : 'Save checked sets'}</button>` +
     `<button class="btn secondary" data-rest="${ex.rest}" type="button">Rest ${ex.rest}s · floating timer</button></div>` +
     `${focus ? focus.navigation : standardHint}</form>`;
@@ -149,7 +158,10 @@ function exerciseMarkup(state, selection, { rangeSummary, isPTReview, today }) {
   const matchingExercise = l => l.templateId === selected && l.exerciseIndex === chosenExercise;
   const current = state.logs.filter(l => l.date === activeDate && matchingExercise(l));
   const previous = state.logs.filter(l => l.date < activeDate && matchingExercise(l)).sort((a, b) => b.date.localeCompare(a.date));
-  const fields = setFieldsMarkup(ex, current, previous, focusMode, focusSet);
+  const exerciseSelection = { templateId: selected, exerciseIndex: chosenExercise };
+  const choice = { date: activeDate, ...exerciseSelection };
+  const plan = recommendNextExercise(state, choice);
+  const fields = setFieldsMarkup(ex, current, previous, focusMode, focusSet, plan);
   const focus = focusMode ? focusControls(state, selection, ex, current, previous) : null;
   const exList = workout.exercises.map((e, i) => {
     const done = state.logs.filter(l => l.date === activeDate && l.templateId === selected && l.exerciseIndex === i).length;
@@ -168,32 +180,36 @@ function exerciseMarkup(state, selection, { rangeSummary, isPTReview, today }) {
       'Seek the recommended professional review.</div>'
     : '';
   const displayUnit = ex.repUnit === 'seconds_per_side' ? 'seconds/side' : 'reps';
-  const exerciseSelection = { templateId: selected, exerciseIndex: chosenExercise };
-  return '<div class="section-label"><h2>Exercises</h2><span>Tap to record</span></div>' +
-    '<div class="exercise-layout"><div class="stack codex-exercises" aria-label="Choose exercise">' +
-    `${picker}</div><div class="card codex-log-panel"><div class="card-head"><div><div class="eyebrow">LOG YOUR SETS</div>` +
-    `<h2 style="margin-top:5px">${esc(ex.name)}</h2><p>${ex.sets} sets · ${esc(rangeSummary(ex))} ${displayUnit} · ${ex.rest}s rest</p>` +
+  const caution = ['pt-review', 'symptom-review', 'hold'].includes(plan.status)
+    ? `<p class="notice warn">${esc(plan.reason)}</p>` : '';
+  const active = activeSetsLabel(state, selected, chosenExercise);
+  return '<div class="exercise-layout"><div class="stack codex-exercises" aria-label="Choose exercise">' +
+    `${picker}</div><div class="card codex-log-panel"><div class="card-head"><div>` +
+    `<h2>${esc(ex.name)}</h2><p>${ex.sets} sets · ${esc(rangeSummary(ex))} ${displayUnit} · ${ex.rest}s rest</p>` +
     `</div><span class="badge">${esc(ex.muscle).toUpperCase()}</span></div>
     ${review}
-    ${workout.sourceVersion ? `<div class="hint">Source: ${esc(workout.sourceVersion)}</div>` : ''}
-    ${workout.equipmentNote ? `<div class="hint"><strong>Equipment:</strong> ${esc(workout.equipmentNote)}</div>` : ''}
-    ${ex.sourceNote ? `<div class="notice"><strong>Exercise instructions:</strong> ${esc(ex.sourceNote)}</div>` : ''}
-    ${strengthNextSession(state, { date: activeDate, ...exerciseSelection })}
-    ${equivalencePanel(state, exerciseSelection)}
-    ${clearancePanel(state, { ...exerciseSelection, date: activeDate, today: today() })}
+    ${clearancePanel(state, { ...choice, today: today() })}
+    ${caution}
+    ${active ? `<p class="notice">${esc(active)}</p>` : ''}
+    ${workout.equipmentNote ? `<p class="train-equipment">${esc(workout.equipmentNote)}</p>` : ''}
+    ${ex.sourceNote ? `<p class="train-cue">${esc(ex.sourceNote)}</p>` : ''}
+    ${logForm(ex, current, fields, focus)}
     ${activeSetsPanel(state, exerciseSelection)}
-    ${logForm(ex, current, fields, focus)}</div></div>`;
+    ${strengthNextSession(state, choice, plan)}
+    ${equivalencePanel(state, exerciseSelection)}
+    ${workout.sourceVersion ? `<p class="hint">Source: ${esc(workout.sourceVersion)}</p>` : ''}</div></div>`;
 }
 
-function workoutSummary(state, { workout, activeDate, selected, day }) {
+function workoutSummary(state, { workout, activeDate, selected, focusMode }) {
   const logged = state.logs.filter(l => l.date === activeDate && l.templateId === selected).length;
   const planned = workout.exercises.reduce((n, e) => n + e.sets, 0);
   const progress = Math.min(100, Math.round(logged / planned * 100));
-  return '<section class="codex-session"><div class="codex-session-heading"><div>' +
-    `<div class="eyebrow">CURRENT WORKOUT · ${DAY_NAMES[day]}</div><h2>${esc(workout.name)}</h2></div>` +
-    `<div class="codex-count"><strong>${logged} / ${planned}</strong><div>sets logged</div></div></div>` +
-    `<div class="progress-track"><div class="progress-fill" style="width:${progress}%"></div></div>` +
-    '<p class="hint">Saved working sets only. No clinical clearance is implied.</p></section>';
+  return `<section class="codex-session train-progress" aria-label="Current workout">
+    <div class="train-session-line"><strong>${logged} / ${planned} sets logged</strong>
+    <button type="button" class="btn secondary" data-action="focus-toggle" aria-pressed="${focusMode}">
+    ${focusMode ? 'Use standard logging' : 'Try Focus Mode'}</button></div>
+    <div class="progress-track"><div class="progress-fill" data-progress-percent="${progress}"></div></div>
+    </section>`;
 }
 
 function metricsForm(metrics) {
@@ -213,33 +229,26 @@ function metricsForm(metrics) {
 }
 
 export function trainView(state, selection, helpers) {
-  const { workout, activeDate, selected, day, focusMode, pendingCompletedCsv } = selection;
-  const { fmt, nice, shellHeading, heading } = helpers;
+  const { workout, activeDate, selected, day, pendingCompletedCsv } = selection;
+  const { fmt, nice } = helpers;
   const options = '<option value="">Select a workout</option>' + state.templates.map(t =>
     `<option value="${esc(t.id)}" ${t.id === selected ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
   const metrics = state.metrics.find(m => m.date === activeDate) || {};
   const exercises = workout ? exerciseMarkup(state, selection, helpers)
-    : `<div class="card empty"><strong>${state.templates.length ? 'No workout selected' : 'No templates yet'}</strong>` +
-      (state.templates.length
-        ? 'Choose any workout above or assign a day in Plan.'
-        : 'Go to Dashboard and load the example plan, or import your own CSV in Plan.') + '</div>';
-  const mode = workout
-    ? '<div class="v152-mode-toggle"><button type="button" class="btn secondary small-btn" data-action="focus-toggle" ' +
-      `aria-pressed="${focusMode}">${focusMode ? 'Use standard logging' : 'Try Focus Mode'}</button>` +
-      `<span>${focusMode ? 'One set at a time, with editable values' : 'Standard log — multiple sets at once'}</span></div>`
-    : '';
+    : `<div class="card empty"><strong>${state.templates.length ? 'No workout selected' : 'No templates yet'}</strong>
+      <p>${state.templates.length ? 'Choose a workout above or assign a day in Plan.' :
+        'Add a workout in Plan, then return here to log your first set.'}</p>
+      <button class="btn" type="button" data-page="plan">Open Plan →</button></div>`;
   const daySets = state.logs.filter(l => l.date === activeDate).length;
-  const title = heading('TRAINING', 'One set at a time', 'Choose an exercise, record your completed sets, then rest before the next one.');
-  return `${shellHeading()}${title}
-  <div class="card"><div class="two-panels"><label><span class="form-label" style="margin-top:0">Workout date</span>` +
-    `<input class="field" type="date" id="active-date" value="${activeDate}"></label>` +
-    '<label><span class="form-label" style="margin-top:0">Workout for this date</span>' +
-    `<select class="field" id="active-workout">${options}</select></label></div>` +
-    `<div class="inline-meta"><span class="dot"></span>${DAY_NAMES[day]} · ${daySets} set(s) saved</div></div>
-  ${completedCsvPanel(pendingCompletedCsv, selected, fmt)}
-  ${workout ? workoutSummary(state, selection) : ''}
-  ${mode}
-  ${workout ? strengthWorkoutDay(state, { templateId: selected, date: activeDate }) : ''}
-  ${exercises}<div class="section-label"><h2>Daily check-in</h2><span>${nice(activeDate)}</span></div>` +
-    `${metricsForm(metrics)}${symptomPanel(activeDate, state, selected)}`;
+  return `<div class="train-selectors">
+    <div><h1>Train</h1><span>${DAY_NAMES[day]} · ${daySets} ${daySets === 1 ? 'set' : 'sets'} saved</span></div>
+    <input class="field" type="date" id="active-date" aria-label="Workout date" value="${activeDate}">
+    <select class="field" id="active-workout" aria-label="Workout for this date">${options}</select></div>
+    ${workout ? workoutSummary(state, selection) : ''}
+    ${exercises}
+    ${workout ? '<p class="hint">Saved working sets only. No clinical clearance is implied.</p>' : ''}
+    ${workout ? strengthWorkoutDay(state, { templateId: selected, date: activeDate }) : ''}
+    ${completedCsvPanel(pendingCompletedCsv, selected, fmt)}
+    <div class="section-label"><h2>Daily check-in</h2><span>${nice(activeDate)}</span></div>
+    ${metricsForm(metrics)}${symptomPanel(activeDate, state, selected)}`;
 }

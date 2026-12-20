@@ -230,6 +230,83 @@ def check_taper(context, base, errors):
     assert "0 possible plateaus" in review.inner_text()
     assert get_store(page, WORKOUT_KEY) == demo
     assert get_store(page, FOOD_KEY) == fixtures[FOOD_KEY]
+    check_preview_audit(page, saved)
+
+
+def check_preview_audit(page, saved):
+    def assert_fill(selector, percent):
+        fill, track = page.locator(selector).evaluate(
+            "el => [el.getBoundingClientRect().width, el.parentElement.clientWidth]")
+        assert track > 0 and abs(fill - track * percent / 100) <= 1, (selector, percent, fill, track)
+
+    seed = {**saved, "logs": [], "metrics": []}
+    page.clock.set_fixed_time("2026-11-01T12:00:00")
+    page.emulate_media(reduced_motion="reduce")
+    set_seed(page, {WORKOUT_KEY: seed})
+    page.reload(wait_until="domcontentloaded")
+    assert_fill(".v151-milestone-fill", 0)
+    # The fixture has diary entries on three of the seven selected days and no weigh-ins.
+    assert_fill('.fp-evidence-row:has-text("Food diary dates") .fp-evidence-track > span', 43)
+    assert_fill('.fp-evidence-row:has-text("Weigh-ins") .fp-evidence-track > span', 0)
+
+    go(page, "train")
+    upper_b = saved["templates"][-2]
+    assert "Upper B" in upper_b["name"]
+    page.evaluate("window.scrollTo(0, 0)")
+    page.locator("#active-workout").select_option(upper_b["id"])
+    assert page.locator('[data-action="focus-toggle"]').get_attribute("aria-pressed") == "false"
+    page.wait_for_function("""() => {
+        const kg = document.querySelector('#sets-form [name=kg0]').getBoundingClientRect();
+        const tabs = document.querySelector('nav.bottom-tabs').getBoundingClientRect();
+        return kg.top >= 0 && kg.height > 0 && kg.bottom <= tabs.top;
+    }""")
+    assert_fill(".codex-session .progress-fill", 0)
+    assert page.locator("#fp-rest-toggle").evaluate("""timer =>
+        timer.getBoundingClientRect().bottom <= document.querySelector('.preview-banner').getBoundingClientRect().bottom
+    """)
+
+    dialogs = []
+    accept = False
+    def discard(dialog):
+        dialogs.append((dialog.type, dialog.message))
+        if accept:
+            dialog.accept()
+        else:
+            dialog.dismiss()
+
+    page.on("dialog", discard)
+    first, second = (page.locator(f'[data-exercise="{i}"]') for i in (0, 1))
+    kg, reps = (page.locator(f'#sets-form [name="{name}"]') for name in ("kg0", "reps0"))
+    second.click()
+    assert "active" in second.get_attribute("class").split()
+    go(page, "plan")
+    assert page.locator("#schedule-form").is_visible() and not dialogs
+    go(page, "train")
+    first.click()
+    kg.fill("19")
+    second.click()
+    assert kg.input_value() == "19" and "active" in first.get_attribute("class").split()
+    accept = True
+    second.click()
+    assert "active" in second.get_attribute("class").split()
+    reps.fill("11")
+    accept = False
+    go(page, "plan")
+    assert reps.input_value() == "11"
+    accept = True
+    go(page, "plan")
+    assert page.locator("#schedule-form").is_visible()
+    assert dialogs == [("confirm", "Discard your unsaved set changes?")] * 4, dialogs
+    assert get_store(page, WORKOUT_KEY) == seed
+    page.remove_listener("dialog", discard)
+    go(page, "train")
+    kg.fill("19")
+    reps.fill("10")
+    page.locator('#sets-form [name="done0"]').check()
+    page.get_by_role("button", name="Save checked sets").click()
+    assert_fill(".codex-session .progress-fill", round(100 / sum(ex["sets"] for ex in upper_b["exercises"])))
+    go(page, "dashboard")
+    assert_fill(".v151-milestone-fill", 4)
 
 
 def check_batch_csv(context, base, errors):
@@ -604,6 +681,13 @@ def smoke(repo, chromium_binary=None, headed=False):
                     kg = form.locator("input[name=kg0]")
                     form.locator('[data-rir="0"]').select_option("2")
                     assert form.locator("[name=rpe0]").input_value() == "8"
+                    rir = form.locator('[data-rir="0"]')
+                    assert rir.input_value() == "2"
+                    form.locator('[name=rpe0]').fill("7.5")
+                    assert rir.input_value() == ""
+                    rir.select_option("2")
+                    form.locator('[data-action="quick-rpe"][data-quick-rpe="7"]').click()
+                    assert rir.input_value() == ""
                     assert get_store(page, WORKOUT_KEY) == before_focus
                     default_kg = kg.input_value()
                     kg.fill("19")
@@ -645,6 +729,7 @@ def smoke(repo, chromium_binary=None, headed=False):
                         **before_focus, "exerciseStepsKg": {"fixture-upper-001|0": 2.27}
                     }
                     assert page.locator("#strength-step").input_value() == "2.27"
+                    assert form.locator('[data-rir="0"]').input_value() == "3"
                     assert form.locator("[name=kg0]").input_value() == "14"
                     form.locator("input[name=done0]").check()
                     old = get_store(page, WORKOUT_KEY)

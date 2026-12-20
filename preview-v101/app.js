@@ -85,6 +85,10 @@ function render() {
   const options = actions.viewOptions();
   const storage = view === trainView || view === planView ? undefined : localStorage;
   $('#main').innerHTML = error + view(state, options, helpers, storage);
+  // CSP blocks inline style attributes. Set only the measured width via the CSS property.
+  for (const fill of document.querySelectorAll('#main [data-progress-percent]')) {
+    fill.style.width = Number(fill.dataset.progressPercent) + '%';
+  }
   actions.inspectWalkerDisplay();
   actions.updateTimerPage(page);
   if (page === 'tools') void actions.refreshPersistentStorageStatus();

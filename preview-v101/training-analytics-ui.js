@@ -38,7 +38,7 @@ export function trainingAnalyticsPanel(state, monday, today) {
     ${report.planned===0?'<p class="hint">No weekdays are assigned in Plan. You can still record workouts; those saved sets appear under Off-plan until a matching day is assigned.</p>':''}
     <div class="section-label"><h2>Muscle sets this week</h2><span>Direct working sets logged</span></div>
     ${categories.length ? categories.map(([muscle,counts])=>
-      `<div class="codex-muscle-row"><div class="codex-muscle-line"><strong>${esc(muscle)}</strong><span>${counts.completed} logged / ${counts.planned} planned</span></div><div class="progress-track"><div class="progress-fill" style="width:${counts.planned?Math.min(100,Math.round(counts.completed/counts.planned*100)):0}%"></div></div></div>`).join('')
+      `<div class="codex-muscle-row"><div class="codex-muscle-line"><strong>${esc(muscle)}</strong><span>${counts.completed} logged / ${counts.planned} planned</span></div><div class="progress-track"><div class="progress-fill" data-progress-percent="${counts.planned?Math.min(100,Math.round(counts.completed/counts.planned*100)):0}"></div></div></div>`).join('')
       : '<p class="hint">No planned or recorded sets for this week.</p>'}
     <p class="hint">Direct sets mean sets focused on the listed muscle: a bench press is counted for chest, not again for its assisting triceps. V10.1 biceps and triceps are separated; older ambiguous Arms exercises appear as unclassified. Unilateral work counts once.</p>
     <div class="section-label"><h2>Daily set status</h2></div>

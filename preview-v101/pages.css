@@ -2370,3 +2370,107 @@ Keep chart labels readable and preserve real controls / saved-set behavior. */
   .vt th, .vt td { font-size: .78rem; }
   .vt th:first-child { white-space: normal; overflow-wrap: normal; }
 }
+
+/* Keep Train's selected session and first set together on a phone. */
+.train-session-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+}
+.train-selectors {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 150px);
+  align-items: center;
+  gap: 10px;
+}
+.train-selectors h1 {
+  font-size: 24px;
+  margin: 0;
+}
+.train-selectors span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.train-selectors .field {
+  min-width: 0;
+  width: 100%;
+  padding: 8px;
+  min-height: 44px;
+  font-size: 16px;
+}
+.train-selectors select {
+  grid-column: 1 / -1;
+}
+.train-details summary {
+  padding: 12px 0;
+  cursor: pointer;
+  color: #ffe1a0;
+}
+.codex-session.train-progress {
+  padding: 0;
+  margin: 6px 0 12px;
+  box-shadow: none;
+  border: 0;
+  background: none;
+}
+.train-progress .btn {
+  min-height: 44px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.train-progress .progress-track {
+  margin-top: 6px;
+  background: #41394b;
+}
+.train-equipment,
+.set-reference {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.4;
+  margin: 6px 0;
+}
+.train-cue {
+  color: #ffe1a0;
+  font-size: 14px;
+  margin: 8px 0 12px;
+}
+@media (max-width: 699px) {
+  .codex-exercises > .exercise-choice {
+    min-height: 64px;
+    padding: 8px 10px;
+  }
+  .codex-log-panel .card-head h2 {
+    font-size: 20px;
+    line-height: 1.2;
+  }
+}
+
+/* Reserve space in the sticky banner so the timer cannot cover a set input. */
+@media (max-width: 699px) {
+  body:has(.train-selectors) .preview-banner {
+    min-height: 54px;
+    padding-right: 116px;
+    display: flex;
+    align-items: center;
+  }
+  body:has(.train-selectors) .fp-floating-rest {
+    top: 5px;
+    bottom: auto;
+    right: 9px;
+    z-index: 2001;
+  }
+  body:has(.train-selectors) .fp-rest-fab {
+    min-height: 44px;
+    margin-left: auto;
+  }
+  body:has(.train-selectors) .fp-rest-fab.running .fp-rest-fab-text {
+    display: none;
+  }
+  body:has(.train-selectors) .fp-rest-panel {
+    max-height: calc(100dvh - 135px);
+    overflow-y: auto;
+  }
+}
