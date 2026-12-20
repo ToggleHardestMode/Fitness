@@ -5,19 +5,23 @@ import { taperDays, taperMoves, mappedMoves, regions, volume, musclesOf } from '
 const base = volume(taperMoves.map(move => ({move, count:move.sets})));
 const ceiling = volume(taperMoves.map(move => ({move, count:move.ceiling})));
 
+export function volumeCell(r) {
+  return `<td><strong>${r.total}</strong><small>${r.direct} + ${r.indirect}</small></td>`;
+}
+
 export function impactTable(index = -1) {
   const extra = taperMoves[index];
   if (index !== -1 && (!extra || extra.sets >= extra.ceiling)) throw Error('Choose an exercise below its ceiling.');
   const after = volume(taperMoves.map((move, i) => ({move, count:move.sets + Number(i === index)})));
   const rows = regions.map(region => {
     const r = base[region], delta = after[region].total - r.total;
-    return `<tr><th scope="row">${region}</th><td>${r.direct} + ${r.indirect}</td>
-      <td>${r.total}</td><td>${delta ? '<strong>+' + delta + '</strong>' : '–'}</td><td>${ceiling[region].total}</td></tr>`;
+    return `<tr><th scope="row">${region}</th>${volumeCell(r)}
+      <td>${delta ? '<strong>+' + delta + '</strong>' : '–'}</td><td>${ceiling[region].total}</td></tr>`;
   }).join('');
   const summary = extra ? '52 sets in preview · ' + musclesOf(extra).map(r => r + ' ' + base[r].total +
     ' → ' + after[r].total).join(' · ') : '51 starting sets · 65 if every optional set were included';
   return `<p class="hint">${summary}</p><div class="v102-overlap-scroll">
-    <table aria-label="Weekly muscle estimates"><thead><tr><th>Muscle</th><th>Direct + assist</th>
+    <table aria-label="Weekly muscle estimates"><thead><tr><th>Muscle</th>
     <th>Start</th><th>Change</th><th>Limit</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
@@ -48,7 +52,7 @@ export function taperPlan(state) {
     and stays out of Train. Omit painful movements.</p>
     ${taperDays.map(order).join('')}
     <details><summary>Compare weekly volume and overlap</summary>
-      <p class="hint">Each working set counts once. Selected assisting muscles get 0.5 estimated sets.
+      <p class="hint">Below each starting total, direct sets + estimated assists. Each assist counts as 0.5.
       Limits show all optional sets combined. Keep the starting volume while progressing.</p>
       <label class="form-label" for="vt-extra">Try adding one set · preview only</label>
       <select id="vt-extra" class="field"><option value="-1">Starting plan</option>${options}</select>
