@@ -34,7 +34,7 @@ function gildedSummary(analysis, lifetimeSets, dates, { nice, fmt }) {
       <div class="v151-milestone-top"><span>Next milestone <strong>${fmt(milestone.next)} sets</strong></span>` +
     `<span>${fmt(milestone.next-lifetimeSets)} remaining</span></div>
       <div class="v151-milestone-track" ${progressLabel} ${progressValues}>` +
-    `<div class="v151-milestone-fill" style="width:${milestone.percent}%"></div></div>
+    `<div class="v151-milestone-fill" data-progress-percent="${milestone.percent}"></div></div>
       <small>${milestoneLabel}. No deadline or extra sets required.</small>
     </div>
     <div class="v151-gold-stats">

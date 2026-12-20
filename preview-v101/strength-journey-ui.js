@@ -11,9 +11,8 @@ export function strengthDashboard(state, selectedIndex = 0, options = {}) {
   return renderStrengthJourney(state, selectedIndex, options);
 }
 
-export function strengthNextSession(state, selection) {
+export function strengthNextSession(state, selection, plan = recommendNextExercise(state,selection)) {
   const journey = getExerciseJourney(state,selection.templateId,selection.exerciseIndex);
-  const plan = recommendNextExercise(state,selection);
   const key = activeSetKey(selection.templateId, selection.exerciseIndex);
   const step = state.exerciseStepsKg?.[key] ?? "";
   const fallback = state.progressionStepKg == null ? "hold weight" :

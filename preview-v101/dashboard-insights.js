@@ -159,8 +159,8 @@ export function weeklyInsightsMarkup(snapshot, report, fmt) {
   }).join('');
   const evidence = (label, known, total, note) => {
     const ratio = total ? Math.round(known / total * 100) : 0;
-    const bar = total ? '<div class="fp-evidence-track" aria-hidden="true"><span style="width:' +
-      ratio + '%"></span></div>' : '';
+    const bar = total ? '<div class="fp-evidence-track" aria-hidden="true"><span data-progress-percent="' +
+      ratio + '"></span></div>' : '';
     return '<div class="fp-evidence-row"><strong>' + esc(label) + '</strong><span>' +
       esc(total ? known + '/' + total : 'None due') + '</span>' + bar +
       '<small>' + esc(note) + '</small></div>';

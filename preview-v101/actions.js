@@ -116,12 +116,27 @@ export function createActions({ render, today, isPTReview }) {
     clearTimeout(toastHandle);
     toastHandle = setTimeout(() => el.classList.remove('on'), 3600);
   }
-  function commit(next, message) {
+  // A non-logging action (e.g. changing the increment) must leave the current form intact.
+  function renderKeepingSet() {
+    const draft = $('#sets-form');
+    render();
+    const fresh = $('#sets-form');
+    if (!draft || !fresh) return;
+    // Preserve only input state. Recomputed targets and advice must remain current.
+    for (const field of draft.querySelectorAll('input,select')) {
+      const next = field.name ? fresh.elements[field.name] : fresh.querySelector(`[data-rir="${field.dataset.rir}"]`);
+      if (!next) continue;
+      if (field.type === 'checkbox') next.checked = field.checked;
+      else next.value = field.value;
+    }
+  }
+  function commit(next, message, { replaceSets = false } = {}) {
     state = saveWorkoutState(next, storageError);
     resetBackupReady = false;
     pendingReturnStage = null;
     pendingV103 = null;
-    render();
+    if (replaceSets) render();
+    else renderKeepingSet();
     if (message) toast(message);
   }
   function tryAction(fn) {
@@ -192,8 +207,8 @@ export function createActions({ render, today, isPTReview }) {
       : -1;
     focusSet = next < 0 ? 0 : next;
   }
-  function mayLeaveFocusSet() {
-    const form = focusMode ? $('#sets-form') : null;
+  function mayLeaveSet() {
+    const form = $('#sets-form');
     if (!form) return true;
     const dirty = Array.from(form.querySelectorAll('input,select')).some((input) =>
       input.type === 'checkbox'
@@ -321,7 +336,7 @@ export function createActions({ render, today, isPTReview }) {
     const read = ++completedRead;
     pendingCompletedCsv = null;
     pendingCompletedSnapshot = null;
-    render();
+    renderKeepingSet();
     try {
       if (storageError) throw Error('Saved workout history is locked; CSV import is disabled.');
       const original = localStorage.getItem(STORAGE_KEY);
@@ -334,13 +349,13 @@ export function createActions({ render, today, isPTReview }) {
         throw Error('Workout history changed while reading files. Reload and choose them again.');
       pendingCompletedCsv = previewWorkoutBatch(baseline, input);
       pendingCompletedSnapshot = original;
-      render();
+      renderKeepingSet();
       toast('Completed workout review ready. Nothing saved yet.');
     } catch (error) {
       if (read !== completedRead) return;
       pendingCompletedCsv = null;
       pendingCompletedSnapshot = null;
-      render();
+      renderKeepingSet();
       toast(error.message, true);
     }
   }
@@ -367,14 +382,14 @@ export function createActions({ render, today, isPTReview }) {
     if (!button) return;
     if (button.dataset.page) {
       if (button.dataset.page === page) return;
-      if (!mayLeaveFocusSet()) return;
+      if (!mayLeaveSet()) return;
       goto(button.dataset.page);
       return;
     }
     if (button.dataset.exercise !== undefined) {
       const next = Number(button.dataset.exercise);
       if (next === chosenExercise) return;
-      if (!mayLeaveFocusSet()) return;
+      if (!mayLeaveSet()) return;
       chosenExercise = next;
       selectFocusSet();
       render();
@@ -385,7 +400,7 @@ export function createActions({ render, today, isPTReview }) {
       const ex = state.templates.find((t) => t.id === chosenTemplate)?.exercises[chosenExercise];
       if (Number.isInteger(next) && ex && next >= 0 && next < ex.sets) {
         if (next === focusSet) return;
-        if (!mayLeaveFocusSet()) return;
+        if (!mayLeaveSet()) return;
         focusSet = next;
         render();
       }
@@ -417,7 +432,7 @@ export function createActions({ render, today, isPTReview }) {
     const act = button.dataset.action;
     tryAction(() => {
       if (act === 'open-scheduled-workout' || act === 'open-today-workout') {
-        if (page !== 'dashboard' || !mayLeaveFocusSet()) return;
+        if (page !== 'dashboard' || !mayLeaveSet()) return;
         const scheduled = act === 'open-scheduled-workout';
         const date = scheduled ? button.dataset.workoutDate : today();
         dateFromKey(date);
@@ -605,6 +620,7 @@ export function createActions({ render, today, isPTReview }) {
           const input = form.elements[`rpe${focusSet}`];
           if (!input) throw Error('The current RPE field is unavailable.');
           input.value = chooseRpe(button.dataset.quickRpe);
+          input.dispatchEvent(new Event('input', { bubbles: true }));
         } else {
           const input = form.elements[`reps${focusSet}`];
           if (!input) throw Error('The current reps field is unavailable.');
@@ -636,7 +652,7 @@ export function createActions({ render, today, isPTReview }) {
         return;
       }
       if (act === 'focus-toggle') {
-        if (!mayLeaveFocusSet()) return;
+        if (!mayLeaveSet()) return;
         focusMode = !focusMode;
         if (focusMode) selectFocusSet();
         render();
@@ -756,7 +772,7 @@ export function createActions({ render, today, isPTReview }) {
         completedRead++;
         pendingCompletedCsv = null;
         pendingCompletedSnapshot = null;
-        render();
+        renderKeepingSet();
         return;
       }
       if (act === 'completed-csv-apply') {
@@ -768,7 +784,7 @@ export function createActions({ render, today, isPTReview }) {
         if (localStorage.getItem(STORAGE_KEY) !== pendingCompletedSnapshot) {
           pendingCompletedCsv = null;
           pendingCompletedSnapshot = null;
-          render();
+          renderKeepingSet();
           throw Error('Workout history changed since CSV preview. Choose the CSV again and recheck.');
         }
         if (
@@ -779,16 +795,17 @@ export function createActions({ render, today, isPTReview }) {
           )
         )
           return;
+        if (!mayLeaveSet()) return;
         if (localStorage.getItem(STORAGE_KEY) !== pendingCompletedSnapshot) {
           pendingCompletedCsv = null;
           pendingCompletedSnapshot = null;
-          render();
+          renderKeepingSet();
           throw Error('Workout history changed during confirmation. Reload and review the files again.');
         }
         const count = pendingCompletedCsv.add.length;
         const baseline = pendingCompletedSnapshot === null ? emptyState() : validateBackup(JSON.parse(pendingCompletedSnapshot));
         const next = applyCompletedCsv(baseline, pendingCompletedCsv);
-        commit(next, 'Imported ' + count + ' completed working sets; saved history preserved.');
+        commit(next, 'Imported ' + count + ' completed working sets; saved history preserved.', { replaceSets: true });
         pendingCompletedCsv = null;
         pendingCompletedSnapshot = null;
         render();
@@ -975,7 +992,6 @@ export function createActions({ render, today, isPTReview }) {
       tryAction(() => {
         const field = target.form.elements['rpe' + target.dataset.rir];
         field.value = rpeFromRir(target.value);
-        target.value = '';
       });
       return;
     }
@@ -1030,7 +1046,7 @@ export function createActions({ render, today, isPTReview }) {
       return;
     }
     if (target.id === 'active-date') {
-      if (!mayLeaveFocusSet()) {
+      if (!mayLeaveSet()) {
         target.value = activeDate;
         return;
       }
@@ -1043,7 +1059,7 @@ export function createActions({ render, today, isPTReview }) {
       });
     }
     if (target.id === 'active-workout') {
-      if (!mayLeaveFocusSet()) {
+      if (!mayLeaveSet()) {
         target.value = chosenTemplate || state.assignments[weekdayOf(activeDate)] || '';
         return;
       }
@@ -1147,9 +1163,7 @@ export function createActions({ render, today, isPTReview }) {
         const raw = form.elements.step.value;
         const value = raw === '' ? null : Number(raw);
         const next = setExerciseStep(state, chosenTemplate, chosenExercise, value);
-        const draft = $('#sets-form');
         commit(next, value === null ? 'Exercise override cleared.' : 'Exercise increment saved. Sets unchanged.');
-        if (draft) $('#sets-form')?.replaceWith(draft);
         return;
       }
       if (form.id === 'return-stage-form') {
@@ -1287,7 +1301,7 @@ export function createActions({ render, today, isPTReview }) {
           }
         }
         // Navigate only after localStorage has accepted the saved record.
-        commit(out.state, `${out.saved} set(s) saved for ${exercise.name}.`);
+        commit(out.state, `${out.saved} set(s) saved for ${exercise.name}.`, { replaceSets: true });
         if (following) {
           chosenExercise = following.exercise;
           focusSet = following.set;
@@ -1337,6 +1351,11 @@ export function createActions({ render, today, isPTReview }) {
   }
 
   document.addEventListener('click', handleClick);
+  document.addEventListener('input', ({ target }) => {
+    if (!target.matches('#sets-form input[name^="rpe"]')) return;
+    const choice = target.form.querySelector(`[data-rir="${target.name.slice(3)}"]`);
+    if (choice && choice.value && String(rpeFromRir(choice.value)) !== target.value) choice.value = '';
+  });
   document.addEventListener('change', handleChange);
   document.addEventListener('submit', handleSubmit);
   const floatingRest = createFloatingRestTimer();
