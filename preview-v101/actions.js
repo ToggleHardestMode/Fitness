@@ -9,7 +9,8 @@ import { newlyRecordedSets } from './slime-hit.js';
 import { WALKER_KEY, validateWalkerFile, validateWalkerDataUrl } from './dashboard-walker.js';
 import { applyWalkerFile, checkWalkerImage, readWalkerDataUrl } from './dashboard-walker-apply.js';
 import { createWalkerStill } from './walker-still.js';
-import { stepReps, chooseRpe } from './focus-quick-entry.js';
+import { setExerciseStep } from './progression-steps.js';
+import { stepReps, chooseRpe, rpeFromRir } from './focus-quick-entry.js';
 import { createFloatingRestTimer, restClock } from './floating-rest.js';
 import { repeatLastSessionSet } from './quick-repeat.js';
 import { createExerciseVersion } from './template-version.js';
@@ -949,6 +950,15 @@ export function createActions({ render, today, isPTReview }) {
   }
   function handleChange(event) {
     const target = event.target;
+    if (target.matches('#sets-form select[data-rir]')) {
+      if (!target.value) return;
+      tryAction(() => {
+        const field = target.form.elements['rpe' + target.dataset.rir];
+        field.value = rpeFromRir(target.value);
+        target.value = '';
+      });
+      return;
+    }
     if (target.id === 'walker-file') {
       const file = target.files?.[0];
       target.value = '';
@@ -1116,17 +1126,10 @@ export function createActions({ render, today, isPTReview }) {
       if (form.id === 'strength-step-form') {
         const raw = form.elements.step.value;
         const value = raw === '' ? null : Number(raw);
-        if (value !== null && ![0.5, 1, 2, 2.5, 4].includes(value))
-          throw Error('Choose a supported available dumbbell increment.');
-        const next = structuredClone(state);
-        if (value === null) delete next.progressionStepKg;
-        else next.progressionStepKg = value;
-        commit(
-          next,
-          value === null
-            ? 'Dumbbell increment cleared.'
-            : 'Available dumbbell increment saved. Actual workout sets remain unchanged.'
-        );
+        const next = setExerciseStep(state, chosenTemplate, chosenExercise, value);
+        const draft = $('#sets-form');
+        commit(next, value === null ? 'Exercise override cleared.' : 'Exercise increment saved. Sets unchanged.');
+        if (draft) $('#sets-form')?.replaceWith(draft);
         return;
       }
       if (form.id === 'return-stage-form') {
@@ -1199,6 +1202,10 @@ export function createActions({ render, today, isPTReview }) {
           difficulty: form.elements.difficulty.value,
           technique: form.elements.technique.value
         };
+        // In standard mode do not copy set 1 feedback onto new or differently rated sets.
+        const savedFeedback = (i, field) => shared[field] !== 'keep' ? shared[field] :
+          state.logs.find(row => row.date === activeDate && row.templateId === chosenTemplate &&
+            row.exerciseIndex === chosenExercise && row.set === i + 1)?.[field] ?? '';
         const entries = focusMode
           ? focusEntries(exercise.sets, focusSet, {
               ...shared,
@@ -1208,6 +1215,8 @@ export function createActions({ render, today, isPTReview }) {
             })
           : Array.from({ length: exercise.sets }, (_, i) => ({
               ...shared,
+              technique: savedFeedback(i, 'technique'),
+              difficulty: savedFeedback(i, 'difficulty'),
               completed: form.elements[`done${i}`].checked,
               kg: form.elements[`kg${i}`].value,
               reps: form.elements[`reps${i}`].value,

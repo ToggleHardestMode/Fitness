@@ -1,3 +1,4 @@
+import {activeSetKey} from "./active-sets.js";
 import {getExerciseJourney, recommendNextExercise} from "./strength-journey.js";
 import {renderStrengthJourney} from "./strength-journey-visual.js";
 
@@ -13,9 +14,10 @@ export function strengthDashboard(state, selectedIndex = 0, options = {}) {
 export function strengthNextSession(state, selection) {
   const journey = getExerciseJourney(state,selection.templateId,selection.exerciseIndex);
   const plan = recommendNextExercise(state,selection);
-  const options = [["","Choose increment"],["0.5","0.5 kg"],["1","1 kg"],
-    ["2","2 kg"],["2.5","2.5 kg"],["4","4 kg"]];
-  const step = state.progressionStepKg == null ? "" : String(state.progressionStepKg);
+  const key = activeSetKey(selection.templateId, selection.exerciseIndex);
+  const step = state.exerciseStepsKg?.[key] ?? "";
+  const fallback = state.progressionStepKg == null ? "hold weight" :
+    "use your previous default of " + fmt(state.progressionStepKg) + " kg";
   const rows = plan.targets.map(target => '<tr><th scope="row">Set ' + target.set +
     '</th><td>' + fmt(target.kg) + ' kg</td><td>' + target.reps +
     ' reps</td></tr>').join("");
@@ -32,11 +34,12 @@ export function strengthNextSession(state, selection) {
     '<div class="strength-calibration">Calibration: ' + journey.calibrated.sessions +
     ' saved session(s) · ' + journey.calibrated.ratedSets + '/' +
     journey.calibrated.totalSets + ' sets rated for effort</div>' +
-    '<form id="strength-step-form"><label class="form-label" for="strength-step">Smallest available load increment (in recorded kg units)</label>' +
-    '<div class="strength-step-row"><select class="field" id="strength-step" name="step">' +
-    options.map(([value,label]) => '<option value="' + value + '"' +
-    (step === value ? ' selected' : '') + '>' + label + '</option>').join("") +
-    '</select><button class="btn secondary" type="submit">Save increment</button></div>' +
+    '<form id="strength-step-form"><label class="form-label" for="strength-step">Smallest increment for ' +
+    esc(journey.exercise.name) + ' (kg)</label>' +
+    '<p class="hint">Enter 0.01–4 kg in the same units as your set. Leave blank to ' + fallback + '.</p>' +
+    '<div class="strength-step-row"><input class="field" type="number" min="0.01" max="4" step="0.01" ' +
+    'inputmode="decimal" id="strength-step" name="step" value="' + esc(step) + '">' +
+    '<button class="btn secondary" type="submit">Save increment</button></div>' +
     '</form><p class="hint">The increment only informs a suggested load, never pre-fills or saves your workout. ' +
     'Progression requires completed before/after/next-day observations, current recovery and appropriate effort. ' +
     '[PT Review] restrictions remain unchanged.</p></section>';

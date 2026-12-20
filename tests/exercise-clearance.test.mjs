@@ -13,7 +13,7 @@ const ex = name => ({name, muscle:'Quads', sets:2, min:8, max:12, rest:90});
 const ptTemplate = (id, exercises = [ex('Synthetic Lower Move')]) =>
   ({id, name:'Synthetic Lower [PT Review]', day:1, requiresClinicalReview:true, exercises});
 const row = (templateId, date, set, kg, reps, rpe = 7, exerciseIndex = 0) =>
-  ({id:`${templateId}-${exerciseIndex}-${date}-${set}`, date, templateId, exerciseIndex, set, kg, reps, rpe, rest:90, notes:'', tempo:''});
+  ({id:`${templateId}-${exerciseIndex}-${date}-${set}`, date, templateId, exerciseIndex, set, kg, reps, rpe, technique:'controlled', rest:90, notes:'', tempo:''});
 const observations = (date, templateId, exerciseIndex = 0, overrides = {}) => ['before', 'after', 'next_day'].map(timepoint => ({
   id:`${templateId}-${exerciseIndex}-${date}-${timepoint}`, date, timepoint, templateId, exerciseIndex, severity:0,
   tingling:false, numbness:false, functionChange:'none', location:'none', side:'none', notes:'', ...overrides}));

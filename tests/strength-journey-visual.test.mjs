@@ -101,7 +101,7 @@ test('PT review is an explicit not-cleared status on recommendation card',()=>{
   assert.doesNotMatch(html,/Weight progression candidate/);
 });
 test('suitable recovery evidence permits a candidate but never invents chart points',()=>{
-  const state=base();state.logs=sessions(2).map(row=>({...row,kg:12,reps:12,rpe:7}));
+  const state=base();state.logs=sessions(2).map(row=>({...row,kg:12,reps:12,rpe:7,technique:'controlled'}));
   state.symptomLogs=['2026-11-02','2026-11-05'].flatMap(date=>
     ['before','after','next_day'].map(timepoint=>({
       id:date+timepoint,date,timepoint,templateId:'upper',exerciseIndex:0,
