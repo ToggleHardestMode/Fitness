@@ -515,6 +515,7 @@ def smoke(repo, chromium_binary=None, headed=False):
                     assert get_store(page, WORKOUT_KEY) == imported
                     preview_program.click()
                     confirm = pending.get_by_role("button", name="Confirm and add V10.3 templates")
+                    assert confirm.bounding_box()["y"] + confirm.bounding_box()["height"] < page.locator("nav.bottom-tabs").bounding_box()["y"]
                     raw = page.evaluate("(key) => localStorage.getItem(key)", WORKOUT_KEY)
                     changed = raw + " "
                     page.evaluate("([key, value]) => localStorage.setItem(key, value)", [WORKOUT_KEY, changed])
