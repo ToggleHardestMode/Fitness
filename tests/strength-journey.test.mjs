@@ -1,3 +1,5 @@
+import {setExerciseStep, exerciseStep} from "../preview-v101/progression-steps.js";
+import {resetTrackingData} from "../preview-v101/tracking-reset.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {getExerciseJourney, recommendNextExercise} from "../preview-v101/strength-journey.js";
@@ -9,7 +11,7 @@ const template = {id:"upper-a",name:"Upper A",day:0,exercises:[
 ]};
 const entry = (date,set,kg,reps,rpe=7,extra={}) => ({
   id:date+"-"+set, date,templateId:"upper-a",exerciseIndex:0,set,
-  kg,reps,rpe,rest:90,notes:"",tempo:"",...extra
+  kg,reps,rpe,technique:"controlled",rest:90,notes:"",tempo:"",...extra
 });
 const observations = date => ["before","after","next_day"].map(timepoint => ({
   id:date+"-"+timepoint,date,timepoint,templateId:"upper-a",exerciseIndex:0,
@@ -140,4 +142,72 @@ test("weight and repetitions graphs remain actual-record based",()=>{
   assert.match(html,/Restart journey Day 1/);
   assert.match(html,/strength-start-form/);
   assert.equal((html.match(/sj-svg-chart/g)||[]).length,2);
+});
+
+test("unknown technique keeps old records readable but blocks reps and both load qualifiers", () => {
+  for (const index of [0, 3]) {
+    const state = build();
+    delete state.logs[index].technique;
+    assert.deepEqual(validateBackup(state), state);
+    assert.equal(recommendNextExercise(state, choice).status, "hold");
+    if (index === 3) {
+      state.logs[index].reps = 10;
+      assert.match(recommendNextExercise(state, choice).reason, /Technique/);
+    }
+  }
+});
+
+test("two reps left means one total rep on an eligible set, with stable ties and per-set caps", () => {
+  const state = build();
+  const first = state.logs[2], second = state.logs[3];
+  const targets = () => recommendNextExercise(state, choice).targets.map(row => row.reps);
+  first.reps = second.reps = 10;
+  first.rpe = 8;
+  assert.deepEqual(targets(), [10,11]);
+  second.rpe = 8;
+  assert.deepEqual(targets(), [11,10]);
+  state.templates[0].exercises[0].setTargets = [{min:8,max:10},{min:8,max:12}];
+  second.rpe = 7.5;
+  assert.deepEqual(targets(), [10,11]);
+  first.rpe = 7;
+  assert.deepEqual(targets(), [10,11]);
+  second.rpe = null;
+  assert.equal(recommendNextExercise(state, choice).status, "hold");
+});
+
+test("low effort requires every set marked too easy for the two-rep exception", () => {
+  const state = build();
+  const sets = state.logs.slice(2);
+  for (const row of sets) Object.assign(row, {reps:9, rpe:6, difficulty:"too_easy"});
+  const targets = () => recommendNextExercise(state, choice).targets.map(row => row.reps);
+  assert.deepEqual(targets(), [11,11]);
+  delete sets[1].difficulty;
+  assert.deepEqual(targets(), [10,10]);
+});
+
+test("weight steps are scoped to the exercise, survive restore and reset, and never edit logs", () => {
+  const state = build();
+  state.templates[0].exercises.push({...template.exercises[0], name:"Row"});
+  state.templates.push({...structuredClone(template), id:"upper|b", name:"Upper B"});
+  const original = structuredClone(state);
+  const next = setExerciseStep(state, "upper-a", 0, 2.27);
+  assert.deepEqual(state, original);
+  assert.deepEqual(next.logs, original.logs);
+  assert.equal(exerciseStep(next, "upper-a", 1), 2);
+  assert.equal(exerciseStep(next, "upper|b", 0), 2);
+  const restored = validateBackup(JSON.parse(JSON.stringify(next)));
+  assert.deepEqual(recommendNextExercise(restored, choice).targets,
+    [{set:1,kg:14.27,reps:8},{set:2,kg:14.27,reps:8}]);
+  assert.equal(exerciseStep(resetTrackingData(restored, {apply:true}).nextState, "upper-a", 0), 2.27);
+  assert.deepEqual(setExerciseStep(restored, "upper-a", 0, null), original);
+  delete restored.progressionStepKg;
+  assert.equal(exerciseStep(restored, "upper-a", 1), null);
+  assert.equal(recommendNextExercise(setExerciseStep(restored, "upper-a", 0, null), choice).status, "hold");
+});
+
+test("invalid exercise increments and unknown exercise keys fail backup validation", () => {
+  for (const map of [null, [], 1, {"upper-a|1":2}, {"other|0":1}, {"upper-a|00":1},
+    ...[0, -1, 4.01, 1.001, null, NaN, Infinity, "2"].map(kg => ({"upper-a|0":kg}))]) {
+    assert.throws(() => validateBackup({...build(), exerciseStepsKg:map}), /increment/i);
+  }
 });

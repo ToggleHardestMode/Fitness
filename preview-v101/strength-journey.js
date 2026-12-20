@@ -1,6 +1,7 @@
 // Pure selectors: saved working sets only. No training records or targets are mutated.
 export const STRENGTH_RULE_VERSION = "strength-v1";
 import { linkedSources } from "./exercise-equivalence.js";
+import { exerciseStep } from "./progression-steps.js";
 import { expectedSetCount } from "./active-sets.js";
 import { activeClearance } from "./exercise-clearance.js";
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -121,6 +122,8 @@ export function recommendNextExercise(state, {templateId, exerciseIndex, date}) 
   const currentRecovery = (state.metrics || []).find(row => row.date === date)?.recovery;
   if (!Number.isInteger(currentRecovery) || currentRecovery < 4)
     return hold("Recovery score 4–5 is not recorded for this workout date. No progression.");
+  if (latest.sets.some(row => row.technique !== "controlled"))
+    return hold("Technique was not rated on every working set. Record Controlled only when it matches your form.");
   const targets = latest.sets.map(row => exercise.setTargets?.[row.set - 1] ||
     {min:exercise.min, max:exercise.max});
   if (latest.sets.some((row, index) =>
@@ -130,6 +133,14 @@ export function recommendNextExercise(state, {templateId, exerciseIndex, date}) 
   const sameLoad = latest.sets.every(row => row.kg === latest.sets[0].kg);
   if (!sameLoad) return hold("Previous sets used different loads. Calibrate each working set manually.");
   if (latest.sets.some((row, index) => row.reps < targets[index].max)) {
+    if (latest.sets.some(row => row.rpe > 7)) {
+      // Prefer the least demanding unfinished set, then the earlier set for ties.
+      const eligible = latest.sets.filter((row, index) => row.reps < targets[index].max);
+      const chosen = eligible.reduce((best, row) => row.rpe < best.rpe ? row : best);
+      return {...base, status:"rep", targets:repeat.map((row, index) =>
+        ({...row, reps:Math.min(row.reps + Number(row.set === chosen.set), targets[index].max)})),
+        reason:"About two clean reps left on the hardest set. Try one more rep in total on set " + chosen.set + "."};
+    }
     const easy = latest.sets.every(row => row.difficulty === "too_easy" && row.rpe <= 6);
     const extra = easy ? 2 : 1;
     return {...base, status:"rep", targets:latest.sets.map((row, index) =>
@@ -142,11 +153,11 @@ export function recommendNextExercise(state, {templateId, exerciseIndex, date}) 
       responseStatus(state, previous.date, templateId, exerciseIndex) !== "complete" ||
       previous.sets.some((row, index) => row.kg !== latest.sets[index].kg ||
         row.reps < targets[index].max || !Number.isFinite(row.rpe) || row.rpe > 8 ||
-        row.technique === "unstable" || row.difficulty === "too_hard"))
-    return hold("One complete top-of-range session is not enough to increase load. Repeat first.");
-  const step = state.progressionStepKg;
-  if (![0.5,1,2,2.5,4].includes(step))
-    return hold("Top of range twice. Choose your actual dumbbell increment before a kilogram suggestion.");
+        row.technique !== "controlled" || row.difficulty === "too_hard"))
+    return hold("One complete top-of-range session is not enough to increase load. Both sessions need controlled technique and complete observations.");
+  const step = exerciseStep(state, templateId, exerciseIndex);
+  if (step === null)
+    return hold("Top of range twice. Choose your actual exercise increment before a kilogram suggestion.");
   if (latest.sets.some(row => row.kg + step > 500))
     return hold("The proposed increment exceeds the supported weight range.");
   return {...base, status:"load", targets:latest.sets.map((row, index) => ({

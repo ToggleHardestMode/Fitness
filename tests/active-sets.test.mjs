@@ -11,7 +11,7 @@ const template = {id:'syn', name:'Synthetic Day', day:0, exercises:[
   {name:'Synthetic Press', muscle:'Chest', sets:3, min:8, max:12, rest:90},
   {name:'Synthetic Row', muscle:'Back', sets:2, min:8, max:12, rest:90}]};
 const row = (date, set, kg, reps, rpe = 7, extra = {}) => ({id:`${date}-${set}`, date, templateId:'syn', exerciseIndex:0,
-  set, kg, reps, rpe, rest:90, notes:'', tempo:'', ...extra});
+  set, kg, reps, rpe, technique:'controlled', rest:90, notes:'', tempo:'', ...extra});
 const observations = date => ['before', 'after', 'next_day'].map(timepoint => ({
   id:`${date}-${timepoint}`, date, timepoint, templateId:'syn', exerciseIndex:0, severity:0,
   tingling:false, numbness:false, functionChange:'none', location:'none', side:'none', notes:''}));

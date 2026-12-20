@@ -1,3 +1,4 @@
+import { validateExerciseSteps } from './progression-steps.js';
 // FitnessPilot's data rules. No network calls or browser-specific APIs.
 import { validateSymptomLogs } from './symptom-journal.js';
 import { validateExerciseEquivalences } from './exercise-equivalence.js';
@@ -344,6 +345,7 @@ export function validateBackup(value) {
   validateSymptomLogs(value);
   validateExerciseEquivalences(value);
   validateActiveSets(value);
+  validateExerciseSteps(value);
   validateExerciseClearances(value);
   const rem=value.reminder;
   if(!rem) fail("Backup lacks reminder settings.");

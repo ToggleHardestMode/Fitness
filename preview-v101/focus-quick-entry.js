@@ -17,3 +17,10 @@ export function chooseRpe(value) {
   if (!QUICK_RPE.includes(candidate)) throw Error('Choose one of the displayed RPE values.');
   return String(candidate);
 }
+
+// A shortcut into the existing editable RPE input. Never infer effort from completed reps.
+export function rpeFromRir(value) {
+  if (value === 'unsure') return '';
+  if (!['0', '1', '2', '3', '4+'].includes(value)) throw Error('Choose how many clean reps were left.');
+  return value === '4+' ? '6' : String(10 - Number(value));
+}

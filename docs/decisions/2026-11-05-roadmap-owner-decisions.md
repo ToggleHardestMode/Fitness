@@ -64,3 +64,21 @@ Rebase and review of the two retained implementation PRs, #59 and #61 (B094), is
 ## Next review trigger
 
 V10.3 import, B110 encrypted-backup design, or the end of the 4-week cosmetic measurement — whichever comes first. Update this note with commit IDs and evidence when implemented.
+
+### Amendment · 2026-12-20 · owner-approved preview progression
+
+For `recommendNextExercise`, require controlled technique on every counted set
+before suggesting more reps, and in both qualifying sessions for a load increase.
+Missing feedback stays unknown. Keep the existing exclusions, active-set scope,
+recovery, observations, RPE ceiling and comparable-session rules.
+
+- If the hardest working set is above RPE 7 through 8, suggest one additional
+  rep **in total**, within range. At RPE 7 or lower keep the per-set rule,
+  including the existing low-effort exception.
+- Accept clean reps left (RIR) as a shortcut to the editable RPE field.
+  Unknown effort stays blank. Only an explicit workout save records a set.
+- Allow a separate kg increment for each template and exercise. Keep a previously
+  selected global increment as a visible fallback. Retain the 4 kg ceiling
+  and support hundredths for converted equipment. No increment means hold.
+
+The dormant per-set manual progression implementation remains unchanged.

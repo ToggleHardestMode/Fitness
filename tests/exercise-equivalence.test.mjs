@@ -15,7 +15,7 @@ const tpl = (id, name, exercises) => ({id, name, day:0, exercises});
 const press = {name:'Synthetic Press', muscle:'Chest', sets:2, min:8, max:12, rest:90};
 const hold = {name:'Synthetic Hold (seconds/side)', muscle:'Core', sets:2, min:20, max:40, rest:60, repUnit:'seconds_per_side'};
 const row = (templateId, date, set, kg, reps, rpe = 7, exerciseIndex = 0) =>
-  ({id:`${templateId}-${date}-${set}-${exerciseIndex}`, date, templateId, exerciseIndex, set, kg, reps, rpe, rest:90, notes:'', tempo:''});
+  ({id:`${templateId}-${date}-${set}-${exerciseIndex}`, date, templateId, exerciseIndex, set, kg, reps, rpe, technique:'controlled', rest:90, notes:'', tempo:''});
 const observations = (date, templateId) => ['before', 'after', 'next_day'].map(timepoint => ({
   id:`${date}-${timepoint}-${templateId}`, date, timepoint, templateId, exerciseIndex:0, severity:0,
   tingling:false, numbness:false, functionChange:'none', location:'none', side:'none', notes:''}));

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { QUICK_RPE, stepReps, chooseRpe } from '../preview-v101/focus-quick-entry.js';
+import { QUICK_RPE, stepReps, chooseRpe, rpeFromRir } from '../preview-v101/focus-quick-entry.js';
 
 test('repetition shortcuts adjust editable values by exactly one', () => {
   assert.equal(stepReps('10', 1), '11');
@@ -34,4 +34,9 @@ test('shortcuts do not require or mutate a log state object', () => {
   assert.equal(stepReps('8', 1), '9');
   assert.equal(chooseRpe(8), '8');
   assert.deepEqual(old.logs, [{ id: 'test', reps: 8, rpe: 7 }]);
+});
+
+test('clean reps left set only the effort value and unsure clears it', () => {
+  assert.deepEqual(['0', '1', '2', '3', '4+', 'unsure'].map(rpeFromRir), ['10', '9', '8', '7', '6', '']);
+  for (const invalid of ['', null, '1.5', '5', '-1']) assert.throws(() => rpeFromRir(invalid));
 });

@@ -534,6 +534,9 @@ def smoke(repo, chromium_binary=None, headed=False):
                     toggle.click()
                     assert toggle.get_attribute("aria-pressed") == "true"
                     kg = form.locator("input[name=kg0]")
+                    form.locator('[data-rir="0"]').select_option("2")
+                    assert form.locator("[name=rpe0]").input_value() == "8"
+                    assert get_store(page, WORKOUT_KEY) == before_focus
                     default_kg = kg.input_value()
                     kg.fill("19")
                     with page.expect_event("dialog", predicate=lambda dialog: "Discard your unsaved set changes?" in dialog.message) as dismissed:
@@ -554,9 +557,27 @@ def smoke(repo, chromium_binary=None, headed=False):
                     assert toggle.get_attribute("aria-pressed") == "false"
                     findings.append("Train guide is read-only, and canceling or accepting Focus discard preserves both stores.")
 
+                    kg.fill("14.27")
+                    assert kg.evaluate("input => input.checkValidity()")
                     form.locator("input[name=kg0]").fill("14")
                     form.locator("input[name=reps0]").fill("10")
                     form.locator("input[name=rpe0]").fill("7")
+                    form.locator('[data-rir="1"]').select_option("0")
+                    assert form.locator("[name=rpe1]").input_value() == "10"
+                    assert form.locator("[name=rpe0]").input_value() == "7"
+                    form.locator('[data-rir="1"]').select_option("unsure")
+                    assert form.locator("[name=rpe1]").input_value() == ""
+                    assert not form.locator("[name=done1]").is_checked()
+                    form.locator('[data-rir="0"]').select_option("3")
+                    form.locator("[name=technique]").select_option("controlled")
+                    assert get_store(page, WORKOUT_KEY) == before_focus
+                    page.locator("#strength-step").fill("2.27")
+                    page.locator("#strength-step-form button").click()
+                    assert get_store(page, WORKOUT_KEY) == {
+                        **before_focus, "exerciseStepsKg": {"fixture-upper-001|0": 2.27}
+                    }
+                    assert page.locator("#strength-step").input_value() == "2.27"
+                    assert form.locator("[name=kg0]").input_value() == "14"
                     form.locator("input[name=done0]").check()
                     old = get_store(page, WORKOUT_KEY)
                     form.locator("button[type=submit]").click()
@@ -566,10 +587,13 @@ def smoke(repo, chromium_binary=None, headed=False):
                     assert len(new_log) == 1
                     assert (new_log[0]["kg"], new_log[0]["reps"], new_log[0]["rpe"]) == (14, 10, 7)
                     assert any(l == old["logs"][0] for l in saved["logs"])
+                    assert new_log[0]["technique"] == "controlled"
+                    findings.append("RIR edits only the selected set. Saving its exercise increment preserves the draft.")
                     original_id = new_log[0]["id"]
                     page.locator("#sets-form button[type=submit]").click()
                     again = get_store(page, WORKOUT_KEY)
                     assert len(again["logs"]) == len(saved["logs"])
+                    assert next(l["technique"] for l in again["logs"] if l["id"] == original_id) == "controlled"
                     assert next(l["id"] for l in again["logs"] if l["date"] == "2026-10-29") == original_id
                     assert get_store(page, FOOD_KEY) == fixtures[FOOD_KEY]
                     findings.append("Train saves one synthetic working set and re-save does not create duplicates.")

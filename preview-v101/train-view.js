@@ -56,12 +56,17 @@ function setFieldsMarkup(ex, current, previous, focusMode, focusSet) {
       : `<input class="tick" type="checkbox" name="done${i}" aria-label="Mark set ${i + 1} complete" ${old ? 'checked' : ''}>`;
     return `<div class="log-grid set-row ${focusMode ? 'v152-focused-row' : ''}">` +
       `<strong class="tiny set-target-label">${i + 1}<small>${target.min}–${target.max}</small></strong>` +
-      `<input class="field" inputmode="decimal" type="number" min="0" max="500" step="0.5" name="kg${i}" ` +
+      `<input class="field" inputmode="decimal" type="number" min="0" max="500" step="0.01" name="kg${i}" ` +
       `aria-label="Set ${i + 1} kilograms" value="${esc(old?.kg ?? prior?.kg ?? '')}">` +
       `<input class="field" inputmode="numeric" type="number" min="1" max="100" step="1" name="reps${i}" ` +
       `aria-label="Set ${i + 1} ${unit}" value="${esc(old?.reps ?? prior?.reps ?? '')}">` +
       `<input class="field" inputmode="decimal" type="number" min="1" max="10" step="0.5" name="rpe${i}" ` +
-      `aria-label="Set ${i + 1} effort score 1 to 10 (RPE)" value="${esc(old?.rpe ?? '')}">${completion}</div>`;
+      `aria-label="Set ${i + 1} effort score 1 to 10 (RPE)" value="${esc(old?.rpe ?? '')}">${completion}</div>` +
+      `<select class="field" data-rir="${i}" aria-label="Set ${i + 1} clean reps left (RIR)">` +
+      `<option value="" disabled selected>Set ${i + 1} · Clean reps left? (RIR)</option>` +
+      '<option value="4+">4+ left · Easy (RPE 6)</option><option value="3">3 left · Moderate (RPE 7)</option>' +
+      '<option value="2">2 left · Hard (RPE 8)</option><option value="1">1 left · Very hard (RPE 9)</option>' +
+      '<option value="0">None left (RPE 10)</option><option value="unsure">Unsure · Clear effort</option></select>';
   }).join('');
 }
 
@@ -105,7 +110,9 @@ function focusControls(state, selection, ex, current, previous) {
 }
 
 function logForm(ex, current, fields, focus) {
-  const feedback = focus ? focus.selectedOld : current[0];
+  const feedback = focus?.selectedOld;
+  const keep = !focus && current.length
+    ? '<option value="keep" selected>Keep saved ratings · new sets unrated</option>' : '';
   const headers = '<div class="log-grid"><span class="micro">SET</span><span class="micro">KG</span>' +
     `<span class="micro">${ex.repUnit === 'seconds_per_side' ? 'SEC/SIDE' : 'REPS'}</span>` +
     '<span class="micro">EFFORT</span><span class="micro">✓</span></div>';
@@ -119,15 +126,15 @@ function logForm(ex, current, fields, focus) {
     `value="${current[0]?.rest ?? ex.rest}"></label><label><span class="form-label">Tempo (optional)</span>` +
     `<input class="field" name="tempo" maxlength="40" placeholder="e.g. 3-1-1" value="${esc(current[0]?.tempo ?? '')}"></label></div>` +
     '<div class="metrics-grid"><label><span class="form-label">How did this exercise feel?</span>' +
-    '<select class="field" name="difficulty"><option value="">Not rated</option>' +
+    '<select class="field" name="difficulty">' + keep + '<option value="">Not rated</option>' +
     `<option value="too_easy" ${feedback?.difficulty === 'too_easy' ? 'selected' : ''}>Too easy</option>` +
     `<option value="on_target" ${feedback?.difficulty === 'on_target' ? 'selected' : ''}>On target</option>` +
     `<option value="too_hard" ${feedback?.difficulty === 'too_hard' ? 'selected' : ''}>Too hard</option></select></label>` +
-    '<label><span class="form-label">Technique quality</span><select class="field" name="technique">' +
+    '<label><span class="form-label">Technique quality</span><select class="field" name="technique">' + keep +
     '<option value="">Not rated</option>' +
     `<option value="controlled" ${feedback?.technique === 'controlled' ? 'selected' : ''}>Controlled</option>` +
     `<option value="unstable" ${feedback?.technique === 'unstable' ? 'selected' : ''}>Unstable</option></select></label></div>` +
-    '<p class="hint">Feedback applies to each set you save now. Effort is how hard it felt; leave the score blank if unsure.</p>' +
+    '<p class="hint">Feedback applies to each set you save now. Choose clean reps left to fill effort, or leave it blank if unsure. Increases require controlled technique.</p>' +
     '<label><span class="form-label">Session note (optional)</span>' +
     '<input class="field" name="notes" maxlength="250" placeholder="How did this movement feel?" ' +
     `value="${esc(current[0]?.notes ?? '')}"></label><div class="form-actions">` +
