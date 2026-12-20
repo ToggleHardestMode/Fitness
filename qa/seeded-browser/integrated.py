@@ -165,6 +165,44 @@ def check_nutrition_navigation(context, base, errors):
         page.close()
 
 
+def check_taper(context, base, errors):
+    page = context.new_page()
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    fixtures = create_fixtures()
+    set_seed(page, fixtures)
+    page.reload(wait_until="domcontentloaded")
+    go(page, "plan")
+    page.locator("#vt-plan > summary").click()
+    page.get_by_text("Compare weekly volume and overlap", exact=True).click()
+    page.locator("#vt-extra").select_option("0")
+    assert "Lats 8 → 9" in page.locator("#vt-impact").inner_text()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2")
+    add = page.locator('[data-action="vt-add"]')
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    add.click()
+    assert get_store(page, WORKOUT_KEY) == fixtures[WORKOUT_KEY]
+    changed = {**fixtures[WORKOUT_KEY], "progressionStepKg": 2.5}
+    set_seed(page, {WORKOUT_KEY: changed})
+    page.once("dialog", lambda dialog: dialog.accept())
+    add.click()
+    assert get_store(page, WORKOUT_KEY) == changed
+    page.get_by_text("Workout data changed. Reload before adding workouts.", exact=True).wait_for()
+    set_seed(page, fixtures)
+    page.once("dialog", lambda dialog: dialog.accept())
+    add.click()
+    saved = get_store(page, WORKOUT_KEY)
+    assert len(saved["templates"]) == len(fixtures[WORKOUT_KEY]["templates"]) + 4
+    assert {**saved, "templates": saved["templates"][:-4]} == fixtures[WORKOUT_KEY]
+    assert get_store(page, FOOD_KEY) == fixtures[FOOD_KEY]
+    assert add.count() == 0
+    page.reload(wait_until="domcontentloaded")
+    go(page, "train")
+    page.locator("#active-workout").select_option(saved["templates"][-2]["id"])
+    assert "upper ribs" in page.locator(".codex-log-panel h2").first.inner_text()
+    assert get_store(page, WORKOUT_KEY) == saved
+
+
 def check_batch_csv(context, base, errors):
     from playwright.sync_api import expect
 
@@ -477,6 +515,7 @@ def smoke(repo, chromium_binary=None, headed=False):
                     assert get_store(page, WORKOUT_KEY) == imported
                     preview_program.click()
                     confirm = pending.get_by_role("button", name="Confirm and add V10.3 templates")
+                    assert confirm.bounding_box()["y"] + confirm.bounding_box()["height"] < page.locator("nav.bottom-tabs").bounding_box()["y"]
                     raw = page.evaluate("(key) => localStorage.getItem(key)", WORKOUT_KEY)
                     changed = raw + " "
                     page.evaluate("([key, value]) => localStorage.setItem(key, value)", [WORKOUT_KEY, changed])
@@ -758,6 +797,9 @@ def smoke(repo, chromium_binary=None, headed=False):
                         assert get_store(fresh, FOOD_KEY) == expected_food
                         findings.append("Two-store encrypted restore in separate clean browser preserved exact records after reload.")
 
+                with browser.new_context(service_workers="block", viewport={"width": 320, "height": 800}) as taper:
+                    check_taper(taper, base, errors)
+                    findings.append("V-taper preview, cancellation, append-only import and Train reload passed.")
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as food_csv:
                     check_food_csv(food_csv, base, errors)
                     findings.append("Food CSV imported by row date without a backup; reimport and correction checks passed.")

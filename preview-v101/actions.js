@@ -1,3 +1,5 @@
+import { addTaper } from './v-taper.js';
+import { impactTable } from './v-taper-plan.js';
 import { esc } from './html.js';
 import { resetTrackingData } from './tracking-reset.js';
 import { addSymptomEntry } from './symptom-journal.js';
@@ -640,11 +642,25 @@ export function createActions({ render, today, isPTReview }) {
         render();
         return;
       }
+      if (act === 'vt-add') {
+        if (storageError) throw Error('Saved data is locked. Cannot add workouts.');
+        const out = addTaper(state);
+        if (!out.added) return toast('V-taper workouts already added.');
+        if (!confirm(`Add ${out.added} V-taper starter workouts? Days stay unassigned. Lower days require PT review.`)) return;
+        const fresh = loadWorkoutState();
+        if (fresh.storageError || JSON.stringify(fresh.state) !== JSON.stringify(state))
+          throw Error('Workout data changed. Reload before adding workouts.');
+        const choices = Array.from($('#schedule-form').querySelectorAll('select'), input => input.value);
+        commit(out.state, 'V-taper starters added. Choose eligible days and save the schedule separately.');
+        choices.forEach((id, i) => { $('#day' + i).value = id; });
+        $('#vt-plan').open = true;
+        return;
+      }
       if (act === 'v103-preview') {
         if (storageError) throw Error('Saved data is locked. V10.3 import preview cannot continue.');
         pendingV103 = { workouts: v103Templates(), snapshot: localStorage.getItem(STORAGE_KEY) };
         render();
-        document.getElementById('v103-import')?.scrollIntoView({ block: 'start' });
+        document.querySelector('#v103-import [role=status]')?.scrollIntoView({ behavior: 'instant', block: 'center' });
         return;
       }
       if (act === 'v103-apply') {
@@ -950,6 +966,10 @@ export function createActions({ render, today, isPTReview }) {
   }
   function handleChange(event) {
     const target = event.target;
+    if (target.id === 'vt-extra') {
+      tryAction(() => { $('#vt-impact').innerHTML = impactTable(Number(target.value)); });
+      return;
+    }
     if (target.matches('#sets-form select[data-rir]')) {
       if (!target.value) return;
       tryAction(() => {
