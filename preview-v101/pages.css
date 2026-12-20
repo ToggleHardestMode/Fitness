@@ -2348,3 +2348,15 @@ Keep chart labels readable and preserve real controls / saved-set behavior. */
     transform: none;
   }
 }
+
+/* Compact program and weekly review, including narrow phone screens. */
+.vt { min-width: 0; overflow-wrap: anywhere; }
+.vt summary { padding: 12px 0; font-weight: 700; cursor: pointer; }
+.vt details { border-top: 1px solid rgba(199,172,117,.25); }
+.vt p { margin: 8px 0 12px; }
+.vt ol { padding-left: 24px; }
+.vt .field { width: 100%; min-width: 0; }
+.vt table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.vt th, .vt td { font-size: .85rem; padding: 8px 5px; border-bottom: 1px solid rgba(199,172,117,.22); text-align: right; white-space: nowrap; }
+.vt th:first-child { text-align: left; }
+.vt tbody tr:nth-child(-n+3) { background: rgba(199,172,117,.08); }

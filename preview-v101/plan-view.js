@@ -1,3 +1,4 @@
+import { taperPlan } from './v-taper-plan.js';
 import { DAYS, DAY_NAMES } from './core.js';
 import { esc } from './html.js';
 import { returnStagePanel } from './return-training-ui.js';
@@ -107,6 +108,7 @@ export function planView(state, { pendingWorkouts, pendingReturnStage, pendingV1
     `<h2>Choose your training days</h2><p>${assignedDays} days assigned · All changes take effect only when you save</p></div></div>` +
     `<form id="schedule-form">${scheduleRows(state)}<div class="form-actions">` +
     `<button class="btn" type="submit">Save weekly schedule</button></div></form></section>
+  ${taperPlan(state)}
   ${returnStagePanel(state, pendingReturnStage)}
   <div class="section-label"><h2>Current target workout · V10.3</h2><span>Opt-in import</span></div>
   <section class="card stack codex-program" id="v103-import">
