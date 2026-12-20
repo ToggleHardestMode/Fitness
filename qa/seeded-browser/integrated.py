@@ -182,6 +182,13 @@ def check_taper(context, base, errors):
     page.once("dialog", lambda dialog: dialog.dismiss())
     add.click()
     assert get_store(page, WORKOUT_KEY) == fixtures[WORKOUT_KEY]
+    changed = {**fixtures[WORKOUT_KEY], "progressionStepKg": 2.5}
+    set_seed(page, {WORKOUT_KEY: changed})
+    page.once("dialog", lambda dialog: dialog.accept())
+    add.click()
+    assert get_store(page, WORKOUT_KEY) == changed
+    page.get_by_text("Workout data changed. Reload before adding workouts.", exact=True).wait_for()
+    set_seed(page, fixtures)
     page.once("dialog", lambda dialog: dialog.accept())
     add.click()
     saved = get_store(page, WORKOUT_KEY)
