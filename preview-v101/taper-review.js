@@ -50,19 +50,23 @@ export function weeklyReview(state, monday, today) {
   if (monday !== dates[0]) throw Error('Choose a Monday for the weekly review.');
   const end = dates[6] < today ? dates[6] : today;
   const groups = new Map(), scheduled = [], logged = [], trends = [];
-  const info = Object.fromEntries(regions.map(r => [r, {days:new Set(), dates:new Set(), flags:new Set()}]));
+  const info = Object.fromEntries(regions.map(r => [r, {
+    days:new Set(), dates:new Set(), flags:new Set(), sources:[]
+  }]));
   let excludedPlan = 0, excludedLogs = 0;
   for (const template of state.templates) {
     const moves = movesFor(template);
     template.exercises.forEach((exercise, index) => {
       const pt = template.requiresClinicalReview || template.name.includes('[PT Review]') || /\[PT\]/i.test(exercise.name);
       const move = moves?.[index];
-      groups.set(activeSetKey(template.id, index), {template, index, move, pt, sessions:new Map()});
-      dates.forEach((_, day) => {
+      const source = {workout:template.name, name:exercise.name, planned:[], logged:[]};
+      groups.set(activeSetKey(template.id, index), {template, index, move, pt, sessions:new Map(), source});
+      dates.forEach((date, day) => {
         if (state.assignments[day] !== template.id) return;
         const count = expectedSetCount(state, template.id, index);
         if (!move) { excludedPlan += count; return; }
-        scheduled.push({move, count});
+        scheduled.push({move, count, date});
+        source.planned.push({day:DAYS[day], count});
         for (const r of musclesOf(move)) info[r].days.add(day);
       });
     });
@@ -77,8 +81,16 @@ export function weeklyReview(state, monday, today) {
     if (!sets.has(s.set)) sets.set(s.set, s);
   }
   for (const group of groups.values()) {
-    const {template:t, index, sessions, move, pt} = group;
+    const {template:t, index, sessions, move, pt, source} = group;
     const history = [...sessions.keys()].sort();
+    if (move) {
+      dates.forEach((date, day) => {
+        if (sessions.has(date)) source.logged.push({day:DAYS[day], count:sessions.get(date).size});
+      });
+      if (source.planned.length || source.logged.length) {
+        for (const r of musclesOf(move)) info[r].sources.push({...source, direct:move.muscle === r});
+      }
+    }
     if (!history.length) continue;
     if (history.at(-1) >= monday && !t.exercises[index].repUnit) {
       const recent = history.filter(d => !state.strengthJourneyStartDate || d >= state.strengthJourneyStartDate).slice(-3);
@@ -105,17 +117,38 @@ export function weeklyReview(state, monday, today) {
       }
     }
   }
-  const spacing = {};
+  const spacing = {}, balance = {};
+  const planned = volume(scheduled), actual = volume(logged);
+  // Compare with elapsed dates only. Work logged early or on another day still counts.
+  const through = dates.filter(date => date < today).at(-1) ?? null;
+  const elapsed = volume(scheduled.filter(row => row.date < today));
   for (const region of regions) {
-    const {days, dates:seen, flags} = info[region];
+    const {days, dates:seen, flags, sources} = info[region];
     const history = [...seen].sort(), last = history.at(-1);
-    const gaps = history.slice(1).flatMap((d,i) => d >= monday ? [gap(history[i], d)] : []);
-    const adjacent = [...days].some(day => days.has((day + 1) % 7));
-    if (gaps.includes(1)) flags.add('Trained on consecutive days');
-    spacing[region] = {adjacent, last, age:last ? gap(last, end) : null,
-      shortest:gaps.length ? Math.min(...gaps) : null, flags:[...flags]};
+    let shortest = null, closest = null;
+    for (let i = 1; i < history.length; i++) {
+      if (history[i] < monday) continue;
+      const distance = gap(history[i-1], history[i]);
+      if (shortest === null || distance <= shortest) {
+        shortest = distance;
+        closest = [history[i-1], history[i]];
+      }
+    }
+    const weekdays = [...days].sort((a,b) => a - b);
+    // A repeating schedule wraps from the last weekday to the first day next week.
+    const plannedGap = weekdays.length ? Math.min(...weekdays.map((day, i) =>
+      (weekdays[i+1] ?? weekdays[0] + 7) - day)) : null;
+    if (shortest === 1) flags.add('Trained on consecutive days');
+    spacing[region] = {adjacent:plannedGap === 1, last, age:last ? gap(last, end) : null,
+      shortest, closest, plannedGap, weekdays:weekdays.map(day => DAYS[day]), flags:[...flags]};
+    const due = elapsed[region].direct, done = actual[region].direct;
+    const status = done < due ? 'below' :
+      done && !planned[region].direct ? 'unscheduled' :
+      done > planned[region].direct ? 'above' :
+      !done && actual[region].indirect > 0 ? 'assists' : 'within';
+    balance[region] = {due, status, sources};
   }
-  return {end, recovery:state.metrics.find(m => m.date === end)?.recovery ?? null,
-    planned:volume(scheduled), actual:volume(logged), spacing, trends, excludedPlan, excludedLogs,
+  return {end, through, recovery:state.metrics.find(m => m.date === end)?.recovery ?? null,
+    planned, actual, balance, spacing, trends, excludedPlan, excludedLogs,
     plannedCount:scheduled.reduce((n,r) => n + r.count, 0), loggedCount:logged.reduce((n,r) => n + r.count, 0)};
 }

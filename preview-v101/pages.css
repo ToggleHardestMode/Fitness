@@ -2405,6 +2405,25 @@ Keep chart labels readable and preserve real controls / saved-set behavior. */
 .vt-priorities div { padding: 9px 5px; border: 1px solid rgba(199,172,117,.3); border-radius: 8px; text-align: center; }
 .vt-priorities span { display: block; font-size: .76rem; margin-bottom: 6px; }
 .vt-priorities strong { font-variant-numeric: tabular-nums; }
+.vt-priorities small { display: block; margin-top: 5px; font-size: .75rem; color: var(--muted); }
+.vt-muscle summary span,
+.vt-muscle summary em,
+.vt-muscle li span {
+  display: block;
+  margin-top: 4px;
+  font-size: .83rem;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.vt-muscle summary em { font-style: normal; color: #ffe1a0; }
+.vt .vt-muscle ul { list-style: none; padding: 0; }
+.vt-muscle li {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-left: 2px solid #b59666;
+  background: rgba(199,172,117,.05);
+}
 .vt ul { padding-left: 18px; }
 .vt td small { display: block; font-size: .75rem; opacity: .85; }
 @media (max-width: 380px) {

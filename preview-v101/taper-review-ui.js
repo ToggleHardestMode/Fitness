@@ -4,6 +4,7 @@ import { volumeCell } from './v-taper-plan.js';
 import { weeklyReview } from './taper-review.js';
 
 const start = volume(taperMoves.map(move => ({move, count:move.sets})));
+const priorityRegions = regions.slice(0,3);
 const labels = {
   flat:'Possible plateau', decline:'Rep total fell', progress:'Reps or effort improved',
   top:'At the rep ceiling', different:'Check sets, load, rest, form or effort',
@@ -25,26 +26,58 @@ function trendsMarkup(trends) {
     ${list ? '<ol>' + list + '</ol>' : '<p>No rep-based sessions in the selected week.</p>'}`;
 }
 
+function muscleDetails(w, region) {
+  const {last, age, shortest, closest, flags, weekdays, plannedGap} = w.spacing[region];
+  const {due, status, sources} = w.balance[region];
+  const actual = w.actual[region], plan = w.planned[region];
+  const note = {
+    below:`${actual.direct} of ${due} direct sets scheduled through ${w.through}`,
+    above:`${actual.direct - plan.direct} above weekly plan`,
+    unscheduled:'Unscheduled direct work', assists:'Assists only', within:''
+  }[status];
+  const rest = gap => gap === 1 ? 'consecutive days' : (gap - 1) + ' full ' + (gap === 2 ? 'day' : 'days') + ' between';
+  const schedule = weekdays.length ? weekdays.join(' · ') + ' · ' + rest(plannedGap) : 'No mapped days assigned';
+  const interval = closest ? closest.map(esc).join(' → ') + ' · ' + rest(shortest) : 'Need two dates to compare';
+  const list = entries => entries.map(e => e.day + ' × ' + e.count).join(', ') || '—';
+  const items = sources.map(source =>
+    `<li><strong>${source.direct ? 'Direct' : 'Assist'}</strong> · ${esc(source.name)}
+      <span>${esc(source.workout)}</span>
+      <span>Plan · ${list(source.planned)}</span><span>Logged · ${list(source.logged)}</span></li>`).join('');
+  return `<details class="vt-muscle"><summary>${region}
+      <span>${actual.direct} / ${plan.direct} direct · ${actual.indirect} from assists</span>
+      ${note ? '<em>' + note + '</em>' : ''}</summary>
+    <p>${actual.direct} direct + ${actual.indirect} from assists = ${actual.total} logged equivalents.</p>
+    <p class="hint">Weekly direct sets · ${plan.direct} planned vs ${start[region].direct} in the starter.</p>
+    <p>Plan · ${schedule}<br>Closest logged dates · ${interval}</p>
+    <p class="hint">${last ? 'Last mapped set · ' + esc(last) + ' (' + age + 'd ago as of ' + w.end + ')' : 'No mapped sets'}
+      <br>${flags.filter(flag => flag !== 'Trained on consecutive days').join(' · ') ||
+        (actual.total ? 'Observations recorded' : 'No exposure logged this week')}</p>
+    ${items ? '<ul>' + items + '</ul>' : ''}</details>`;
+}
+
 export function taperReview(state, monday, today) {
   if (!state.templates.some(mappedMoves)) return '';
   if (monday > today) return '<p class="hint">V-taper monitoring starts when the selected week begins.</p>';
   const w = weeklyReview(state, monday, today);
   const stalled = w.trends.filter(t => t.status === 'flat');
-  const short = regions.slice(0,3).filter(r => w.planned[r].direct < start[r].direct);
+  const short = priorityRegions.filter(r => w.plannedCount && w.planned[r].direct < start[r].direct);
   const consecutive = regions.filter(r => w.spacing[r].adjacent);
+  const loggedClose = regions.filter(r => w.spacing[r].shortest === 1);
+  const gaps = regions.filter(r => w.balance[r].status === 'below');
+  const extra = regions.filter(r => ['above', 'unscheduled'].includes(w.balance[r].status));
+  function summary(list, count) {
+    const names = list.filter(r => priorityRegions.includes(r)).map(r => r + ' ' + w.actual[r].direct + '/' + count(r));
+    const others = list.length - names.length;
+    if (others) names.push(others + (names.length ? ' other' : '') + (others === 1 ? ' muscle group' : ' muscle groups'));
+    return names.join(' · ');
+  }
   const rows = regions.map(r => {
     const p = w.planned[r], a = w.actual[r];
     return `<tr><th scope="row">${r}</th><td>${start[r].total}</td>${volumeCell(p)}${volumeCell(a)}</tr>`;
   }).join('');
-  const recovery = regions.map(r => {
-    const {last, age, shortest, flags} = w.spacing[r];
-    const when = last ? `${last} · ${age}d ago` : 'No mapped sets';
-    const gap = shortest == null ? '' : ` · shortest gap ${shortest}d`;
-    return `<li><strong>${r}</strong> · ${when}${gap}
-      <p class="hint">${flags.join(' · ') || (w.actual[r].total ? 'Observations recorded' : 'No exposure logged this week')}</p></li>`;
-  }).join('');
-  const priorities = regions.slice(0,3).map(r =>
-    `<div><span>${r}</span><strong>${w.actual[r].total} / ${w.planned[r].total}</strong></div>`).join('');
+  const priorities = priorityRegions.map(r =>
+    `<div><span>${r}</span><strong>${w.actual[r].total} / ${w.planned[r].total}</strong>
+      <small>${w.actual[r].direct} / ${w.planned[r].direct} direct</small></div>`).join('');
   return `<details class="card vt" id="vt-week">
     <summary>V-taper review · ${w.loggedCount} logged · ${stalled.length} possible plateau${stalled.length === 1 ? '' : 's'}</summary>
     <p class="hint">${monday} to ${w.end} · Logged / scheduled equivalents</p>
@@ -53,24 +86,31 @@ export function taperReview(state, monday, today) {
     ${short.length ? '<p>Direct work below the starter plan · ' + short.map(r => r + ' ' +
       w.planned[r].direct + '/' + start[r].direct).join(' · ') +
       '. Check Upper A and B assignments and active sets before adding work.</p>' : ''}
-    ${consecutive.length ? '<p>Back-to-back days · ' + consecutive.join(', ') +
-      '. Review the spacing of these sessions, including Sunday to Monday.</p>' : ''}
+    ${!w.plannedCount ? '<p>No mapped schedule. Assign workouts in Plan to compare direct sets.</p>' : ''}
+    ${gaps.length ? `<p><strong>Below plan through ${w.through}</strong><br>
+      ${summary(gaps, r => w.balance[r].due)}
+      <br><span class="hint">Direct sets only. Assists count separately. No catch-up sets needed.</span></p>` : ''}
+    ${extra.length && w.plannedCount ? `<p>Above the weekly direct plan · ${summary(extra, r => w.planned[r].direct)}</p>` : ''}
+    ${consecutive.length ? '<p>Scheduled on consecutive days · ' + consecutive.join(', ') + '.</p>' : ''}
+    ${loggedClose.length ? '<p>Logged on consecutive days · ' + loggedClose.join(', ') + '.</p>' : ''}
     ${stalled.length ? '<p>Review before adding sets · ' + stalled.map(t => esc(t.name)).join(', ') + '</p>' : ''}
-    <p class="hint">Includes mapped V10.2, V10.3 and V-taper sets on any training day. The schedule uses current assignments.
-      Excluded from muscle estimates · ${w.excludedPlan} scheduled and ${w.excludedLogs} logged sets without a mapping.</p>
-    <details><summary>Volume and overlap · 13 muscle groups</summary>
+    <p class="hint">Current assignments · mapped V10.2, V10.3 and V-taper sets on any training day.
+      ${w.excludedPlan || w.excludedLogs ? 'Partial coverage. Excluded from muscle estimates · ' +
+        w.excludedPlan + ' scheduled and ' + w.excludedLogs + ' logged sets without a mapping.' : ''}</p>
+    <details><summary>Volume and overlap · ${regions.length} muscle groups</summary>
       <p class="hint">Under each total, direct sets + estimated assists at half weight. Start is the four-day reference.
       The first three rows are V-taper priorities. A missed set does not need to be made up.</p>
       <div class="v102-overlap-scroll"><table aria-label="Weekly volume and overlap">
         <thead><tr><th>Muscle</th><th>Start</th><th>Plan</th><th>Log</th></tr></thead>
         <tbody>${rows}</tbody></table></div>
     </details>
-    <details><summary>Recovery and training gaps</summary>
+    <details class="vt-balance"><summary>Muscle balance and recovery</summary>
       <p>Whole-body recovery on ${w.end} · ${w.recovery == null ? 'unrated' : w.recovery + '/5'}.</p>
-      <p class="hint">Days since the last mapped set as of ${w.end}, including assists.
-      Gaps count calendar days between training dates, including the prior week.
-      Symptoms and ratings refer to exercises that worked each muscle. These signals cannot establish recovery or clearance.</p>
-      <ul>${recovery}</ul>
+      <p class="hint">Open a muscle for its exercises and closest gaps. Each assist counts as 0.5.
+        The comparison counts direct sets scheduled before today and all mapped sets logged for the selected week.</p>
+      <p class="hint">Gaps include assists and cross week boundaries. The schedule repeats weekly.
+        Calendar days alone cannot establish recovery or clearance.</p>
+      ${regions.map(r => muscleDetails(w, r)).join('')}
     </details>
     <details><summary>Check for plateaus · ${w.trends.length} lift${w.trends.length === 1 ? '' : 's'}</summary>${trendsMarkup(w.trends)}</details>
   </details>`;
