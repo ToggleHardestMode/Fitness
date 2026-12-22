@@ -211,3 +211,62 @@ test("invalid exercise increments and unknown exercise keys fail backup validati
     assert.throws(() => validateBackup({...build(), exerciseStepsKg:map}), /increment/i);
   }
 });
+
+test("Train compares the selected date to counted prior sets and labels only actual changes", () => {
+  const state = build();
+  state.logs[2].reps = state.logs[3].reps = 10;
+  state.logs[2].rpe = 8;
+  state.logs.push(entry(choice.date, 1, 40, 5), entry("2026-11-04", 2, 45, 6));
+  const before = structuredClone(state);
+  const html = strengthNextSession(state, choice);
+  assert.match(html, /Previous workout · 2026-11-01/);
+  assert.match(html, /12 kg × 10<small>Same/);
+  assert.match(html, /12 kg × 11<small>\+1 rep/);
+  assert.match(html, /one more rep in total on set 2/);
+  assert.match(html, /When to add weight/);
+  assert.doesNotMatch(html, /40 kg|45 kg/);
+  assert.deepEqual(state, before);
+});
+
+test("load changes show the configured step, both qualifying dates and per-set resets", () => {
+  const state = build();
+  state.exerciseStepsKg = {"upper-a|0":2.27};
+  state.templates[0].exercises[0].setTargets = [{min:8,max:12},{min:9,max:12}];
+  const html = strengthNextSession(state, choice);
+  assert.match(html, /2026-10-30 and 2026-11-01/);
+  assert.match(html, /14\.27 kg × 8<small>\+2\.27 kg/);
+  assert.match(html, /14\.27 kg × 9<small>\+2\.27 kg/);
+});
+
+test("holds identify missing evidence and never present repeats as suggested work", () => {
+  const state = build();
+  state.logs[3].rpe = null;
+  let html = strengthNextSession(state, choice);
+  assert.match(html, /Set 2 was unrated/);
+  assert.match(html, /Unrated/);
+  assert.doesNotMatch(html, />Suggested<|When to add weight/);
+  state.logs[3].rpe = 8;
+  state.symptomLogs.pop();
+  html = strengthNextSession(state, choice);
+  assert.match(html, /Missing symptom checks for 2026-11-01 · next-day/);
+  state.symptomLogs.push(...observations("2026-11-01").slice(-1));
+  state.logs[0].reps = 11;
+  assert.match(strengthNextSession(state, choice), /2026-10-30, set 1 fell short of 12 reps/);
+});
+
+test("comparison ignores inactive sets and hides numeric targets for restricted or timed work", () => {
+  const state = build();
+  state.activeSets = {"upper-a|0":1};
+  state.logs[3].kg = 33;
+  assert.doesNotMatch(strengthNextSession(state, choice), /33 kg|<th scope="row">2/);
+  for (const prepare of [
+    s => { s.templates[0].requiresClinicalReview = true; },
+    s => { s.templates[0].exercises[0].repUnit = "seconds_per_side"; },
+    s => { s.symptomLogs.at(-1).severity = 2; },
+    s => { s.logs = []; }
+  ]) {
+    const copy = structuredClone(state);
+    prepare(copy);
+    assert.doesNotMatch(strengthNextSession(copy, choice), /strength-target-table|When to add weight|14 kg/);
+  }
+});

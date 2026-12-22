@@ -11,27 +11,54 @@ export function strengthDashboard(state, selectedIndex = 0, options = {}) {
   return renderStrengthJourney(state, selectedIndex, options);
 }
 
+function targetComparison(plan, journey) {
+  const prior = journey.sessions.find(session => session.date === plan.priorDate);
+  const suggest = plan.status === "rep" || plan.status === "load";
+  if (!prior || !plan.targets.length || (!suggest && plan.status !== "hold")) return "";
+  // Holds carry repeat values internally. Show only the saved evidence in that case.
+  const rows = plan.targets.map(target => {
+    const saved = prior.sets.find(row => row.set === target.set);
+    if (!saved) return "";
+    const effort = Number.isFinite(saved.rpe) ? "RPE " + fmt(saved.rpe) : "Unrated";
+    const previous = fmt(saved.kg) + " kg × " + saved.reps;
+    const start = '<tr><th scope="row">' + saved.set + '</th><td>' + previous;
+    if (!suggest) return start + '</td><td>' + effort + '</td></tr>';
+    const reps = target.reps - saved.reps;
+    const change = plan.status === "load" ? "+" + fmt(target.kg - saved.kg) + " kg" :
+      reps === 0 ? "Same" : (reps > 0 ? "+" : "−") + Math.abs(reps) + (Math.abs(reps) === 1 ? " rep" : " reps");
+    return start + '<small>' + effort + '</small></td><td>' + fmt(target.kg) + ' kg × ' +
+      target.reps + '<small>' + change + '</small></td></tr>';
+  }).join("");
+  return '<table class="strength-target-table"><caption>Previous workout · ' + esc(prior.date) +
+    '</caption><thead><tr><th scope="col">Set</th><th scope="col">Previous</th><th scope="col">' +
+    (suggest ? 'Suggested' : 'Effort') + '</th></tr></thead><tbody>' + rows + '</tbody></table>';
+}
+
 export function strengthNextSession(state, selection, plan = recommendNextExercise(state,selection)) {
   const journey = getExerciseJourney(state,selection.templateId,selection.exerciseIndex);
   const key = activeSetKey(selection.templateId, selection.exerciseIndex);
   const step = state.exerciseStepsKg?.[key] ?? "";
   const fallback = state.progressionStepKg == null ? "hold weight" :
     "use your previous default of " + fmt(state.progressionStepKg) + " kg";
-  const rows = plan.targets.map(target => '<tr><th scope="row">Set ' + target.set +
-    '</th><td>' + fmt(target.kg) + ' kg</td><td>' + target.reps +
-    ' reps</td></tr>').join("");
-  return '<section class="strength-target" aria-label="Next session targets">' +
-    '<h3>Next session · optional targets</h3>' +
-    '<p class="hint">Based on ' + plan.sampleSessions + ' earlier session(s). ' +
-    'No planned or suggested values count as completed sets.</p>' +
-    (rows ? '<table class="strength-target-table"><thead><tr><th>Set</th><th>Load entered</th><th>Target</th></tr></thead><tbody>' +
-      rows + '</tbody></table>' : '<p class="hint">No numeric target available.</p>') +
+  const title = plan.status === "rep" ? "Add reps at the same weight" :
+    plan.status === "load" ? "Increase weight and reset reps" :
+    plan.status === "hold" ? "Hold progression" : "No suggested increase";
+  return '<section id="strength-target" class="strength-target" aria-label="Next session targets" tabindex="-1">' +
+    '<h3>' + title + '</h3><p class="hint">For ' + esc(selection.date) +
+    ' · ' + plan.sampleSessions + ' earlier session' + (plan.sampleSessions === 1 ? '' : 's') + '</p>' +
+    (plan.reference ? '' : '<p class="strength-reason">' + esc(plan.reason) + '</p>') +
+    targetComparison(plan, journey) +
+    (plan.status === "rep" ? '<details class="strength-rule"><summary>When to add weight</summary>' +
+      '<p>Reach the top of each active set’s range at the same weight in two consecutive sessions. ' +
+      'Both need controlled form, RPE 8 or lower, no “too hard” ratings and clear symptom checks. ' +
+      'Recovery must be 4–5 on the workout date and an increment must be set.</p></details>' : '') +
+    (plan.status === "rep" || plan.status === "load" ?
+      '<p class="hint">Only saved sets count. <a href="#sets-form">Back to logging</a></p>' : '') +
     (plan.reference ? '<p class="hint"><strong>Linked earlier history (reference only):</strong> ' +
       esc(plan.reference.exerciseName) + ' · ' + esc(plan.reference.date) + ' · ' + fmt(plan.reference.kg) +
-      ' kg × ' + plan.reference.reps + ' reps. Not a target.</p>' : '') +
-    '<p class="hint"><strong>Why:</strong> ' + esc(plan.reason) + '</p>' +
-    '<div class="strength-calibration">Calibration: ' + journey.calibrated.sessions +
-    ' saved session(s) · ' + journey.calibrated.ratedSets + '/' +
+      ' kg × ' + plan.reference.reps + ' reps. Choose a trial weight manually.</p>' : '') +
+    '<div class="strength-calibration">All history · ' + journey.calibrated.sessions +
+    ' saved session' + (journey.calibrated.sessions === 1 ? '' : 's') + ' · ' + journey.calibrated.ratedSets + '/' +
     journey.calibrated.totalSets + ' sets rated for effort</div>' +
     '<form id="strength-step-form"><label class="form-label" for="strength-step">Smallest increment for ' +
     esc(journey.exercise.name) + ' (kg)</label>' +

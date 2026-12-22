@@ -14,13 +14,20 @@ const ptReview = (template, exercise) =>
 const concern = row => row.severity !== 0 || row.tingling !== false ||
   row.numbness !== false || row.location !== "none" || row.functionChange !== "none";
 
-export function responseStatus(state, date, templateId, exerciseIndex) {
+function responseDetails(state, date, templateId, exerciseIndex) {
   const rows = (state.symptomLogs || []).filter(row => row.date === date &&
     (row.templateId == null || (row.templateId === templateId &&
     (row.exerciseIndex == null || row.exerciseIndex === exerciseIndex))));
-  if (rows.some(concern)) return "concerning";
-  return ["before", "after", "next_day"].every(timepoint =>
-    rows.some(row => row.timepoint === timepoint)) ? "complete" : "unknown";
+  if (rows.some(concern)) return {status:"concerning", reason:"Concerning symptoms were recorded."};
+  const missing = ["before", "after", "next_day"].filter(timepoint =>
+    !rows.some(row => row.timepoint === timepoint));
+  if (!missing.length) return {status:"complete"};
+  return {status:"unknown", reason:"Missing symptom checks for " + date + " · " +
+    missing.map(name => name.replace("_", "-")).join(", ") + "."};
+}
+
+export function responseStatus(state, date, templateId, exerciseIndex) {
+  return responseDetails(state, date, templateId, exerciseIndex).status;
 }
 
 export function getExerciseJourney(state, templateId, exerciseIndex) {
@@ -109,27 +116,34 @@ export function recommendNextExercise(state, {templateId, exerciseIndex, date}) 
   }
   const repeat = latest.sets.map(row => ({set:row.set, kg:row.kg, reps:row.reps}));
   const hold = reason => ({...base, status:"hold", targets:repeat, reason});
-  if (responseStatus(state, latest.date, templateId, exerciseIndex) === "concerning")
+  const response = responseDetails(state, latest.date, templateId, exerciseIndex);
+  if (response.status === "concerning")
     return {...base, status:"symptom-review", reason:"Concerning symptoms were recorded. No target is suggested."};
   if (latest.sets.length !== expected)
-    return hold("The previous workout has incomplete working sets. Repeat or adjust the recorded loads manually.");
-  if (latest.sets.some(row => row.technique === "unstable" || row.difficulty === "too_hard"))
-    return hold("Technique or difficulty feedback indicates excessive challenge. Review the load before progressing.");
-  if (latest.sets.some(row => !Number.isFinite(row.rpe) || row.rpe > 8))
-    return hold("Effort was missing or above RPE 8. Do not increase the previous load.");
-  if (responseStatus(state, latest.date, templateId, exerciseIndex) !== "complete")
-    return hold("Before, after and next-day symptom observations are incomplete. No progression.");
+    return hold("The previous workout has incomplete working sets (" + latest.sets.length + " of " + expected + "). Review the recorded loads manually.");
+  const challenge = latest.sets.find(row => row.technique === "unstable" || row.difficulty === "too_hard");
+  if (challenge)
+    return hold("Set " + challenge.set + (challenge.technique === "unstable" ?
+      " had unstable technique." : " was rated too hard.") + " Review the load before progressing.");
+  const effort = latest.sets.find(row => !Number.isFinite(row.rpe) || row.rpe > 8);
+  if (effort)
+    return hold("Effort was missing or above RPE 8. Set " + effort.set +
+      (Number.isFinite(effort.rpe) ? " was RPE " + effort.rpe + "." : " was unrated.") + " Do not increase the load.");
+  if (response.status !== "complete") return hold(response.reason + " No increase suggested.");
   const currentRecovery = (state.metrics || []).find(row => row.date === date)?.recovery;
   if (!Number.isInteger(currentRecovery) || currentRecovery < 4)
-    return hold("Recovery score 4–5 is not recorded for this workout date. No progression.");
-  if (latest.sets.some(row => row.technique !== "controlled"))
-    return hold("Technique was not rated on every working set. Record Controlled only when it matches your form.");
+    return hold((Number.isInteger(currentRecovery) ? "Recovery is " + currentRecovery + "/5." :
+      "Recovery is missing from the daily check-in.") + " Progression requires 4–5 on the workout date.");
+  const unrated = latest.sets.find(row => row.technique !== "controlled");
+  if (unrated)
+    return hold("Technique was not rated on set " + unrated.set + ". Record Controlled only when it matches your form.");
   const targets = latest.sets.map(row => exercise.setTargets?.[row.set - 1] ||
     {min:exercise.min, max:exercise.max});
-  if (latest.sets.some((row, index) =>
-    row.reps < targets[index].min ||
-    (row.reps > targets[index].max && !(row.difficulty === "too_easy" && row.rpe <= 6))))
-    return hold("Repetitions are outside the prescribed range without verified low-effort feedback. Review the load.");
+  const outside = latest.sets.findIndex((row, index) => row.reps < targets[index].min ||
+    (row.reps > targets[index].max && !(row.difficulty === "too_easy" && row.rpe <= 6)));
+  if (outside !== -1)
+    return hold("Set " + latest.sets[outside].set + " was outside its " + targets[outside].min +
+      "–" + targets[outside].max + " rep range. Review the load.");
   const sameLoad = latest.sets.every(row => row.kg === latest.sets[0].kg);
   if (!sameLoad) return hold("Previous sets used different loads. Calibrate each working set manually.");
   if (latest.sets.some((row, index) => row.reps < targets[index].max)) {
@@ -139,22 +153,35 @@ export function recommendNextExercise(state, {templateId, exerciseIndex, date}) 
       const chosen = eligible.reduce((best, row) => row.rpe < best.rpe ? row : best);
       return {...base, status:"rep", targets:repeat.map((row, index) =>
         ({...row, reps:Math.min(row.reps + Number(row.set === chosen.set), targets[index].max)})),
-        reason:"About two clean reps left on the hardest set. Try one more rep in total on set " + chosen.set + "."};
+        reason:"The hardest set was RPE " + Math.max(...latest.sets.map(row => row.rpe)) +
+          ". Try one more rep in total on set " + chosen.set + ". It had the lowest effort among sets below their limit."};
     }
     const easy = latest.sets.every(row => row.difficulty === "too_easy" && row.rpe <= 6);
     const extra = easy ? 2 : 1;
     return {...base, status:"rep", targets:latest.sets.map((row, index) =>
       ({set:row.set, kg:row.kg, reps:Math.min(row.reps + extra, targets[index].max)})),
-      reason:easy ? "Low-effort feedback recorded with recovery gates passed. Trial: up to two more reps per set." :
-        "Recovery and effort gates passed. Trial: one more rep within each set range."};
+      reason:easy ? "Every set was marked too easy at RPE 6 or lower. Try up to two more reps per set within range." :
+        "All sets were controlled at RPE 7 or lower. Try one more rep on each set below its limit."};
   }
   const previous = sessions.at(-2);
-  if (!previous || previous.sets.length !== expected ||
-      responseStatus(state, previous.date, templateId, exerciseIndex) !== "complete" ||
-      previous.sets.some((row, index) => row.kg !== latest.sets[index].kg ||
-        row.reps < targets[index].max || !Number.isFinite(row.rpe) || row.rpe > 8 ||
-        row.technique !== "controlled" || row.difficulty === "too_hard"))
-    return hold("One complete top-of-range session is not enough to increase load. Both sessions need controlled technique and complete observations.");
+  const needTwo = "One complete top-of-range session is not enough to increase load. ";
+  if (!previous) return hold(needTwo + "Repeat the same weight with controlled form and complete observations.");
+  const earlier = "On " + previous.date + ", ";
+  if (previous.sets.length !== expected)
+    return hold(needTwo + earlier + previous.sets.length + " of " + expected + " active sets were recorded.");
+  const priorResponse = responseDetails(state, previous.date, templateId, exerciseIndex);
+  if (priorResponse.status !== "complete")
+    return hold(needTwo + (priorResponse.status === "concerning" ?
+      earlier + "concerning symptoms were recorded." : priorResponse.reason));
+  for (const [index, row] of previous.sets.entries()) {
+    const set = needTwo + earlier + "set " + row.set;
+    if (row.kg !== latest.sets[index].kg) return hold(set + " used a different weight.");
+    if (row.reps < targets[index].max) return hold(set + " fell short of " + targets[index].max + " reps.");
+    if (!Number.isFinite(row.rpe) || row.rpe > 8)
+      return hold(set + (Number.isFinite(row.rpe) ? " exceeded RPE 8." : " had no effort rating."));
+    if (row.technique !== "controlled") return hold(set + " lacked a controlled technique rating.");
+    if (row.difficulty === "too_hard") return hold(set + " was rated too hard.");
+  }
   const step = exerciseStep(state, templateId, exerciseIndex);
   if (step === null)
     return hold("Top of range twice. Choose your actual exercise increment before a kilogram suggestion.");
@@ -163,5 +190,6 @@ export function recommendNextExercise(state, {templateId, exerciseIndex, date}) 
   return {...base, status:"load", targets:latest.sets.map((row, index) => ({
     set:row.set, kg:Math.round((row.kg + step) * 100) / 100,
     reps:targets[index].min})),
-    reason:"Two comparable sessions reached the top of every set range with controlled effort and complete recovery observations. Trial the selected smallest available weight increment."};
+    reason:"Every active set reached its upper limit on " + previous.date + " and " + latest.date +
+      " at the same weight with controlled form. Try adding " + step + " kg and start at the bottom of each rep range."};
 }
