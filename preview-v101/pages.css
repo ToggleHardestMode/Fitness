@@ -2474,3 +2474,96 @@ Keep chart labels readable and preserve real controls / saved-set behavior. */
     overflow-y: auto;
   }
 }
+
+/* Each set has one effort choice. A numeric score is available on request. */
+#sets-form .log-grid {
+  grid-template-columns: 48px repeat(2, minmax(0, 1fr)) 44px;
+}
+#sets-form .set-row {
+  border-bottom: none;
+}
+#sets-form .v152-focused-row {
+  margin-bottom: 0;
+}
+.set-effort {
+  min-width: 0;
+  padding: 0;
+  margin: 4px 0 12px;
+  border: 0;
+  border-bottom: 1px solid #ffffff20;
+}
+.set-effort legend {
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff0d6;
+}
+.effort-options {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(62px, 1.6fr);
+  gap: 4px;
+  margin-top: 8px;
+}
+.effort-options.timed {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.effort-options label {
+  position: relative;
+  display: flex;
+}
+.effort-options input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.effort-options span {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  min-height: 44px;
+  border: 1px solid #827687;
+  border-radius: 9px;
+  background: #191d2b;
+  color: #f4e6d1;
+  font-size: 16px;
+  font-weight: 650;
+  text-align: center;
+}
+.effort-options.timed span,
+.effort-options label:last-child span {
+  font-size: 13px;
+}
+.effort-options label:hover span {
+  border-color: #efcc96;
+}
+.effort-options input:checked + span {
+  background: #f7d69e;
+  color: #291d22;
+  border-color: #f7d69e;
+  box-shadow: inset 0 -3px #a67a43;
+}
+.effort-options input:focus-visible + span {
+  outline: 2px solid #ffe6bc;
+  outline-offset: 2px;
+}
+.set-effort summary {
+  width: fit-content;
+  padding: 11px 0;
+  font-size: 13px;
+  color: #efcd97;
+  cursor: pointer;
+}
+.set-effort .field {
+  margin: 6px 0;
+  max-width: 9rem;
+  display: block;
+}
+/* Keep focused controls between the fixed preview banner and bottom tabs. */
+html:has(#sets-form) {
+  scroll-behavior: auto;
+  scroll-padding-block: 72px calc(84px + env(safe-area-inset-bottom));
+}

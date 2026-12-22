@@ -3,7 +3,7 @@ import { DAY_NAMES } from './core.js';
 import { clearancePanel } from './exercise-clearance-ui.js';
 import { equivalencePanel } from './exercise-equivalence-ui.js';
 import { effortHint, effortQuickLabel } from './floating-rest.js';
-import { QUICK_RPE } from './focus-quick-entry.js';
+import { EFFORT_CHOICES, effortSummary, QUICK_RPE } from './focus-quick-entry.js';
 import { esc } from './html.js';
 import { repeatLastSessionSet } from './quick-repeat.js';
 import { recommendNextExercise } from './strength-journey.js';
@@ -45,6 +45,31 @@ function completedCsvPanel(pending, selected, fmt) {
     preview + '</section>';
 }
 
+function effortControls(i, score, timed, focusMode) {
+  const prompt = timed ? 'How hard was the hold?' : 'How many more clean reps?';
+  const choices = EFFORT_CHOICES.map(({ left, label, rpe }) => {
+    const text = timed || !rpe ? label : left;
+    const description = timed || !rpe ? label : `${left} left · ${label}`;
+    const checked = rpe && rpe === String(score) ? ' checked' : '';
+    return `<label><input type="radio" name="rir${i}" value="${left}" aria-label="${description}"${checked}>` +
+      `<span>${text}</span></label>`;
+  }).join('');
+  const effortButtons = focusMode ? QUICK_RPE.map(value =>
+    `<button class="btn secondary small-btn" type="button" data-action="quick-rpe" data-quick-rpe="${value}" ` +
+    `aria-label="Set effort to ${effortQuickLabel(value)}">${effortQuickLabel(value)}</button>`).join('') : '';
+  return `<fieldset class="set-effort"><legend>Set ${i + 1} · ${prompt}</legend>
+    ${!timed && (focusMode || i === 0) ?
+      '<p class="fp-effort-help">Two more with good form? Choose <strong>2</strong>. Unsure leaves the score blank.</p>' : ''}
+    <div class="effort-options${timed ? ' timed' : ''}">${choices}</div>
+    <details data-effort="${i}"><summary><span aria-live="polite">${esc(effortSummary(score))}</span></summary>
+      <label class="form-label">Effort score (RPE), 1–10
+        <input class="field" inputmode="decimal" type="number" min="1" max="10" step="0.5" name="rpe${i}"
+          aria-label="Set ${i + 1} effort score 1 to 10 (RPE)" value="${esc(score ?? '')}"></label>
+      ${focusMode ? `<div class="v1512-quick-row">${effortButtons}</div>` : ''}
+      <p class="fp-effort-help">${timed ? 'Rate the effort of the hold. Leave blank if unsure.' : esc(effortHint)}</p>
+    </details></fieldset>`;
+}
+
 function setFieldsMarkup(ex, current, previous, focusMode, focusSet, plan) {
   const visibleSetIndices = focusMode ? [focusSet] : Array.from({ length: ex.sets }, (_, i) => i);
   return visibleSetIndices.map(i => {
@@ -66,14 +91,9 @@ function setFieldsMarkup(ex, current, previous, focusMode, focusSet, plan) {
       `aria-label="Set ${i + 1} kilograms" value="${esc(old?.kg ?? prior?.kg ?? '')}">` +
       `<input class="field" inputmode="numeric" type="number" min="1" max="100" step="1" name="reps${i}" ` +
       `aria-label="Set ${i + 1} ${unit}" value="${esc(old?.reps ?? prior?.reps ?? '')}">` +
-      `<input class="field" inputmode="decimal" type="number" min="1" max="10" step="0.5" name="rpe${i}" ` +
-      `aria-label="Set ${i + 1} effort score 1 to 10 (RPE)" value="${esc(old?.rpe ?? '')}">${completion}</div>` +
+      `${completion}</div>` +
       (context ? `<p class="set-reference">${context}</p>` : '') +
-      `<select class="field" data-rir="${i}" aria-label="Set ${i + 1} clean reps left (RIR)">` +
-      `<option value="" disabled selected>Set ${i + 1} · Clean reps left? (RIR)</option>` +
-      '<option value="4+">4+ left · Easy (RPE 6)</option><option value="3">3 left · Moderate (RPE 7)</option>' +
-      '<option value="2">2 left · Hard (RPE 8)</option><option value="1">1 left · Very hard (RPE 9)</option>' +
-      '<option value="0">None left (RPE 10)</option><option value="unsure">Unsure · Clear effort</option></select>';
+      effortControls(i, old?.rpe, ex.repUnit === 'seconds_per_side', focusMode);
   }).join('');
 }
 
@@ -83,16 +103,12 @@ function focusControls(state, selection, ex, current, previous) {
   const repeatButton = repeat
     ? '<div class="v156-repeat"><button class="btn secondary small-btn" type="button" data-action="focus-repeat">' +
       `↻ Copy saved set ${repeat.sourceSet}</button><span class="hint">${esc(repeat.kg)} kg × ${esc(repeat.reps)} reps. ` +
-      'Copies only kg/reps; RPE is entered separately. Review before saving.</span></div>'
+      'Copies only weight and reps. Rate this set separately.</span></div>'
     : '';
-  const effortButtons = QUICK_RPE.map(value =>
-    `<button class="btn secondary small-btn" type="button" data-action="quick-rpe" data-quick-rpe="${value}" ` +
-    `aria-label="Set effort to ${effortQuickLabel(value)}">${effortQuickLabel(value)}</button>`).join('');
   const quickControls = `<div class="v1512-quick" aria-label="Optional form-only quick entry">
        <div class="v1512-quick-row"><span>Reps</span>` +
     '<button class="btn secondary small-btn" type="button" data-action="quick-reps-minus" aria-label="Decrease reps by one">−1</button>' +
     `<button class="btn secondary small-btn" type="button" data-action="quick-reps-plus" aria-label="Increase reps by one">+1</button></div>
-       <div class="v1512-quick-row"><span>Effort</span>${effortButtons}</div>
        <p class="hint">Shortcuts only edit these fields. ` +
     `Review values and press Save this set to record; nothing saves automatically.</p>
      </div>`;
@@ -123,13 +139,12 @@ function logForm(ex, current, fields, focus) {
     ? '<option value="keep" selected>Keep saved ratings · new sets unrated</option>' : '';
   const headers = '<div class="log-grid"><span class="micro">SET</span><span class="micro">KG</span>' +
     `<span class="micro">${ex.repUnit === 'seconds_per_side' ? 'SEC/SIDE' : 'REPS'}</span>` +
-    '<span class="micro">EFFORT</span><span class="micro">✓</span></div>';
+    `<span class="micro">${focus ? 'STATE' : 'DONE'}</span></div>`;
   const standardHint = '<p class="hint">Check the sets you completed. ' +
     'Saving updates existing checked sets for this day, not historical sets. Use 0 kg for unweighted movements.</p>';
   return `<form id="sets-form">${focus?.intro ?? ''}${headers}${fields}` +
-    `<p class="fp-effort-help"><strong>How hard did it feel?</strong> ${esc(effortHint)}</p>` +
     `${focus?.repeatButton ?? ''}${focus?.quickControls ?? ''}<div class="divider"></div>` +
-    '<div class="metrics-grid"><label><span class="form-label">How did this exercise feel?</span>' +
+    '<div class="metrics-grid"><label><span class="form-label">Target difficulty</span>' +
     '<select class="field" name="difficulty">' + keep + '<option value="">Not rated</option>' +
     `<option value="too_easy" ${feedback?.difficulty === 'too_easy' ? 'selected' : ''}>Too easy</option>` +
     `<option value="on_target" ${feedback?.difficulty === 'on_target' ? 'selected' : ''}>On target</option>` +
@@ -138,7 +153,7 @@ function logForm(ex, current, fields, focus) {
     '<option value="">Not rated</option>' +
     `<option value="controlled" ${feedback?.technique === 'controlled' ? 'selected' : ''}>Controlled</option>` +
     `<option value="unstable" ${feedback?.technique === 'unstable' ? 'selected' : ''}>Unstable</option></select></label></div>` +
-    '<p class="hint">Feedback applies to each set you save now. Choose clean reps left to fill effort, or leave it blank if unsure. Increases require controlled technique.</p>' +
+    '<p class="hint">These ratings apply to the sets you save now. Increases require controlled technique.</p>' +
     '<details class="train-details"><summary>Rest, tempo and session note</summary>' +
     '<div class="metrics-grid"><label><span class="form-label">Rest (seconds)</span>' +
     '<input class="field" type="number" min="0" max="600" inputmode="numeric" name="rest" ' +

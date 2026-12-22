@@ -102,7 +102,7 @@ def run_mode(browser, origin, fixture, mode):
                 for set_index in range(3):
                     form.locator(f'input[name="kg{set_index}"]').fill('10')
                     form.locator(f'input[name="reps{set_index}"]').fill('10')
-                    form.locator(f'input[name="rpe{set_index}"]').fill('7')
+                    form.locator(f'input[name="rir{set_index}"][value="3"]').check()
                     form.locator(f'input[name="done{set_index}"]').check()
                 form.locator('button[type="submit"]').click()
                 saves += 1
@@ -120,7 +120,7 @@ def run_mode(browser, origin, fixture, mode):
                         raise AssertionError(f'Focus Mode did not navigate to exercise {exercise + 1}.')
                     form.locator(f'input[name="kg{set_index}"]').fill('10')
                     form.locator(f'input[name="reps{set_index}"]').fill('10')
-                    form.locator(f'input[name="rpe{set_index}"]').fill('7')
+                    form.locator(f'input[name="rir{set_index}"][value="3"]').check()
                     form.locator('button[type="submit"]').click()
                     saves += 1
                     wanted = exercise * 3 + set_index + 1

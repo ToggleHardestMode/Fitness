@@ -309,6 +309,69 @@ def check_preview_audit(page, saved):
     assert_fill(".v151-milestone-fill", 4)
 
 
+def check_effort(context, base, errors):
+    page = context.new_page()
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    fixtures = create_fixtures()
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    page.locator("nav.bottom-tabs").wait_for()
+    set_seed(page, fixtures)
+    day = "2026-10-29"
+
+    def open_workout():
+        page.reload(wait_until="domcontentloaded")
+        go(page, "train")
+        page.locator("#active-date").fill(day)
+        page.locator("#active-date").dispatch_event("change")
+        page.locator("#active-workout").select_option("fixture-upper-001")
+        return page.locator("#sets-form")
+
+    form = open_workout()
+    before = get_store(page, WORKOUT_KEY)
+    effort = form.locator('details[data-effort="0"]')
+    rpe = effort.locator('input[name="rpe0"]')
+    assert not rpe.is_visible()
+    for choice, value in [("0", "10"), ("1", "9"), ("2", "8"), ("3", "7"), ("4+", "6"), ("unsure", "")]:
+        form.locator(f'input[name="rir0"][value="{choice}"]').check()
+        assert rpe.input_value() == value, choice
+        assert not form.locator('input[name="done0"]').is_checked()
+        assert get_store(page, WORKOUT_KEY) == before
+
+    form.locator('input[name="rir1"][value="2"]').check()
+    manual = form.locator('details[data-effort="1"]')
+    manual.locator("summary").click()
+    manual.locator('input[name="rpe1"]').fill("7.5")
+    assert form.locator('input[name="rir1"]:checked').count() == 0
+    for index in range(2):
+        form.locator(f'input[name="kg{index}"]').fill("14")
+        form.locator(f'input[name="reps{index}"]').fill("10")
+        form.locator(f'input[name="done{index}"]').check()
+    assert get_store(page, WORKOUT_KEY) == before
+    form.locator('button[type="submit"]').click()
+    saved = get_store(page, WORKOUT_KEY)
+    assert len(saved["logs"]) == len(before["logs"]) + 2
+    assert {row["set"]: row["rpe"] for row in saved["logs"] if row["date"] == day} == {1: None, 2: 7.5}
+
+    form = open_workout()
+    assert form.locator('input[name="rpe0"]').input_value() == ""
+    assert form.locator('input[name="rpe1"]').input_value() == "7.5"
+    assert manual.locator("summary").inner_text() == "RPE 7.5"
+    assert get_store(page, WORKOUT_KEY) == saved
+    assert get_store(page, FOOD_KEY) == fixtures[FOOD_KEY]
+
+    timed = fixtures[WORKOUT_KEY]
+    timed["templates"][0]["exercises"][0].update(name="Synthetic hold", repUnit="seconds_per_side")
+    timed["logs"] = []
+    set_seed(page, {WORKOUT_KEY: timed})
+    form = open_workout()
+    hold = form.locator(".set-effort").first
+    assert "How hard was the hold?" in hold.locator("legend").inner_text()
+    assert hold.locator("label span").all_text_contents() == ["Easy", "Moderate", "Hard", "Very hard", "Max", "Unsure"]
+    hold.get_by_role("radio", name="Hard", exact=True).check()
+    assert rpe.input_value() == "8"
+    assert get_store(page, WORKOUT_KEY) == timed
+
+
 def check_batch_csv(context, base, errors):
     from playwright.sync_api import expect
 
@@ -679,15 +742,19 @@ def smoke(repo, chromium_binary=None, headed=False):
                     toggle.click()
                     assert toggle.get_attribute("aria-pressed") == "true"
                     kg = form.locator("input[name=kg0]")
-                    form.locator('[data-rir="0"]').select_option("2")
-                    assert form.locator("[name=rpe0]").input_value() == "8"
-                    rir = form.locator('[data-rir="0"]')
-                    assert rir.input_value() == "2"
-                    form.locator('[name=rpe0]').fill("7.5")
-                    assert rir.input_value() == ""
-                    rir.select_option("2")
-                    form.locator('[data-action="quick-rpe"][data-quick-rpe="7"]').click()
-                    assert rir.input_value() == ""
+                    rir = form.locator('input[name="rir0"][value="2"]')
+                    effort = form.locator('details[data-effort="0"]')
+                    rpe = effort.locator('input[name="rpe0"]')
+                    rir.check()
+                    assert rpe.input_value() == "8"
+                    assert rir.is_checked()
+                    effort.locator("summary").click()
+                    rpe.fill("7.5")
+                    assert form.locator('input[name="rir0"]:checked').count() == 0
+                    rir.check()
+                    effort.locator('[data-action="quick-rpe"][data-quick-rpe="7"]').click()
+                    assert rpe.input_value() == "7"
+                    assert form.locator('input[name="rir0"]:checked').count() == 0
                     assert get_store(page, WORKOUT_KEY) == before_focus
                     default_kg = kg.input_value()
                     kg.fill("19")
@@ -713,14 +780,16 @@ def smoke(repo, chromium_binary=None, headed=False):
                     assert kg.evaluate("input => input.checkValidity()")
                     form.locator("input[name=kg0]").fill("14")
                     form.locator("input[name=reps0]").fill("10")
+                    form.locator('details[data-effort="0"] > summary').click()
                     form.locator("input[name=rpe0]").fill("7")
-                    form.locator('[data-rir="1"]').select_option("0")
+                    form.locator('input[name="rir1"][value="0"]').check()
                     assert form.locator("[name=rpe1]").input_value() == "10"
                     assert form.locator("[name=rpe0]").input_value() == "7"
-                    form.locator('[data-rir="1"]').select_option("unsure")
+                    form.locator('input[name="rir1"][value="unsure"]').check()
                     assert form.locator("[name=rpe1]").input_value() == ""
                     assert not form.locator("[name=done1]").is_checked()
-                    form.locator('[data-rir="0"]').select_option("3")
+                    three_left = form.locator('input[name="rir0"][value="3"]')
+                    three_left.check()
                     form.locator("[name=technique]").select_option("controlled")
                     assert get_store(page, WORKOUT_KEY) == before_focus
                     page.locator("#strength-step").fill("2.27")
@@ -729,7 +798,7 @@ def smoke(repo, chromium_binary=None, headed=False):
                         **before_focus, "exerciseStepsKg": {"fixture-upper-001|0": 2.27}
                     }
                     assert page.locator("#strength-step").input_value() == "2.27"
-                    assert form.locator('[data-rir="0"]').input_value() == "3"
+                    assert three_left.is_checked()
                     assert form.locator("[name=kg0]").input_value() == "14"
                     form.locator("input[name=done0]").check()
                     old = get_store(page, WORKOUT_KEY)
@@ -917,6 +986,9 @@ def smoke(repo, chromium_binary=None, headed=False):
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as food_csv:
                     check_food_csv(food_csv, base, errors)
                     findings.append("Food CSV imported by row date without a backup; reimport and correction checks passed.")
+                with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as effort:
+                    check_effort(effort, base, errors)
+                    findings.append("All reps-left choices update only the draft. Unsure and exact half-step RPE survive save and reload.")
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as batch_csv:
                     check_batch_csv(batch_csv, base, errors)
                     findings.append("Multi-file workout and food CSV previews, cancellation, import and retry preserved both stores.")
