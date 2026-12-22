@@ -18,9 +18,24 @@ export function chooseRpe(value) {
   return String(candidate);
 }
 
-// A shortcut into the existing editable RPE input. Never infer effort from completed reps.
+// A shortcut into the editable RPE input. Never infer effort from completed reps.
+export const EFFORT_CHOICES = [
+  { left: '4+', label: 'Easy', rpe: '6' },
+  { left: '3', label: 'Moderate', rpe: '7' },
+  { left: '2', label: 'Hard', rpe: '8' },
+  { left: '1', label: 'Very hard', rpe: '9' },
+  { left: '0', label: 'Max', rpe: '10' },
+  { left: 'unsure', label: 'Unsure', rpe: '' }
+];
+
 export function rpeFromRir(value) {
-  if (value === 'unsure') return '';
-  if (!['0', '1', '2', '3', '4+'].includes(value)) throw Error('Choose how many clean reps were left.');
-  return value === '4+' ? '6' : String(10 - Number(value));
+  const choice = EFFORT_CHOICES.find(item => item.left === value);
+  if (!choice) throw Error('Choose how many clean reps were left.');
+  return choice.rpe;
+}
+
+export function effortSummary(score, unsure = false) {
+  if (score == null || score === '') return unsure ? 'Unrated · Edit RPE' : 'Exact RPE (optional)';
+  const choice = EFFORT_CHOICES.find(item => item.rpe === String(score));
+  return choice ? `${choice.label} · RPE ${score}` : `RPE ${score}`;
 }

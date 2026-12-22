@@ -12,7 +12,7 @@ import { WALKER_KEY, validateWalkerFile, validateWalkerDataUrl } from './dashboa
 import { applyWalkerFile, checkWalkerImage, readWalkerDataUrl } from './dashboard-walker-apply.js';
 import { createWalkerStill } from './walker-still.js';
 import { setExerciseStep } from './progression-steps.js';
-import { stepReps, chooseRpe, rpeFromRir } from './focus-quick-entry.js';
+import { stepReps, chooseRpe, rpeFromRir, effortSummary } from './focus-quick-entry.js';
 import { createFloatingRestTimer, restClock } from './floating-rest.js';
 import { repeatLastSessionSet } from './quick-repeat.js';
 import { createExerciseVersion } from './template-version.js';
@@ -124,10 +124,16 @@ export function createActions({ render, today, isPTReview }) {
     if (!draft || !fresh) return;
     // Preserve only input state. Recomputed targets and advice must remain current.
     for (const field of draft.querySelectorAll('input,select')) {
-      const next = field.name ? fresh.elements[field.name] : fresh.querySelector(`[data-rir="${field.dataset.rir}"]`);
+      const next = field.type === 'radio'
+        ? fresh.querySelector(`input[name="${field.name}"][value="${field.value}"]`)
+        : fresh.elements[field.name];
       if (!next) continue;
-      if (field.type === 'checkbox') next.checked = field.checked;
+      if (field.type === 'checkbox' || field.type === 'radio') next.checked = field.checked;
       else next.value = field.value;
+    }
+    for (const details of fresh.querySelectorAll('details[data-effort]')) {
+      details.open = draft.querySelector(`[data-effort="${details.dataset.effort}"]`).open;
+      updateEffort(fresh.elements['rpe' + details.dataset.effort]);
     }
   }
   function commit(next, message, { replaceSets = false } = {}) {
@@ -211,7 +217,7 @@ export function createActions({ render, today, isPTReview }) {
     const form = $('#sets-form');
     if (!form) return true;
     const dirty = Array.from(form.querySelectorAll('input,select')).some((input) =>
-      input.type === 'checkbox'
+      input.type === 'checkbox' || input.type === 'radio'
         ? input.checked !== input.defaultChecked
         : input.tagName === 'SELECT'
           ? input.value !== (input.querySelector('option[selected]')?.value ?? input.options[0]?.value ?? '')
@@ -647,7 +653,7 @@ export function createActions({ render, today, isPTReview }) {
         kg.value = String(choice.kg);
         reps.value = String(choice.reps);
         toast(
-          `Copied saved set ${choice.sourceSet}. Check actual weight and reps, enter today's RPE, then save.`
+          `Copied saved set ${choice.sourceSet}. Check weight and reps, rate today’s effort if known, then save.`
         );
         return;
       }
@@ -981,17 +987,25 @@ export function createActions({ render, today, isPTReview }) {
       }
     });
   }
+  function updateEffort(field) {
+    const details = field.closest('[data-effort]');
+    const choice = field.form.querySelector(`input[name="rir${details.dataset.effort}"]:checked`);
+    if (choice && rpeFromRir(choice.value) !== field.value) choice.checked = false;
+    const unsure = choice?.checked && choice.value === 'unsure';
+    details.querySelector('summary span').textContent = effortSummary(field.value, unsure);
+  }
+
   function handleChange(event) {
     const target = event.target;
     if (target.id === 'vt-extra') {
       tryAction(() => { $('#vt-impact').innerHTML = impactTable(Number(target.value)); });
       return;
     }
-    if (target.matches('#sets-form select[data-rir]')) {
-      if (!target.value) return;
+    if (target.matches('#sets-form input[type="radio"][name^="rir"]')) {
       tryAction(() => {
-        const field = target.form.elements['rpe' + target.dataset.rir];
+        const field = target.form.elements['rpe' + target.name.slice(3)];
         field.value = rpeFromRir(target.value);
+        updateEffort(field);
       });
       return;
     }
@@ -1352,9 +1366,7 @@ export function createActions({ render, today, isPTReview }) {
 
   document.addEventListener('click', handleClick);
   document.addEventListener('input', ({ target }) => {
-    if (!target.matches('#sets-form input[name^="rpe"]')) return;
-    const choice = target.form.querySelector(`[data-rir="${target.name.slice(3)}"]`);
-    if (choice && choice.value && String(rpeFromRir(choice.value)) !== target.value) choice.value = '';
+    if (target.matches('#sets-form input[name^="rpe"]')) updateEffort(target);
   });
   document.addEventListener('change', handleChange);
   document.addEventListener('submit', handleSubmit);
