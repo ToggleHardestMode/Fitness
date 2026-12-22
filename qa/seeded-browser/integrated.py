@@ -309,6 +309,49 @@ def check_preview_audit(page, saved):
     assert_fill(".v151-milestone-fill", 4)
 
 
+def check_target_comparison(context, base, errors):
+    page = context.new_page()
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    fixtures = create_fixtures()
+    state = fixtures[WORKOUT_KEY]
+    first = state["logs"][0]
+    first.update(technique="controlled", rpe=8)
+    state["logs"].append({**first, "id": "fixture-set-002", "set": 2, "rpe": 7})
+    state["symptomLogs"] = [
+        dict(id="check-" + phase, date=first["date"], timepoint=phase, templateId=first["templateId"],
+             exerciseIndex=0, severity=0, tingling=False, numbness=False, functionChange="none",
+             location="none", side="none", notes="")
+        for phase in ("before", "after", "next_day")
+    ]
+    set_seed(page, fixtures)
+    page.reload(wait_until="domcontentloaded")
+    go(page, "train")
+    page.locator("#active-date").fill(LAST_DAY)
+    page.locator("#active-date").dispatch_event("change")
+    page.locator("#active-workout").select_option(first["templateId"])
+    panel = page.locator("#strength-target")
+    for focus in (False, True):
+        if focus:
+            page.locator('[data-action="focus-toggle"]').click()
+        form = page.locator("#sets-form")
+        draft = form.locator('[name="reps0"]')
+        draft.fill("9")
+        form.get_by_role("link", name="Why?", exact=True).first.click()
+        assert panel.evaluate("el => el === document.activeElement")
+        assert "one more rep in total on set 2" in panel.inner_text()
+        assert "10 kg × 11" in panel.inner_text()
+        assert panel.locator("tbody tr").nth(1).locator("small").last.inner_text() == "+1 rep"
+        panel.locator(".strength-rule summary").click()
+        assert "two consecutive sessions" in panel.inner_text()
+        assert panel.evaluate("el => el.scrollWidth <= el.clientWidth")
+        panel.get_by_role("link", name="Back to logging").click()
+        assert draft.input_value() == "9"
+        assert get_store(page, WORKOUT_KEY) == state
+        assert get_store(page, FOOD_KEY) == fixtures[FOOD_KEY]
+        draft.fill("10")
+
+
 def check_effort(context, base, errors):
     page = context.new_page()
     page.on("pageerror", lambda exc: errors.append(str(exc)))
@@ -986,6 +1029,9 @@ def smoke(repo, chromium_binary=None, headed=False):
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as food_csv:
                     check_food_csv(food_csv, base, errors)
                     findings.append("Food CSV imported by row date without a backup; reimport and correction checks passed.")
+                with browser.new_context(service_workers="block", viewport={"width": 320, "height": 760}) as targets:
+                    check_target_comparison(targets, base, errors)
+                    findings.append("Standard and Focus show prior and suggested sets without changing drafts or storage.")
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as effort:
                     check_effort(effort, base, errors)
                     findings.append("All reps-left choices update only the draft. Unsure and exact half-step RPE survive save and reload.")

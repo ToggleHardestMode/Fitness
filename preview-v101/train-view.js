@@ -80,7 +80,7 @@ function setFieldsMarkup(ex, current, previous, focusMode, focusSet, plan) {
     const goal = plan.targets.find(row => row.set === i + 1);
     const reference = !focusMode && !old && prior ? `Last · ${esc(prior.kg)} kg × ${esc(prior.reps)} ${unit}` : '';
     const suggestion = goal && !old && ['rep', 'load'].includes(plan.status)
-      ? `Suggested · ${esc(goal.kg)} kg × ${esc(goal.reps)} reps` : '';
+      ? `Suggested · ${esc(goal.kg)} kg × ${esc(goal.reps)} reps <a href="#strength-target">Why?</a>` : '';
     const context = [reference, suggestion].filter(Boolean).join(' · ');
     const completion = focusMode
       ? `<span class="v152-set-status">${old ? 'Saved' : 'New'}</span>`

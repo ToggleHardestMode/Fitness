@@ -410,6 +410,47 @@
   text-align: left;
 }
 
+.strength-rule summary {
+  cursor: pointer;
+  padding: 10px 0;
+  color: #ffe1a0;
+}
+.strength-rule,
+.strength-reason {
+  margin: 8px 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.strength-target-table caption {
+  text-align: left;
+  color: var(--muted);
+  padding: 6px 0;
+}
+.strength-target-table small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.strength-target-table td:last-child small,
+.strength-target a,
+.set-reference a {
+  color: #ffe1a0;
+}
+.strength-target a,
+.set-reference a {
+  display: inline-block;
+  padding: 5px 2px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 390px) {
+  .strength-target .strength-target-table :is(th, td) {
+    padding: 8px 3px;
+    overflow-wrap: anywhere;
+  }
+}
+
 :where([data-workout-preview]) .strength-calibration {
   font-size: 12px;
   color: #f0cb93;
