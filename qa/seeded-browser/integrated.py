@@ -218,6 +218,14 @@ def check_taper(context, base, errors):
     review.locator(":scope > summary").click()
     for summary in review.locator("details > summary").all():
         summary.click()
+    muscles = review.locator(".vt-muscle")
+    assert muscles.count() == 13
+    upper = muscles.filter(has=page.locator("summary", has_text="Upper Back"))
+    assert "0 direct + 1 from assists" in upper.inner_text()
+    assert "Assist · Chest-supported DB row" in upper.inner_text()
+    assert "Logged · Mon × 2" in upper.inner_text()
+    assert "Mon · Thu · 2 full days between" in upper.inner_text()
+    assert "2026-11-09 → 2026-11-16" in upper.inner_text()
     assert "Possible plateau" in review.inner_text()
     assert "Journal incomplete" in review.inner_text()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2")

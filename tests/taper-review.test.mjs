@@ -106,3 +106,83 @@ test('review is opt-in, escaped, read-only and excludes future weeks', () => {
   assert.doesNotMatch(taperReview(s,'2026-11-23',sunday),/Possible plateau/);
   assert.deepEqual(s,before);
 });
+
+test('direct comparison waits for elapsed days and counts moved sessions without counting assists twice', () => {
+  const s = build(), [a] = s.templates;
+  s.activeSets = {[a.id + '|0']:1};
+  s.logs = [entry(a, monday, 1), entry(a, monday, 1), entry(a, monday, 2, {kind:'warmup'}),
+    entry(a,'2026-11-17',1,{exerciseIndex:2}), entry(a,'2026-11-17',2,{exerciseIndex:2})];
+  const onMonday = weeklyReview(s, monday, monday);
+  assert.equal(onMonday.through, null);
+  assert.equal(onMonday.balance.Lats.due, 0);
+  assert.equal(onMonday.balance['Upper Back'].status, 'assists');
+  assert.equal(onMonday.balance.Lats.sources.filter(row => row.logged.length).length, 1);
+  const tuesday = weeklyReview(s, monday, '2026-11-17');
+  assert.equal(tuesday.through, monday);
+  assert.equal(tuesday.balance.Lats.due, 3);
+  assert.equal(tuesday.balance.Lats.status, 'within');
+  assert.equal(tuesday.balance['Upper Back'].status, 'below');
+  assert.deepEqual(tuesday.actual['Upper Back'], {direct:0, indirect:0.5, total:0.5});
+  const row = tuesday.balance['Upper Back'].sources.find(r => r.logged.length);
+  assert.equal(row.direct, false);
+  assert.deepEqual(row.planned, [{day:'Mon',count:1}]);
+  assert.deepEqual(row.logged, [{day:'Mon',count:1}]);
+  assert.equal(weeklyReview(s, monday, '2026-11-19').balance.Lats.due, 3);
+  assert.equal(weeklyReview(s, monday, '2026-11-20').balance.Lats.due, 7);
+});
+
+test('planned wrap and closest logged dates include assists but exclude same-day duplicates', () => {
+  const s = build(), [a,,b] = s.templates;
+  s.assignments = {0:a.id, 6:b.id};
+  s.logs = [entry(b,'2026-11-15',1),entry(a,monday,1),entry(a,monday,2),
+    entry(a,'2026-11-18',1),entry(a,'2026-11-23',1)];
+  const w = weeklyReview(s, monday, '2026-11-23');
+  const back = w.spacing['Upper Back'];
+  assert.deepEqual(back.weekdays, ['Mon','Sun']);
+  assert.equal(back.plannedGap, 1);
+  assert.equal(back.shortest, 1);
+  assert.deepEqual(back.closest, ['2026-11-15',monday]);
+  assert.equal(w.spacing.Lats.shortest, 2);
+  assert.equal(w.spacing.Quads.plannedGap, null);
+  assert.equal(w.through, sunday);
+  assert.equal(w.balance.Lats.due, 8);
+  assert.deepEqual(w.balance['Upper Back'].sources.find(row => row.logged.length).logged,
+    [{day:'Mon',count:2},{day:'Wed',count:1}]);
+  assert.equal(w.actual['Upper Back'].indirect, 1.5);
+});
+
+test('assist volume cannot fill a direct gap, and unscheduled work is separate from exceeding a plan', () => {
+  const s = build(), [a] = s.templates;
+  s.assignments = {0:a.id};
+  s.logs = [monday,'2026-11-17','2026-11-18','2026-11-19'].flatMap(date =>
+    [1,2].map(set => entry(a,date,set)));
+  const w = report(s);
+  assert.equal(w.actual['Upper Back'].total, w.planned['Upper Back'].total);
+  assert.equal(w.balance['Upper Back'].status, 'below');
+  assert.equal(w.balance.Lats.status, 'above');
+  assert.equal(w.spacing.Lats.plannedGap, 7);
+  s.assignments = {};
+  assert.equal(report(s).balance.Lats.status, 'unscheduled');
+  const html = taperReview(s, monday, sunday);
+  assert.match(html, /No mapped schedule/);
+  assert.doesNotMatch(html, /Below plan through|Above the weekly direct plan|Direct work below the starter/);
+});
+
+test('exercise sources reconcile to mapped totals for all 13 muscles across plan versions', () => {
+  const s = build();
+  const {state} = addWorkouts(s, [v103Templates()[0]]);
+  state.assignments[2] = state.templates.at(-1).id;
+  for (const t of state.templates) {
+    t.exercises.forEach((e, exerciseIndex) => state.logs.push(entry(t,monday,1,{exerciseIndex})));
+  }
+  const before = structuredClone(state), w = report(state);
+  assert.equal(Object.keys(w.balance).length, 13);
+  for (const [muscle, {sources}] of Object.entries(w.balance)) {
+    for (const [field, expected] of [['planned',w.planned], ['logged',w.actual]]) {
+      const total = sources.flatMap(r => r[field].map(day => day.count * (r.direct ? 1 : 0.5)))
+        .reduce((a,b) => a + b, 0);
+      assert.equal(total, expected[muscle].total, muscle);
+    }
+  }
+  assert.deepEqual(state,before);
+});
