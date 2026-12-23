@@ -4,7 +4,7 @@ import { emptyState, addWorkouts, parseWorkouts, validateBackup } from '../previ
 import { V102_CSV, V102_VERSION } from '../preview-v101/v102-data.js';
 import { v103Templates } from '../preview-v101/v103-data.js';
 import { addTaper } from '../preview-v101/v-taper.js';
-import { weeklyReview } from '../preview-v101/taper-review.js';
+import { weeklyGrade, weeklyReview } from '../preview-v101/taper-review.js';
 import { taperReview } from '../preview-v101/taper-review-ui.js';
 
 const monday = '2026-11-16', sunday = '2026-11-22';
@@ -185,4 +185,98 @@ test('exercise sources reconcile to mapped totals for all 13 muscles across plan
     }
   }
   assert.deepEqual(state,before);
+});
+
+const followingMonday = '2026-11-23';
+function upperWeek(second = '2026-11-19') {
+  const s = build(), [a,,b] = s.templates;
+  s.assignments = {0:a.id, 3:b.id};
+  s.symptomLogs = [];
+  for (const [t,date] of [[a,monday],[b,second]]) {
+    t.exercises.forEach((e,exerciseIndex) => {
+      for (let n = 1; n <= e.sets; n++)
+        s.logs.push(entry(t,date,n,{id:'lift-' + s.logs.length, exerciseIndex, reps:e.min}));
+    });
+    for (const timepoint of ['before','after','next_day'])
+      s.symptomLogs.push({id:date + timepoint, date, timepoint, templateId:t.id, exerciseIndex:null,
+        severity:0, tingling:false, numbness:false, location:'none', functionChange:'none', side:'none', notes:''});
+  }
+  return validateBackup(s);
+}
+const grade = (s, region = 'Lats') => weeklyGrade(weeklyReview(s,monday,followingMonday), region);
+
+test('grades use only completed weeks and omit non-applicable assists', () => {
+  const s = upperWeek(), before = structuredClone(s);
+  assert.equal(weeklyGrade(report(s),'Lats').label, 'In progress');
+  assert.equal(grade(s).score, '3/3');
+  assert.equal(grade(s,'Upper Back').score, '4/4');
+  assert.equal(grade(s,'Rear Delts').label, 'Excellent');
+  assert.equal(grade(s,'Core').label, 'No target');
+  const html = taperReview(s,monday,followingMonday);
+  assert.match(html,/Excellent · 4\/4/);
+  assert.match(html,/How grades work/);
+  assert.deepEqual(s,before);
+});
+
+test('missing reverse flies affect direct and assisted work separately', () => {
+  const s = upperWeek();
+  s.logs = s.logs.filter(row => row.date !== monday || row.exerciseIndex !== 6);
+  const rear = grade(s,'Rear Delts'), back = grade(s,'Upper Back');
+  assert.equal(rear.label, 'Review');
+  assert.equal(rear.score, '3/4');
+  assert.match(rear.checks[0].detail,/reverse fly.*0 of 2/);
+  assert.equal(back.label, 'Good');
+  assert.equal(back.score, '3/4');
+  assert.equal(back.checks[1].pass, false);
+  assert.equal(grade(s).label, 'Excellent');
+});
+
+test('extra work cannot replace a missing lift, even at the same direct set total', () => {
+  const s = upperWeek();
+  const missing = s.logs.find(row => row.date === monday && row.exerciseIndex === 2);
+  Object.assign(missing, {date:'2026-11-19', exerciseIndex:0, reps:10});
+  const w = weeklyReview(s,monday,followingMonday);
+  assert.equal(w.actual.Lats.direct, w.planned.Lats.direct);
+  assert.equal(weeklyGrade(w,'Lats').checks[0].pass, false);
+});
+
+test('actual spacing compares moved dates and includes the prior Sunday', () => {
+  assert.equal(grade(upperWeek('2026-11-20')).label, 'Excellent');
+  for (const day of ['2026-11-17','2026-11-18']) {
+    const result = grade(upperWeek(day));
+    assert.equal(result.label,'Good');
+    assert.equal(result.checks.find(c => c.name === 'Spacing').pass,false);
+  }
+  const s = upperWeek();
+  s.logs.push(entry(s.templates[0],'2026-11-15',1));
+  assert.equal(grade(s).score,'2/3');
+});
+
+test('unknowns and review flags never become passing grades', () => {
+  for (const change of [s => {s.logs[0].rpe = null;}, s => {delete s.logs[0].technique;},
+    s => s.symptomLogs.pop()]) {
+    const s = upperWeek();
+    change(s);
+    assert.equal(grade(s).label,'Incomplete');
+    assert.equal(grade(s).score,null);
+  }
+  for (const change of [{reps:1},{rpe:9},{technique:'unstable'},{difficulty:'too_hard'}]) {
+    const s = upperWeek();
+    Object.assign(s.logs[0],change);
+    assert.equal(grade(s).label,'Review');
+    assert.equal(grade(s).score,'2/3');
+  }
+  const s = upperWeek();
+  s.symptomLogs[0].severity = 1;
+  assert.equal(grade(s).label,'Review');
+  assert.equal(grade(s).score,null);
+  const lower = build();
+  lower.logs = [entry(lower.templates[1],monday,1)];
+  assert.equal(grade(lower,'Quads').label,'Review');
+  assert.equal(grade(lower,'Quads').score,null);
+  assert.equal(grade(build()).label,'No logs');
+  const partial = upperWeek();
+  partial.templates[2].name = 'Unmapped copy';
+  assert.equal(grade(partial).label,'Partial data');
+  assert.equal(grade(partial).score,null);
 });

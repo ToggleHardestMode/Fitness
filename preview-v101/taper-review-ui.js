@@ -1,7 +1,7 @@
 import { esc } from './html.js';
 import { mappedMoves, regions, taperMoves, volume } from './v-taper.js';
 import { volumeCell } from './v-taper-plan.js';
-import { weeklyReview } from './taper-review.js';
+import { weeklyGrade, weeklyReview } from './taper-review.js';
 
 const start = volume(taperMoves.map(move => ({move, count:move.sets})));
 const priorityRegions = regions.slice(0,3);
@@ -26,7 +26,21 @@ function trendsMarkup(trends) {
     ${list ? '<ol>' + list + '</ol>' : '<p>No rep-based sessions in the selected week.</p>'}`;
 }
 
-function muscleDetails(w, region) {
+function gradeLabel(grade, separator = ' · ') {
+  const tone = grade.label === 'Excellent' ? ' met' : grade.label === 'Review' ? ' review' : '';
+  return `<b class="vt-grade${tone}">${grade.label}${grade.score ? separator + grade.score : ''}</b>`;
+}
+
+function gradeDetails(grade) {
+  if (grade.reason) return `<p class="hint">${esc(grade.reason)}</p>`;
+  return '<dl class="vt-checks">' + grade.checks.map(check => {
+    const result = check.pass === null ? 'Unknown' : check.pass ? 'Met' : 'Review';
+    return `<dt>${check.name}</dt><dd>${result}</dd>` +
+      (check.detail ? `<dd class="hint">${esc(check.detail)}</dd>` : '');
+  }).join('') + '</dl>';
+}
+
+function muscleDetails(w, region, grade) {
   const {last, age, shortest, closest, flags, weekdays, plannedGap} = w.spacing[region];
   const {due, status, sources} = w.balance[region];
   const actual = w.actual[region], plan = w.planned[region];
@@ -43,9 +57,10 @@ function muscleDetails(w, region) {
     `<li><strong>${source.direct ? 'Direct' : 'Assist'}</strong> · ${esc(source.name)}
       <span>${esc(source.workout)}</span>
       <span>Plan · ${list(source.planned)}</span><span>Logged · ${list(source.logged)}</span></li>`).join('');
-  return `<details class="vt-muscle"><summary>${region}
+  return `<details class="vt-muscle"><summary>${region} ${gradeLabel(grade)}
       <span>${actual.direct} / ${plan.direct} direct · ${actual.indirect} from assists</span>
       ${note ? '<em>' + note + '</em>' : ''}</summary>
+    ${gradeDetails(grade)}
     <p>${actual.direct} direct + ${actual.indirect} from assists = ${actual.total} logged equivalents.</p>
     <p class="hint">Weekly direct sets · ${plan.direct} planned vs ${start[region].direct} in the starter.</p>
     <p>Plan · ${schedule}<br>Closest logged dates · ${interval}</p>
@@ -59,6 +74,7 @@ export function taperReview(state, monday, today) {
   if (!state.templates.some(mappedMoves)) return '';
   if (monday > today) return '<p class="hint">V-taper monitoring starts when the selected week begins.</p>';
   const w = weeklyReview(state, monday, today);
+  const grades = Object.fromEntries(regions.map(r => [r, weeklyGrade(w, r)]));
   const stalled = w.trends.filter(t => t.status === 'flat');
   const short = priorityRegions.filter(r => w.plannedCount && w.planned[r].direct < start[r].direct);
   const consecutive = regions.filter(r => w.spacing[r].adjacent);
@@ -77,11 +93,14 @@ export function taperReview(state, monday, today) {
   }).join('');
   const priorities = priorityRegions.map(r =>
     `<div><span>${r}</span><strong>${w.actual[r].total} / ${w.planned[r].total}</strong>
-      <small>${w.actual[r].direct} / ${w.planned[r].direct} direct</small></div>`).join('');
+      <small>${w.actual[r].direct} / ${w.planned[r].direct} direct</small>
+      ${gradeLabel(grades[r], '<br>')}</div>`).join('');
   return `<details class="card vt" id="vt-week">
     <summary>V-taper review · ${w.loggedCount} logged · ${stalled.length} possible plateau${stalled.length === 1 ? '' : 's'}</summary>
     <p class="hint">${monday} to ${w.end} · Logged / scheduled equivalents</p>
     <div class="vt-priorities">${priorities}</div>
+    <p class="hint">Plan grades · ${w.through !== w.end ? 'This week closes after Sunday.' :
+      'Open Muscle balance and recovery for the checks behind each grade.'}</p>
     <p>${w.plannedCount} active sets scheduled · ${w.loggedCount} mapped working sets logged.</p>
     ${short.length ? '<p>Direct work below the starter plan · ' + short.map(r => r + ' ' +
       w.planned[r].direct + '/' + start[r].direct).join(' · ') +
@@ -110,7 +129,19 @@ export function taperReview(state, monday, today) {
         The comparison counts direct sets scheduled before today and all mapped sets logged for the selected week.</p>
       <p class="hint">Gaps include assists and cross week boundaries. The schedule repeats weekly.
         Calendar days alone cannot establish recovery or clearance.</p>
-      ${regions.map(r => muscleDetails(w, r)).join('')}
+      <details class="vt-rubric"><summary>How grades work</summary>
+        <p>Grades compare a completed week with your current assignments and active sets.
+        They cannot measure muscle growth or determine readiness to increase weight.</p>
+        <ul>
+          <li>Direct work and assists each earn one point when every exercise matches its set count. Extra sets cannot replace missed sets. We skip the assist check if there were no scheduled or logged assists.</li>
+          <li>Spacing earns one point for matching the number of training days with gaps at least as long as planned and no consecutive days.</li>
+          <li>Set execution earns one point when all sets stay in range with controlled technique, RPE 8 or less and no “too hard” ratings.</li>
+        </ul>
+        <p>Excellent means every check passed. Good means only spacing or assists missed.
+        Other scored weeks show Review. Missing effort, technique or symptom entries leave the grade incomplete.
+        PT or symptom flags take priority. There is no score without a direct plan, mapped logs and full coverage.</p>
+      </details>
+      ${regions.map(r => muscleDetails(w, r, grades[r])).join('')}
     </details>
     <details><summary>Check for plateaus · ${w.trends.length} lift${w.trends.length === 1 ? '' : 's'}</summary>${trendsMarkup(w.trends)}</details>
   </details>`;

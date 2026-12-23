@@ -2406,6 +2406,32 @@ Keep chart labels readable and preserve real controls / saved-set behavior. */
 .vt-priorities span { display: block; font-size: .76rem; margin-bottom: 6px; }
 .vt-priorities strong { font-variant-numeric: tabular-nums; }
 .vt-priorities small { display: block; margin-top: 5px; font-size: .75rem; color: var(--muted); }
+.vt-grade {
+  font-size: .78rem;
+  font-weight: 650;
+  color: #f2d098;
+}
+.vt-grade.met { color: #9be1c1; }
+.vt-grade.review { color: #ffb59e; }
+.vt-priorities .vt-grade {
+  display: block;
+  margin-top: 7px;
+  border-top: 1px solid #ffffff24;
+  padding-top: 7px;
+  line-height: 1.45;
+}
+.vt-muscle .vt-grade { margin-left: 6px; }
+.vt-checks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  padding: 10px 0;
+  margin: 0;
+  border-block: 1px solid #ffffff24;
+  font-size: .86rem;
+}
+.vt-checks dd { text-align: right; margin: 0; }
+.vt-checks .hint { grid-column: 1 / -1; text-align: left; }
 .vt-muscle summary span,
 .vt-muscle summary em,
 .vt-muscle li span {
