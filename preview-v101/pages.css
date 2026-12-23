@@ -2653,3 +2653,16 @@ html:has(#sets-form) {
   scroll-behavior: auto;
   scroll-padding-block: 72px calc(84px + env(safe-area-inset-bottom));
 }
+
+.backup-reminder { margin: 12px 0; }
+.weekly-charts { margin-top: 12px; }
+.nutrition-journey { margin-top: 16px; }
+.nutrition-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.upload-description { flex: 1; min-width: 140px; }
+.calendar-export-hint { margin-top: 14px; }
+.metrics-hint { margin-top: 10px; }

@@ -25,7 +25,7 @@ export function setsBarsMarkup(days) {
   const max = Math.max(1, ...counts);
   return counts.map((count, i) => {
     const visual = count > 0
-      ? `<span class="bar" style="height:${Math.max(4, Math.round(count / max * 111))}px"></span>`
+      ? `<span class="bar" data-bar-height="${Math.max(4, Math.round(count / max * 111))}"></span>`
       : '<span class="bar-zero" aria-hidden="true"></span>';
     return `<div class="day-slot" title="${DAY_LABELS[i]}: ${count} completed set(s)">${visual}<span class="bar-label">${DAY_LABELS[i]}</span></div>`;
   }).join('');

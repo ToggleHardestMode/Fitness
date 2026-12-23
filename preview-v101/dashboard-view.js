@@ -87,7 +87,7 @@ function backupReminderCard(storage, today) {
   const hint = backup.due
     ? '<p class="hint">A checked workout backup is due. Export and verify the downloaded JSON in Tools.</p>'
     : '<p class="hint">The checked-file date is a reminder, not proof of recovery on another device.</p>';
-  return `<section class="card" style="margin:12px 0" aria-label="Workout backup status">
+  return `<section class="card backup-reminder" aria-label="Workout backup status">
     <div class="card-head"><div><h2>Workout backup</h2><p>${esc(backup.label)}</p></div>` +
     `<button class="btn secondary small-btn" data-page="tools">Backup tools →</button></div>
     ${hint}
@@ -192,7 +192,7 @@ export function dashboardView(state, selection, helpers, storage) {
     `${dashboardWalkerBanner(walkerDataUrl)}${gildedSummary(analysis, lifetimeTrainingSets(state), s.dates, helpers)}` +
     `
   ${earlierHint}${inWeekCards(s, analysis, fmt)}
-  <div class="two-panels" style="margin-top:12px"><section class="card"><div class="card-head">` +
+  <div class="two-panels weekly-charts"><section class="card"><div class="card-head">` +
     '<div><h2>Completed sets by day</h2><p>Working sets logged each day</p></div><span class="badge">7 DAYS</span></div>' +
     `<div class="day-bars" role="img" aria-label="Completed sets by day: ${chartLabel}">${chart}</div>` +
     '<div class="inline-meta"><span class="dot"></span>Chart counts unique logged working sets, not finished sessions.</div>' +
@@ -204,9 +204,9 @@ export function dashboardView(state, selection, helpers, storage) {
     `This is not a workout-completion score.</div></section></div>
   ${trainingAnalyticsPanel(state, s.dates[0], today())}
   ${v102OverlapPanel(state, s.dates[0])}${v103OverlapPanel(state, s.dates[0])}
-  <section class="card" style="margin-top:16px"><div class="card-head"><div><h2>Nutrition & Weight Journey</h2>` +
+  <section class="card nutrition-journey"><div class="card-head"><div><h2>Nutrition & Weight Journey</h2>` +
     '<p>Record meals and derive daily calories/protein/carbs/fat in a separate diary. Existing check-ins are unchanged.</p></div></div>' +
-    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><a class="btn" href="./food-diary.html">Open Food Diary →</a>' +
+    '<div class="nutrition-actions"><a class="btn" href="./food-diary.html">Open Food Diary →</a>' +
     `<a class="btn secondary" href="./nutrition.html">Nutrition trends →</a></div></section>
   ${foodDiaryChartForInput(foodInput, today(), snapshot.selected.food)}
   <div class="section-label"><h2>Insights</h2><span>Only real entries</span></div>

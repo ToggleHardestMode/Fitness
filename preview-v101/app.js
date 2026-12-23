@@ -85,9 +85,12 @@ function render() {
   const options = actions.viewOptions();
   const storage = view === trainView || view === planView ? undefined : localStorage;
   $('#main').innerHTML = error + view(state, options, helpers, storage);
-  // CSP blocks inline style attributes. Set only the measured width via the CSS property.
+  // CSP blocks inline style attributes. Apply numeric chart values through CSS properties.
   for (const fill of document.querySelectorAll('#main [data-progress-percent]')) {
     fill.style.width = Number(fill.dataset.progressPercent) + '%';
+  }
+  for (const bar of document.querySelectorAll('#main .day-bars [data-bar-height]')) {
+    bar.style.height = Number(bar.dataset.barHeight) + 'px';
   }
   actions.inspectWalkerDisplay();
   actions.updateTimerPage(page);

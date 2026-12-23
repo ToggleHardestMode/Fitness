@@ -76,7 +76,7 @@ function calendarPanel(reminder) {
     `<option value="60" ${reminder.lead === 60 ? 'selected' : ''}>1 hour before</option></select></label></div>` +
     '<div class="form-actions"><button class="btn" type="submit">Save alert settings</button>' +
     '<button class="btn secondary" type="button" data-action="calendar">Export Calendar reminders (.ics)</button></div></form>' +
-    '<p class="hint" style="margin-top:14px">First save your settings, then export the .ics file. ' +
+    '<p class="hint calendar-export-hint">First save your settings, then export the .ics file. ' +
     'Import it into a calendar that supports .ics events and alarms. Some iPhone import paths may require emailing the file to yourself ' +
     'or using a computer calendar. Check the alert in Apple Calendar after import. If you change the schedule, remove previous imported ' +
     'events and export again to avoid duplicate alerts.</p><div class="notice warn"><strong>Not a Clock alarm.</strong> ' +
