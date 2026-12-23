@@ -265,6 +265,9 @@ def check_weekly_grades(page, saved):
     page.locator("[data-action=week-latest]").click()
     review = page.locator("#vt-week")
     review.locator(":scope > summary").click()
+    # The same chart must distinguish Monday's 14 sets from Thursday's 16 under the live CSP.
+    heights = page.locator(".day-bars .bar").evaluate_all("bars => bars.map(b => b.offsetHeight)")
+    assert heights == [97, 111], heights
     assert review.locator(".vt-priorities .vt-grade").all_inner_texts() == [
         "Excellent\n3/3", "Good\n3/4", "Review\n3/4"]
     review.locator(".vt-balance > summary").click()
@@ -659,6 +662,11 @@ def smoke(repo, chromium_binary=None, headed=False):
                     page = context.new_page()
                     page.set_default_timeout(15000)
                     page.on("pageerror", lambda exc: errors.append(str(exc)))
+                    page.add_init_script("""window.blockedStyles = [];
+                        document.addEventListener("securitypolicyviolation", event => {
+                            if (event.effectiveDirective.startsWith("style-src"))
+                                window.blockedStyles.push(event.effectiveDirective + " " + event.blockedURI);
+                        });""")
                     page.goto(base + "/index.html", wait_until="domcontentloaded")
                     page.locator("nav.bottom-tabs button[data-page='plan']").wait_for()
                     set_seed(page, fixtures)
@@ -688,6 +696,8 @@ def smoke(repo, chromium_binary=None, headed=False):
                     findings.append("Dashboard week controls preserve both stores and the avatar stays on Dashboard.")
 
                     check_dashboard_layout(page)
+                    blocked = page.evaluate("window.blockedStyles")
+                    assert blocked == [], blocked
                     check_nutrition_navigation(context, base, errors)
                     check_avatar(context, base, errors)
                     assert get_store(page, WORKOUT_KEY) == fixtures[WORKOUT_KEY]

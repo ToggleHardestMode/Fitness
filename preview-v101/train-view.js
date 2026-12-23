@@ -240,7 +240,7 @@ function metricsForm(metrics) {
     `name="${key}" value="${esc(metrics[key] ?? '')}" placeholder="Not recorded"></label>`).join('');
   return `<section class="card"><form id="metrics-form"><div class="metrics-grid">${inputs}</div>` +
     '<div class="form-actions"><button class="btn secondary" type="submit">Save daily check-in</button></div>' +
-    '<p class="hint" style="margin-top:10px">Only enter values you measured. Blank fields are not guessed.</p></form></section>';
+    '<p class="hint metrics-hint">Only enter values you measured. Blank fields are not guessed.</p></form></section>';
 }
 
 export function trainView(state, selection, helpers) {

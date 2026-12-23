@@ -177,7 +177,7 @@ export function planView(state, { pendingWorkouts, pendingReturnStage, pendingV1
   <div class="section-label"><h2>Import a custom workout</h2><span>CSV file</span></div><section class="card stack">` +
     '<p class="subtle small">In Excel, choose <strong>Save As → CSV UTF-8</strong>. Then select that file here. ' +
     'The original .xlsx file is not imported directly.</p>' +
-    '<div class="upload-card"><div class="file-ico">↓</div><div style="flex:1;min-width:140px"><strong>Excel-exported CSV</strong>' +
+    '<div class="upload-card"><div class="file-ico">↓</div><div class="upload-description"><strong>Excel-exported CSV</strong>' +
     '<p class="subtle small">Up to 500 exercises · Max 1 MB</p></div>' +
     `<button class="btn secondary small-btn" data-action="pick-csv">Choose CSV</button></div>${csvPreview(pendingWorkouts)}` +
     '<div class="quick-actions"><button class="btn ghost small-btn" data-action="example-csv">' +
