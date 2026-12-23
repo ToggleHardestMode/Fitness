@@ -51,7 +51,7 @@ export function weeklyReview(state, monday, today) {
   const end = dates[6] < today ? dates[6] : today;
   const groups = new Map(), scheduled = [], logged = [], trends = [];
   const info = Object.fromEntries(regions.map(r => [r, {
-    days:new Set(), dates:new Set(), flags:new Set(), sources:[]
+    days:new Set(), dates:new Set(), flags:new Set(), sources:[], outside:[]
   }]));
   let excludedPlan = 0, excludedLogs = 0;
   for (const template of state.templates) {
@@ -106,14 +106,21 @@ export function weeklyReview(state, monday, today) {
       if (date < monday) continue;
       logged.push({move, count:sets.size});
       const response = responseStatus(state, date, t.id, index);
-      const hard = [...sets.values()].some(s => s.rpe > 8 || s.technique === 'unstable' || s.difficulty === 'too_hard');
+      const rows = [...sets.values()], exercise = t.exercises[index];
+      const hard = rows.some(s => s.rpe > 8 || s.technique === 'unstable' || s.difficulty === 'too_hard');
+      const missing = rows.some(s => !Number.isFinite(s.rpe) || !s.technique);
+      const outside = rows.find(s => {
+        const range = exercise.setTargets?.[s.set - 1] ?? exercise;
+        return !Number.isInteger(s.reps) || s.reps < range.min || s.reps > range.max;
+      });
       for (const r of musclesOf(move)) {
         const flags = info[r].flags;
         if (pt && !activeClearance(state, t.id, index, date)) flags.add('PT review');
         if (response === 'concerning') flags.add('Review symptoms');
         if (response === 'unknown') flags.add('Journal incomplete');
         if (hard) flags.add('High effort or form issue');
-        if ([...sets.values()].some(s => s.rpe == null || !s.technique)) flags.add('Rating missing');
+        if (missing) flags.add('Rating missing');
+        if (outside) info[r].outside.push(exercise.name + ' · ' + date + ' · set ' + outside.set);
       }
     }
   }
@@ -146,9 +153,54 @@ export function weeklyReview(state, monday, today) {
       done && !planned[region].direct ? 'unscheduled' :
       done > planned[region].direct ? 'above' :
       !done && actual[region].indirect > 0 ? 'assists' : 'within';
-    balance[region] = {due, status, sources};
+    balance[region] = {due, status, sources, outside:info[region].outside};
   }
   return {end, through, recovery:state.metrics.find(m => m.date === end)?.recovery ?? null,
     planned, actual, balance, spacing, trends, excludedPlan, excludedLogs,
     plannedCount:scheduled.reduce((n,r) => n + r.count, 0), loggedCount:logged.reduce((n,r) => n + r.count, 0)};
+}
+
+// A read-only comparison to the current schedule. Never feed grades into Train.
+export function weeklyGrade(week, region) {
+  const {sources, outside} = week.balance[region];
+  const {weekdays, shortest, plannedGap, flags} = week.spacing[region];
+  const pending = (label, reason) => ({label, reason, score:null, checks:[]});
+  if (flags.includes('PT review') || flags.includes('Review symptoms'))
+    return pending('Review', 'Check the PT or symptom flags below before interpreting this week.');
+  if (week.through !== week.end)
+    return pending('In progress', 'The grade appears after Sunday.');
+  if (week.excludedPlan || week.excludedLogs)
+    return pending('Partial data', 'Unmapped exercises could change the comparison.');
+  if (!week.planned[region].direct)
+    return pending('No target', 'No direct sets scheduled for this muscle.');
+  if (!week.actual[region].total)
+    return pending('No logs', 'No mapped working sets recorded for this muscle.');
+
+  // Match each exercise within its workout. Moved days count, substitutions do not.
+  const count = entries => entries.reduce((sum, row) => sum + row.count, 0);
+  function work(direct) {
+    const lifts = sources.filter(s => s.direct === direct);
+    if (!lifts.length) return null;
+    const miss = lifts.find(s => count(s.logged) !== count(s.planned));
+    return {name:direct ? 'Direct work' : 'Assists', pass:!miss,
+      detail:miss ? miss.workout + ' · ' + miss.name + ' · ' + count(miss.logged) + ' of ' + count(miss.planned) + ' sets' : ''};
+  }
+  const direct = work(true), assists = work(false);
+  const days = new Set(sources.flatMap(s => s.logged.map(row => row.day))).size;
+  const interval = shortest !== null && (shortest < plannedGap || shortest === 1);
+  const spacing = {name:'Spacing', pass:days === weekdays.length && !interval,
+    detail:days !== weekdays.length ? days + ' training days vs ' + weekdays.length + ' planned' :
+      shortest === 1 ? 'Consecutive training days' : interval ? 'Shorter gap than scheduled' : ''};
+  const issues = [];
+  if (outside.length) issues.push('Outside the prescribed range · ' + outside[0]);
+  if (flags.includes('High effort or form issue')) issues.push('RPE above 8, unstable form or rated too hard');
+  if (flags.includes('Rating missing')) issues.push('Effort or technique missing');
+  if (flags.includes('Journal incomplete')) issues.push('Symptom journal incomplete');
+  const incomplete = flags.includes('Rating missing') || flags.includes('Journal incomplete');
+  const execution = {name:'Set execution', pass:incomplete ? null : !issues.length, detail:issues.join(' · ')};
+  const checks = [direct, assists, spacing, execution].filter(Boolean);
+  const passed = checks.filter(c => c.pass).length;
+  const label = incomplete ? 'Incomplete' : passed === checks.length ? 'Excellent' :
+    direct.pass && execution.pass && passed === checks.length - 1 ? 'Good' : 'Review';
+  return {label, score:incomplete ? null : passed + '/' + checks.length, checks};
 }

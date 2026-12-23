@@ -238,7 +238,42 @@ def check_taper(context, base, errors):
     assert "0 possible plateaus" in review.inner_text()
     assert get_store(page, WORKOUT_KEY) == demo
     assert get_store(page, FOOD_KEY) == fixtures[FOOD_KEY]
+    check_weekly_grades(page, saved)
     check_preview_audit(page, saved)
+
+
+def check_weekly_grades(page, saved):
+    # Miss the Upper A reverse flies. Direct work and assists should differ.
+    a, b = saved["templates"][-4], saved["templates"][-2]
+    state = {**saved, "assignments": {"0": a["id"], "3": b["id"]}, "logs": [], "symptomLogs": []}
+    for t, date in [(a, "2026-11-16"), (b, "2026-11-19")]:
+        for i, e in enumerate(t["exercises"]):
+            if t is a and e["muscle"] == "Rear Delts":
+                continue
+            for n in range(1, e["sets"] + 1):
+                state["logs"].append({"id": f"set-{date}-{i}-{n}", "date": date, "templateId": t["id"],
+                                      "exerciseIndex": i, "set": n, "reps": e["min"], "kg": 10, "rest": e["rest"],
+                                      "rpe": 8, "technique": "controlled"})
+        for phase in ("before", "after", "next_day"):
+            state["symptomLogs"].append({"id": date + phase, "date": date, "templateId": t["id"],
+                                         "exerciseIndex": None, "timepoint": phase, "severity": 0,
+                                         "tingling": False, "numbness": False, "location": "none",
+                                         "side": "none", "functionChange": "none", "notes": ""})
+    food = get_store(page, FOOD_KEY)
+    set_seed(page, {WORKOUT_KEY: state})
+    page.reload(wait_until="domcontentloaded")
+    page.locator("[data-action=week-latest]").click()
+    review = page.locator("#vt-week")
+    review.locator(":scope > summary").click()
+    assert review.locator(".vt-priorities .vt-grade").all_inner_texts() == [
+        "Excellent\n3/3", "Good\n3/4", "Review\n3/4"]
+    review.locator(".vt-balance > summary").click()
+    rear = review.locator(".vt-muscle").filter(has=page.locator("summary", has_text="Rear Delts"))
+    rear.locator("summary").click()
+    assert "reverse fly" in rear.locator(".vt-checks").inner_text()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2")
+    assert get_store(page, WORKOUT_KEY) == state
+    assert get_store(page, FOOD_KEY) == food
 
 
 def check_preview_audit(page, saved):
