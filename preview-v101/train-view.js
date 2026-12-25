@@ -229,6 +229,8 @@ function workoutSummary(state, { workout, activeDate, selected, focusMode, undoL
     ${focusMode ? 'Use standard logging' : 'Try Focus Mode'}</button></div>
     <div class="progress-track"><div class="progress-fill" data-progress-percent="${progress}"></div></div>
     ${undoLabel ? `<button type="button" class="btn secondary undo-set" data-action="undo-set">${esc(undoLabel)}</button>` : ''}
+    ${logged ? `<button type="button" class="btn secondary train-finish" data-action="open-finish" data-workout-id="${esc(selected)}"
+      data-workout-date="${esc(activeDate)}">${logged < planned ? 'Finish workout' : 'See results'}</button>` : ''}
     </section>`;
 }
 

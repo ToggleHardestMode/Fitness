@@ -682,6 +682,8 @@ def check_keep_awake(context, base, errors):
         form.locator(f'[name="done{index}"]').check()
         form.locator('button[type="submit"]').click()
         held(count)
+    page.wait_for_timeout(750)
+    page.locator('[data-action="finish-back"]').click()
     assert "2 / 2 sets logged" in page.locator(".train-progress").inner_text()
     page.close()
 
@@ -911,6 +913,9 @@ def check_two_tap(context, base, errors):
         if index == 0:
             assert "Next: set 1 of Synthetic extension (SS1)." in page.locator("#toast").inner_text()
     assert order == ["curl", "extension", "curl", "extension"], order
+    # The last set opens the finish screen; the workout stays one tap away.
+    page.wait_for_timeout(750)
+    page.locator('[data-action="finish-back"]').click()
     assert len(today()) == 6 and "6 / 6 sets logged" in page.locator(".train-progress").inner_text()
 
     # Standard logging: unticking a saved set asks first, then removes only that set.
@@ -1565,6 +1570,7 @@ def smoke(repo, chromium_binary=None, headed=False):
                     check_effort(effort, base, errors)
                     check_undo_set(effort, base, errors)
                     check_two_tap(effort, base, errors)
+                    check_finish(effort, base, errors)
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as awake:
                     check_keep_awake(awake, base, errors)
                     findings.append("Keep screen on is off by default and follows today's open workout only.")
@@ -1597,6 +1603,116 @@ def smoke(repo, chromium_binary=None, headed=False):
     return {"result": "PASS", "browser": "isolated Playwright Chromium",
             "checks": findings, "automated_30_set_baseline": train_baseline,
             "offline": "PASS in disposable Chromium: reload and cache-name upgrade; Safari not tested"}
+
+
+def check_finish(context, base, errors):
+    page = context.new_page()
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    fixtures = create_fixtures()
+    state = fixtures[WORKOUT_KEY]
+    template = state["templates"][0]
+    press = {**template["exercises"][0], "sets": 1}
+    template["exercises"] = [{**press, "name": "Synthetic press"}, {**press, "name": "Synthetic row"}]
+    day, last = "2026-10-29", "2026-10-22"
+    state["assignments"] = {"3": template["id"]}
+    state["metrics"], state["symptomLogs"] = [], []
+    row = lambda e, date, reps: dict(id=f"{date}-{e}", date=date, templateId=template["id"], exerciseIndex=e,
+                                     set=1, kg=10, reps=reps, rpe=7, rest=90, notes="", tempo="")
+    state["logs"] = [row(e, last, press["min"]) for e in (0, 1)]
+    page.clock.set_fixed_time(day + "T12:00:00")
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    page.locator("nav.bottom-tabs").wait_for()
+    set_seed(page, fixtures)
+    page.reload(wait_until="domcontentloaded")
+    form, stage = page.locator("#sets-form"), page.locator("#duck-stage")
+    saved = lambda: get_store(page, WORKOUT_KEY)
+    today = lambda: [r for r in saved()["logs"] if r["date"] == day]
+    heading = lambda: page.locator("#main h1").inner_text()
+
+    def save(reps):
+        form.locator('[name="reps0"]').fill(str(reps))
+        form.locator('label:has(input[type="radio"][value="2"])').first.click()
+        page.locator('[data-action="save-controlled"]').click()
+
+    page.locator(".hm-start").click()
+    assert page.locator(".train-finish").count() == 0
+    save(press["min"] + 1)
+    assert len(today()) == 1 and stage.count() == 0, "the screen waits for the last set"
+    assert page.locator(".train-finish").inner_text() == "Finish workout"
+
+    # A refused save must not claim the workout is finished.
+    page.wait_for_timeout(750)
+    page.evaluate("() => { window.realSet = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw Error('full'); }; }")
+    save(press["min"])
+    page.evaluate("() => { Storage.prototype.setItem = window.realSet; }")
+    assert len(today()) == 1 and form.count() == 1 and stage.count() == 0
+
+    # The last set opens the results. A second tap cannot press the new screen or save a symptom check.
+    asked = []
+    page.on("dialog", lambda dialog: (asked.append(dialog.message), dialog.accept()))
+    page.locator('[data-action="save-controlled"]').evaluate("""button => {
+        button.click();
+        document.querySelector('[data-action="finish-clear"]').click();
+        document.querySelector('[data-page="dashboard"].btn').click();
+    }""")
+    assert len(today()) == 2 and heading() == "1 lift went up", heading()
+    assert saved()["symptomLogs"] == [] and asked == []
+    text = page.locator("#main").inner_text()
+    assert "Same top set: Synthetic row" in text and "2 of 2 planned sets this week" in text, text
+    assert "Full power" in text and stage.locator(".duck-sprite").count() > 1
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+    # The symptom check asks first, saves one entry and then stays answered.
+    page.wait_for_timeout(750)
+    page.locator('[data-action="finish-clear"]').click()
+    entry, = saved()["symptomLogs"]
+    assert (entry["date"], entry["timepoint"], entry["templateId"], entry["severity"], entry["location"]) == (day, "after", template["id"], 0, "none")
+    assert "no pain, tingling, numbness, weakness or walking change" in asked[0]
+    assert page.locator('[data-action="finish-clear"]').count() == 0
+    with page.expect_download() as download:
+        page.locator('[data-action="backup-export"]').click()
+    assert json.loads(Path(download.value.path()).read_text("utf-8")) == saved()
+
+    # Themes and the off switch change only their own setting.
+    before = saved()
+    for theme in ("shadow", "storm", "ocean", "garden", "champion", "elements"):
+        page.locator("#duck-theme").select_option(theme)
+        assert page.evaluate("localStorage.getItem('fitnesspilot.preview.v101.ui.duck.v1')") == theme
+        assert stage.locator(".duck-sprite").count() > 1
+    go(page, "tools")
+    page.locator("#duck-theme").select_option("off")
+    assert stage.count() == 0
+    go(page, "dashboard")
+    page.locator('[data-action="open-finish"]').click()
+    assert heading() == "1 lift went up" and stage.count() == 0
+    assert saved() == before
+
+    # Undo stays reachable, and symptoms open the full form without saving anything.
+    page.wait_for_timeout(750)
+    page.locator('[data-action="finish-back"]').click()
+    page.locator('[data-action="undo-set"]').click()
+    assert len(today()) == 1
+    before = saved()
+    before["symptomLogs"] = []
+    page.evaluate("([key, value]) => localStorage.setItem(key, value)", [WORKOUT_KEY, json.dumps(before)])
+    page.reload(wait_until="domcontentloaded")
+    go(page, "train")
+    page.locator(".train-finish").click()
+    assert heading() == "1 lift went up" and "Not done: Synthetic row" in page.locator("#main").inner_text()
+    page.wait_for_timeout(750)
+    page.locator('[data-action="finish-symptoms"]').click()
+    symptoms = page.locator("#symptom-form")
+    assert symptoms.locator('[name="timepoint"]').input_value() == "after"
+    assert symptoms.locator('[name="templateId"]').input_value() == template["id"]
+    assert saved() == before
+    for name, value in (("side", "left"), ("location", "foot"), ("functionChange", "none")):
+        symptoms.locator(f'[name="{name}"]').select_option(value)
+    symptoms.locator('[name="severity"]').fill("4")
+    symptoms.locator('button[type="submit"]').click()
+    page.locator(".train-finish").click()
+    text = page.locator("#main").inner_text()
+    assert "Recovery first" in text and "Any symptoms right now?" not in text and page.locator("#fn-next").count() == 0
+    page.close()
 
 
 def main():

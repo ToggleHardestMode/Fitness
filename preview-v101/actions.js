@@ -7,6 +7,9 @@ import { V101_CSV, V101_VERSION, V101_EQUIPMENT } from './v101-data.js';
 import { V102_CSV, V102_VERSION, V102_EQUIPMENT } from './v102-data.js';
 import { V103_CSV, v103Templates } from './v103-data.js';
 import { focusEntries, nextFocusStep, nextPendingExercise, nextPendingSet, restAfterSave, resumeFocusStep } from './focus-mode.js';
+import { mountDuck, readDuck, saveDuck } from './finish-duck.js';
+import { finishFacts } from './finish-view.js';
+import { workoutProgress } from './home-view.js';
 import { newlyRecordedSets } from './slime-hit.js';
 import {
   savedSetChanges, lastSavedSet, undoSavedSet, describeUndo, untickedSets, removeSets, describeRemoval
@@ -99,6 +102,8 @@ export function createActions({ render, today, isPTReview }) {
     focusMode = reopened.focusMode;
     focusSet = reopened.focusSet;
   }
+  let finishId = null, finishDate = null, finishOpenedAt = -Infinity, finishIsNew = false;
+  let duck = null, duckChoice = readDuck(localStorage);
   let strengthJourneyIndex = 0;
   let statsTab = 'muscles', statsSort = 'az'; // UI-only.
   let selectedWeekStart = null; // UI-only; null always follows the current week.
@@ -183,6 +188,31 @@ export function createActions({ render, today, isPTReview }) {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
+  // celebrate: opened by saving the last set, so the duck runs once by itself.
+  function openFinish(id, date, celebrate = false) {
+    finishId = id;
+    finishDate = date;
+    finishIsNew = celebrate;
+    finishOpenedAt = performance.now();
+    $('#toast').classList.remove('on'); // The screen itself confirms the save, and the message would cover a button.
+    goto('finish');
+  }
+  // Runs after every render, because render replaces the stage.
+  function refreshDuck() {
+    duck?.stop();
+    duck = null;
+    const stage = $('#duck-stage');
+    if (!stage || duckChoice === 'off') return;
+    if (page === 'tools') {
+      duck = mountDuck(stage, { theme: duckChoice, level: 4 });
+      return;
+    }
+    const { now, before, share, resting } = finishFacts(state, finishId, finishDate, today());
+    duck = mountDuck(stage, { theme: duckChoice, level: now.level, share, resting,
+      levelUp: finishIsNew && now.level > before.level });
+    if (finishIsNew) duck.run();
+    finishIsNew = false;
+  }
   function startWalkerApply() {
     if (!pendingWalkerFile) throw Error('Choose a WebP file first.');
     const file = validateWalkerFile(pendingWalkerFile);
@@ -347,8 +377,9 @@ export function createActions({ render, today, isPTReview }) {
     }
     if (page === 'stats') return { selectedWeekStart, statsTab, statsSort };
     if (page === 'train') return trainOptions();
+    if (page === 'finish') return { finishId, finishDate, duck: duckChoice };
     if (page === 'plan') return { pendingWorkouts, pendingReturnStage, pendingV103, customizing };
-    return { pendingBackup, resetBackupReady, storagePersistenceStatusLabel, walkerDataUrl, slimeHitEnabled };
+    return { pendingBackup, resetBackupReady, storagePersistenceStatusLabel, walkerDataUrl, slimeHitEnabled, duck: duckChoice };
   }
 
   function timerRemaining() {
@@ -479,6 +510,8 @@ export function createActions({ render, today, isPTReview }) {
       '[data-page],[data-exercise],[data-action],[data-rest],[data-focus-set],[data-template-edit]'
     );
     if (!button) return;
+    // The second tap of a double tap on the last Save must not press anything on the new screen.
+    if (page === 'finish' && performance.now() - finishOpenedAt < 700) return;
     if (button.dataset.page) {
       if (button.dataset.page === page) return;
       if (!mayLeaveSet()) return;
@@ -546,6 +579,41 @@ export function createActions({ render, today, isPTReview }) {
         if (chosenTemplate) resumeFocus();
         goto('train');
         if (!scheduled) $('#active-workout')?.focus();
+        return;
+      }
+      if (act === 'duck-run') {
+        duck?.run();
+        return;
+      }
+      if (act === 'open-finish') {
+        const id = button.dataset.workoutId, date = button.dataset.workoutDate;
+        dateFromKey(date);
+        if (!state.templates.some((t) => t.id === id)) throw Error('Workout not found.');
+        if (mayLeaveSet()) openFinish(id, date);
+        return;
+      }
+      if (act === 'finish-back' || act === 'finish-symptoms') {
+        activeDate = finishDate;
+        chosenTemplate = finishId;
+        chosenExercise = 0;
+        focusSet = 0;
+        resumeFocus();
+        goto('train');
+        if (act === 'finish-back') return;
+        const form = $('#symptom-form');
+        form.elements.timepoint.value = 'after';
+        form.scrollIntoView({ block: 'start' });
+        form.elements.side.focus({ preventScroll: true });
+        return;
+      }
+      if (act === 'finish-clear') {
+        if (finishDate !== today()) throw Error('This check is only for today’s workout.');
+        if (!confirm('Save “no symptoms” for right after this workout?\n\nThat means no pain, tingling, numbness, weakness or ' +
+          'walking change. A saved check cannot be edited.')) return;
+        commit(addSymptomEntry(state, {
+          date: finishDate, timepoint: 'after', templateId: finishId, exerciseIndex: null, side: 'none', location: 'none',
+          severity: 0, tingling: false, numbness: false, functionChange: 'none', notes: ''
+        }), 'After check saved: no symptoms.');
         return;
       }
       if (act === 'open-checkin') {
@@ -1179,6 +1247,18 @@ export function createActions({ render, today, isPTReview }) {
       }
       return;
     }
+    if (target.id === 'duck-theme') {
+      tryAction(() => {
+        try {
+          saveDuck(localStorage, target.value);
+          duckChoice = target.value;
+        } finally {
+          renderKeepingSet();
+          $('#duck-theme')?.focus({ preventScroll: true });
+        }
+      });
+      return;
+    }
     if (target.id === 'slime-hit-enabled') {
       try {
         localStorage.setItem(SLIME_HIT_SETTING, target.checked ? 'on' : 'off');
@@ -1471,6 +1551,15 @@ export function createActions({ render, today, isPTReview }) {
           focusMovedAt = performance.now();
           render();
         }
+        const finished = (logs) => {
+          const { done, expected } = workoutProgress(logs, template, activeDate);
+          return done === expected;
+        };
+        if (activeDate === today() && !finished(beforeSave) && finished(state)) {
+          floatingRest.stop(); // Nothing is left to rest for.
+          openFinish(chosenTemplate, activeDate, true);
+          return;
+        }
         if (freshSets > 0) showSlimeHit();
       }
       if (form.id === 'symptom-form') {
@@ -1543,6 +1632,7 @@ export function createActions({ render, today, isPTReview }) {
     viewOptions,
     restoreDraft,
     inspectWalkerDisplay,
+    refreshDuck,
     refreshPersistentStorageStatus,
     updateTimerPage(page) {
       floatingRest.updatePage(page);

@@ -92,3 +92,17 @@ For `recommendNextExercise`, two additions. Both only make suggestions more caut
   unchanged (general, workout or exercise), so D1 stays open.
 - **Breaks:** more than 21 days since the last session of the exercise holds progression.
   Day 21 still allows a suggestion. The app never calculates a lighter weight.
+
+### Amendment · 2026-12-25 · owner-approved exception to the cosmetics freeze
+
+The owner approved one cosmetic feature: the pixel duck (Ducky and Ducky 2) that shows
+weekly progress. The rest of the freeze stays in place.
+
+- **Where:** the finish screen, with a preview in Tools. Home is also approved but not built.
+- **Themes:** all six stay available, and "No duck" turns it off. No sounds.
+- **Limits:** it never affects records, targets or safety rules. Extra sets add no power,
+  rest days never lower it, and logged symptoms put it to rest.
+- **Storage:** one display setting, `fitnesspilot.preview.v101.ui.duck.v1`. It is not in backups.
+
+The finish screen shows next targets only from `recommendNextExercise`, assuming a clear
+next-morning check and recovery of 4, and says so. The assumption is never saved.

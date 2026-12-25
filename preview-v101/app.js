@@ -2,6 +2,7 @@ import { createActions } from './actions.js';
 import { dateKey } from './core.js';
 import { dashboardView } from './dashboard-view.js';
 import { esc } from './html.js';
+import { finishView } from './finish-view.js';
 import { homeView } from './home-view.js';
 import { planView } from './plan-view.js';
 import { initRoFeedback } from './ro-feedback.js';
@@ -34,7 +35,7 @@ const navItems = [
 ];
 
 function navMarkup(current) {
-  const page = current === 'report' ? 'stats' : current; // The report opens from Stats.
+  const page = { report: 'stats', finish: 'train' }[current] ?? current; // Screens opened from another tab.
   return navItems
     .map(
       ([id, label]) =>
@@ -65,6 +66,7 @@ const views = new Map([
   ['dashboard', homeView],
   ['report', (...args) => '<button type="button" class="btn ghost hm-back" data-page="stats">← Stats</button>' + dashboardView(...args)],
   ['train', trainView],
+  ['finish', finishView],
   ['plan', planView],
   ['stats', statsView],
   ['tools', toolsView]
@@ -99,6 +101,7 @@ function render() {
     bar.style.height = Number(bar.dataset.barHeight) + 'px';
   }
   actions.inspectWalkerDisplay();
+  actions.refreshDuck();
   actions.updateTimerPage(page);
   if (page === 'tools') void actions.refreshPersistentStorageStatus();
 }
