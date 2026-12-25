@@ -65,7 +65,7 @@ Starts after step 1.4 and after the owner's iPhone session (findings from it go 
 
 | Step | ID | Work | Done when | Needs | Status |
 |---|---|---|---|---|---|
-| 3.1 | B011, B012, B013 | A Today entry on the Dashboard: the assigned workout for today, the program name and version, one "Start workout" button, and a way to pick a different workout. | From a cold open, the first set screen is two taps away. | 1.4, 2.2 | Open |
+| 3.1 | B011, B012, B013 | A Today entry on the Dashboard: the assigned workout for today, the program name and version, one "Start workout" button, and a way to pick a different workout. | From a cold open, the first set screen is two taps away. | 1.4, 2.2 | PR #163 |
 | 3.2 | B023 | Undo the most recently saved set, with a confirmation that names the set. Removes exactly that record. | Test proves only that record is removed and counters follow. | 2.2 | Open |
 | 3.3 | B022 | Label weight as "kg per dumbbell" or "kg total", and time as "seconds per side" or "reps", from the exercise definition. | Labels appear in Train, logbook and CSV header. | 2.2 | Open |
 | 3.4 | B016, B018 | Optional "Save → Rest → Next set" flow. The timer starts only after a successful save. Off by default. | Failed save starts no timer (test). | 3.1 | Open |
