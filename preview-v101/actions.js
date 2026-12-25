@@ -35,6 +35,7 @@ import {
   requestPersistentStorage
 } from './backup-reminder.js';
 import { loadWorkoutState, saveWorkoutState } from './state.js';
+import { clearSetDraft, fillForm, formFields, readSetDraft, saveSetDraft, storedSetDraft } from './set-draft.js';
 import {
   DAYS,
   DAY_NAMES,
@@ -83,6 +84,21 @@ export function createActions({ render, today, isPTReview }) {
     customizing = null,
     pendingReturnStage = null,
     pendingV103 = null;
+  // After a reload, go straight back to a set that was typed but not saved.
+  // This tab's own copy survives a reload; the shared copy is for when the phone closed the app completely.
+  const draftStores = [sessionStorage, localStorage];
+  const draftStore = storageError ? null : draftStores.find((store) => readSetDraft(store, state));
+  const reopened = draftStore ? readSetDraft(draftStore, state) : null;
+  let ownDraft = reopened ? storedSetDraft(draftStore) : null, // Another tab's draft is never cleared from here.
+    draftTyped = '';
+  if (reopened) {
+    page = 'train';
+    activeDate = reopened.date;
+    chosenTemplate = reopened.templateId;
+    chosenExercise = reopened.exerciseIndex;
+    focusMode = reopened.focusMode;
+    focusSet = reopened.focusSet;
+  }
   let strengthJourneyIndex = 0;
   let statsTab = 'muscles', statsSort = 'az'; // UI-only.
   let selectedWeekStart = null; // UI-only; null always follows the current week.
@@ -247,6 +263,47 @@ export function createActions({ render, today, isPTReview }) {
           ? input.value !== (input.querySelector('option[selected]')?.value ?? input.options[0]?.value ?? '')
           : input.value !== input.defaultValue
     );
+  }
+  function rememberDraft() {
+    if (storageError) return;
+    if (setFormEdited()) {
+      const place = { date: activeDate, templateId: chosenTemplate, exerciseIndex: chosenExercise, focusMode, focusSet };
+      const fields = formFields($('#sets-form')), typed = JSON.stringify([place, fields]), now = Date.now();
+      if (ownDraft && typed === draftTyped) return; // Only a tap or a field losing focus; nothing new to keep.
+      const written = draftStores.map((store) => {
+        const text = saveSetDraft(store, state, place, fields, now);
+        // Storage refused it: this tab's older draft must not come back in place of what is on screen.
+        if (!text) clearSetDraft(store, ownDraft);
+        return text;
+      });
+      ownDraft = written.find(Boolean) ?? null;
+      draftTyped = typed;
+    } else if (ownDraft) {
+      for (const store of draftStores) clearSetDraft(store, ownDraft);
+      ownDraft = null;
+    }
+  }
+  // Runs once, after the first render. It only fills the form; saving still needs the usual tap.
+  function restoreDraft() {
+    const form = $('#sets-form');
+    if (!reopened || !form) return;
+    fillForm(form, reopened.fields);
+    for (const field of form.querySelectorAll('input[name^="rpe"]')) updateEffort(field);
+    updateSaveLabel();
+    const day = reopened.date === today() ? 'today' : reopened.date;
+    const note = document.createElement('p');
+    note.className = 'notice warn';
+    note.id = 'draft-note';
+    note.setAttribute('role', 'status');
+    note.textContent = `Not saved yet: your entries for ${day} are back after the app reloaded. Check them, then save. `;
+    const discard = document.createElement('button');
+    discard.type = 'button';
+    discard.className = 'btn secondary small-btn';
+    discard.dataset.action = 'draft-discard';
+    discard.textContent = 'Discard entries';
+    note.append(discard);
+    form.prepend(note);
+    note.scrollIntoView({ block: 'center' });
   }
   function mayLeaveSet() {
     return !setFormEdited() || confirm('Discard your unsaved set changes?');
@@ -738,6 +795,10 @@ export function createActions({ render, today, isPTReview }) {
         chosenExercise = undo.after.exerciseIndex;
         focusSet = undo.after.set - 1;
         render();
+        return;
+      }
+      if (act === 'draft-discard') {
+        if (mayLeaveSet()) render();
         return;
       }
       if (act === 'focus-toggle') {
@@ -1460,6 +1521,8 @@ export function createActions({ render, today, isPTReview }) {
   });
   document.addEventListener('change', handleChange);
   document.addEventListener('submit', handleSubmit);
+  // Registered last, so the form already shows the result of the tap or typing.
+  for (const type of ['click', 'input', 'change', 'submit']) document.addEventListener(type, rememberDraft);
   const floatingRest = createFloatingRestTimer();
   const keepAwake = createKeepAwake();
   // Open means: today's workout is on screen in Train and still has an unsaved set.
@@ -1478,6 +1541,7 @@ export function createActions({ render, today, isPTReview }) {
     },
     storageError,
     viewOptions,
+    restoreDraft,
     inspectWalkerDisplay,
     refreshPersistentStorageStatus,
     updateTimerPage(page) {
