@@ -2245,7 +2245,7 @@ def check_duck_emotions(context, base, errors):
     before = page.evaluate("key => localStorage.getItem(key)", WORKOUT_KEY)
     # Every bump makes both angry, so a fight does not depend on luck.
     page.evaluate("async () => { const m = await import('./duck-emotions.js'); m.ODDS.splice(0, 4, ['Angry', 100]); }")
-    faces, cloud, gone = (page.locator(s) for s in (".roam-head .duck-sprite", ".roam-top .duck-sprite", ".roam-mover.gone"))
+    faces, cloud, gone = (page.locator(s) for s in (".roam [data-mood]", ".roam-top .duck-sprite", ".roam-mover.gone"))
 
     def until(test, seconds, why):
         for _ in range(int(seconds * 12.5)):
@@ -2264,7 +2264,7 @@ def check_duck_emotions(context, base, errors):
     # Typing while the loser is in the air must not leave it stuck there.
     page.evaluate("document.body.append(Object.assign(document.createElement('input'), {id: 'typing-test', style: 'position:fixed;top:0;left:0;width:20px'}))")
     until(lambda: page.evaluate('''() => {
-        const face = document.querySelector('.roam-head [style*="faceDizzy"]');
+        const face = document.querySelector('.roam [data-mood="Dizzy"]');
         if (!face) return false;
         face.closest('.roam-mover').id = 'loser';
         document.querySelector('#typing-test').focus({preventScroll: true});
@@ -2306,7 +2306,7 @@ def check_duck_emotions(context, base, errors):
     go(page, "dashboard")
     until(lambda: faces.count() > 0, 45, "no faces")
     for _ in range(50):
-        assert cloud.count() == 0 and page.locator('[style*="faceFurious"]').count() == 0
+        assert cloud.count() == 0 and page.locator('[data-mood="Furious"]').count() == 0
         page.wait_for_timeout(100)
     go(page, "tools")
     page.locator("#duck-emotions").select_option("off")

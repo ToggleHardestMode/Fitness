@@ -2799,11 +2799,10 @@ html:has(#sets-form) {
 /* Clipped sideways, so a duck at the edge never widens the page when the screen turns. */
 .roam { position: absolute; left: 0; right: 0; top: 0; height: 0; overflow-x: clip; z-index: 15; pointer-events: none; }
 .roam[hidden] { display: none; }
-.roam-mover, .roam-flip, .roam-body, .roam-head, .roam-crumb { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.roam-mover, .roam-flip, .roam-body, .roam-crumb { position: absolute; left: 0; top: 0; width: 0; height: 0; }
 .roam-mover { transition: opacity .2s; }
 .roam-mover.away { opacity: 0; }
 .roam-mover.gone { visibility: hidden; }
 .roam-top { position: absolute; left: 0; right: 0; top: 0; height: 0; overflow-x: clip; z-index: 16; pointer-events: none; }
-.roam-head { transform-origin: 0 -30px; }
 .roam-crumb { width: 3px; height: 3px; background: #ffd78a; }
 @media print { .roam, .roam-top { display: none; } }

@@ -52,11 +52,11 @@ export const duckStage = '<button type="button" class="duck-stage" id="duck-stag
 // Seconds for one lap: 5.2 with no sets today, 2.6 with every planned set done.
 export const lapSeconds = share => 5.2 - 2.6 * Math.min(1, Math.max(0, share));
 
-export function sprite(name, size, { ms, once = false } = {}) {
+export function sprite(name, size, { ms, once = false, row = 0 } = {}) {
   const s = SPRITES[name], el = document.createElement('span');
   el.className = 'duck-sprite' + (s.soft ? ' soft' : '') + (s.soft && s.n === 1 ? ' spin' : '');
   Object.assign(el.style, { width: s.w * size + 'px', height: s.h * size + 'px', backgroundImage: `url(./duck/${name}.png)`,
-    backgroundSize: `${s.w * s.n * size}px ${s.h * size}px`, animationDuration: (ms || s.ms) + 'ms' });
+    backgroundSize: `${s.w * s.n * size}px ${s.h * (s.rows || 1) * size}px`, backgroundPositionY: -row * s.h * size + 'px', animationDuration: (ms || s.ms) + 'ms' });
   el.style.setProperty('--frames', s.n);
   el.style.setProperty('--end', -s.w * s.n * size + 'px');
   if (once) {

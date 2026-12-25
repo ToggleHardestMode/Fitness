@@ -1,6 +1,6 @@
 // Cosmetic only: a duck that wanders over the page. It never reads or writes a workout record.
 import { sprite } from './finish-duck.js';
-import { EMOTION_LIMIT, createReferee } from './duck-emotions.js';
+import { EMOTION_LIMIT, FACES, createReferee } from './duck-emotions.js';
 
 export const ROAM_KEY = 'fitnesspilot.preview.v101.ui.duck-roam.v1';
 // Measured on 2026-12-25 with the processor slowed four times: 30 stay smooth, 50 stutter, 100 freeze.
@@ -46,25 +46,27 @@ const typing = () => document.activeElement?.matches?.('input:not([type=checkbox
 
 function addDuck(main, flock) {
   const make = name => Object.assign(document.createElement('div'), { className: name });
-  const layer = make('roam'), mover = make('roam-mover'), flip = make('roam-flip'), body = make('roam-body'), head = make('roam-head');
+  const layer = make('roam'), mover = make('roam-mover'), flip = make('roam-flip'), body = make('roam-body');
   layer.setAttribute('aria-hidden', 'true');
   layer.hidden = true;
   layer.append(mover);
-  mover.append(flip, head);
+  mover.append(flip);
   flip.append(body);
   document.body.append(layer);
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let on = false, big = false, resting = false, perch = null, x = 0, y = 0, facing = 1, timer = 0, moving = null, scrollTimer = 0, look = '';
+  let on = false, big = false, resting = false, perch = null, x = 0, y = 0, facing = 1, timer = 0, moving = null, scrollTimer = 0, look = '', strolling = false, mood = null;
   // Emotions: busy while in a fight, rival to chase, bully to run from.
   let busy = false, rival = null, rivalUntil = 0, bully = null, cool = 0, faceTimer = 0, trip = null;
 
   const origin = () => layer.getBoundingClientRect();
   const wait = ms => { clearTimeout(timer); timer = setTimeout(step, ms); };
   function dress(walking) {
-    const name = (big ? 'big' : 'baby') + (walking ? '' : 'Idle');
-    if (look === name) return;
-    look = name;
-    const art = sprite(name, SIZE, { ms: walking ? 620 : 900 });
+    strolling = walking;
+    const name = (big ? 'big' : 'baby') + (walking ? '' : 'Idle') + (mood ? 'Faces' : '');
+    if (look === name + mood) return;
+    look = name + mood;
+    const art = sprite(name, SIZE, { ms: walking ? 620 : 900, row: mood ? FACES.indexOf(mood) : 0 });
+    if (mood) art.dataset.mood = mood;
     art.style.left = -parseFloat(art.style.width) / 2 + 'px';
     art.style.bottom = '-2px';
     body.replaceChildren(art);
@@ -204,13 +206,9 @@ function addDuck(main, flock) {
   }
   function feel(kind, ms, then) {
     clearTimeout(faceTimer);
-    head.replaceChildren();
+    mood = kind;
+    dress(strolling);
     if (!kind) return;
-    const art = sprite('face' + kind, 1 / 3);
-    art.style.left = '-28.7px';
-    art.style.bottom = '1.3px';
-    head.append(art);
-    head.animate([{ transform: 'scale(.3)' }, { transform: 'scale(1.22)', offset: 0.55 }, { transform: 'scale(.94)', offset: 0.78 }, { transform: 'scale(1)' }], { duration: 320, easing: 'ease-out' });
     faceTimer = setTimeout(() => { feel(null); then?.(); }, ms);
   }
   // Keep inside the card it stands on.

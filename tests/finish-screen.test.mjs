@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { SPRITES } from '../preview-v101/duck-sprites.js';
 import { MAX_DUCKS, readRoam, roamAllowed, saveRoam } from '../preview-v101/roaming-duck.js';
-import { EMOTIONS, ODDS, readEmotions, rollEmotion, saveEmotions } from '../preview-v101/duck-emotions.js';
+import { EMOTIONS, FACES, ODDS, readEmotions, rollEmotion, saveEmotions } from '../preview-v101/duck-emotions.js';
 import { DUCK_CHOICES, lapSeconds, readDuck, saveDuck } from '../preview-v101/finish-duck.js';
 import { conditionalTargets, duckMood, liftResults, nextDate, weekPower } from '../preview-v101/finish-summary.js';
 import { finishView } from '../preview-v101/finish-view.js';
@@ -138,7 +138,7 @@ test('duck choice is separate from records and every picture exists', () => {
   assert.deepEqual(readdirSync(dir).filter(f => f.endsWith('.png')).sort(), Object.keys(SPRITES).map(k => k + '.png').sort());
   for (const [name, s] of Object.entries(SPRITES)) {
     const png = readFileSync(new URL(name + '.png', dir));
-    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [s.w * s.n, s.h], name);
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [s.w * s.n, s.h * (s.rows || 1)], name);
   }
   const used = [...readFileSync(new URL('../preview-v101/finish-duck.js', import.meta.url), 'utf8').matchAll(/\['([a-z0-9]+)', [\d.]+/g)].map(m => m[1]);
   for (const name of used) assert.ok(SPRITES[name], name);
@@ -175,7 +175,11 @@ test('duck emotions: saved choice, clear failure and exact odds', () => {
   assert.throws(() => saveEmotions({setItem() { throw Error('full'); }}, 'off'), /Nothing changed/);
   assert.equal(ODDS.reduce((sum, [, share]) => sum + share, 0), 100);
   const seen = {};
-  for (let i = 0; i < 1000; i++) { const kind = rollEmotion((i + 0.5) / 1000); seen[kind] = (seen[kind] || 0) + 1; assert.ok(SPRITES['face' + kind]); }
+  for (let i = 0; i < 1000; i++) { const kind = rollEmotion((i + 0.5) / 1000); seen[kind] = (seen[kind] || 0) + 1; assert.ok(FACES.includes(kind)); }
+  for (const base of ['baby', 'babyIdle', 'big', 'bigIdle']) {
+    const plain = SPRITES[base], faces = SPRITES[base + 'Faces'];
+    assert.deepEqual([faces.w, faces.h, faces.n, faces.rows], [plain.w, plain.h, plain.n, FACES.length], 'a face never changes the size of the duck');
+  }
   assert.deepEqual(seen, {Angry:400, Shock:250, Scared:200, Annoyed:150});
 });
 

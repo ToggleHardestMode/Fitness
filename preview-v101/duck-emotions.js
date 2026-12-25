@@ -29,6 +29,9 @@ export function rollEmotion(random = Math.random()) {
   return 'Annoyed';
 }
 
+// Rows of the face sheets. Only the eye, brow and beak change; the duck keeps its size.
+export const FACES = ['Annoyed', 'Angry', 'Furious', 'Shock', 'Scared', 'Dizzy', 'Cry', 'Smug', 'Sulk', 'Love'];
+
 const REACH = 26, HUGS = 0.18;
 
 // Watches the flock for bumps and runs one fight at a time.
@@ -51,11 +54,11 @@ export function createReferee(flock, busyPage) {
     const middle = Math.min(innerWidth - 88, Math.max(88, (at.x + other.x) / 2)), pair = at.x <= other.x ? [a, b] : [b, a];
     const later = (ms, act) => fight.timers.push(setTimeout(act, ms));
     fight = { pair, timers: [] };
-    pair[0].squareUp(middle - 25, 1);
-    pair[1].squareUp(middle + 25, -1);
+    pair[0].squareUp(middle - 20, 1);
+    pair[1].squareUp(middle + 20, -1);
     later(1200, () => {
       pair.forEach(duck => duck.vanish(true));
-      const cloud = sprite('brawl', 0.5);
+      const cloud = sprite('brawl', 5 / 3);
       cloud.style.left = middle - 85 + 'px';
       cloud.style.top = at.y - 108 + 'px';
       cloudLayer.replaceChildren(cloud);

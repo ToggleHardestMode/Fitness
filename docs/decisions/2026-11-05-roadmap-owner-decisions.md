@@ -119,7 +119,8 @@ and the rest stay ducklings.
 each rolls a reaction: angry 40%, shocked 25%, scared 20%, unbothered 15%. Two angry ducks may fight, one fight at a time.
 A second display setting, `fitnesspilot.preview.v101.ui.duck-emotions.v1`, holds `fights`, `faces` or `off`, and is changed in
 Tools. With emotions on, at most 12 ducks come out. Focus Mode, typing, logged symptoms and Reduce Motion stop them.
-No workout or food record is read or written by them. The faces were drawn for this app.
+No workout or food record is read or written by them. Faces change only the duck's own eye, brow and beak,
+at its normal size, as the owner asked on 2026-12-26.
 
 The finish screen shows next targets only from `recommendNextExercise`, assuming a clear
 next-morning check and recovery of 4, and says so. The assumption is never saved.
