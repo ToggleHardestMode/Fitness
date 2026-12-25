@@ -17,6 +17,11 @@ export function createFloatingRestTimer({doc = document, win = window, now = Dat
   const KEY = 'fitnesspilot.preview.v101.ui.rest-sound.v1';
   let soundEnabled = true;
   try { soundEnabled = win.localStorage.getItem(KEY) !== 'off'; } catch {}
+  const AUTO_KEY = 'fitnesspilot.preview.v101.ui.auto-rest.v1';
+  let autoEnabled = false;
+  try { autoEnabled = win.localStorage.getItem(AUTO_KEY) === 'on'; } catch {}
+  // Automatic rests finish quietly: a pop-up after every set would cost an extra tap.
+  let quiet = false, ready = false;
   let end = null, handle = null, finished = false, open = false, page = 'dashboard', ctx = null;
   const root = doc.createElement('div');
   root.id = 'fp-floating-rest';
@@ -35,6 +40,8 @@ export function createFloatingRestTimer({doc = document, win = window, now = Dat
         <button type="button" data-rest-seconds="120">2 min</button>
         <button type="button" id="fp-rest-stop">Stop</button>
       </div>
+      <div class="fp-rest-sound-row"><label><input type="checkbox" id="fp-rest-auto"
+        ${autoEnabled ? 'checked' : ''}> Start after each saved set</label></div>
       <div class="fp-rest-sound-row"><label><input type="checkbox" id="fp-rest-sound"
         ${soundEnabled ? 'checked' : ''}> Audible finish</label>
         <button type="button" id="fp-rest-test">Test sound</button></div>
@@ -98,40 +105,47 @@ export function createFloatingRestTimer({doc = document, win = window, now = Dat
     byId('fp-rest-fab-clock').textContent = value;
     byId('fp-rest-count').textContent = value;
     byId('fp-rest-fab-clock').hidden = end === null;
+    root.querySelector('.fp-rest-fab-text').textContent = ready ? 'Rest done' : 'Rest timer';
     fab.classList.toggle('running', end !== null);
+    fab.classList.toggle('ready', ready);
     panel.hidden = !open;
     fab.setAttribute('aria-expanded', String(open));
     done.hidden = !finished;
-    root.hidden = page !== 'train' && page !== 'tools' && end == null && !finished;
+    root.hidden = page !== 'train' && page !== 'tools' && end == null && !finished && !ready;
   }
   function tick() {
     if (end != null && timeLeftSeconds(end, now()) === 0) {
       end = null;
       stopInterval();
-      finished = true;
-      open = false;
+      if (quiet) ready = true;
+      else { finished = true; open = false; }
       playCue();
       try { win.navigator?.vibrate?.([140, 80, 140]); } catch {}
     }
     sync();
   }
-  function start(seconds) {
+  function start(seconds, { auto = false } = {}) {
     if (!Number.isInteger(seconds) || seconds < 1 || seconds > 600)
       throw Error('Rest timer must be between 1 and 600 seconds.');
     // Called directly from a user click: unlock iOS audio before countdown.
     if (soundEnabled) getContext();
     end = now() + seconds * 1000;
-    finished = false; open = false;
+    finished = false; open = false; ready = false; quiet = auto;
     stopInterval();
     handle = win.setInterval(tick, 200);
     sync();
   }
   function stop() {
-    end = null; finished = false; open = false;
+    end = null; finished = false; open = false; ready = false;
     stopInterval(); sync();
   }
+  // Called after a set is safely saved. 0 seconds ends the previous automatic rest and starts nothing.
+  function afterSave(seconds) {
+    if (autoEnabled && seconds) start(seconds, { auto: true });
+    else if (quiet) { quiet = false; stop(); }
+  }
   function updatePage(next) { page = next; sync(); }
-  fab.addEventListener('click', () => { open = !open; sync(); });
+  fab.addEventListener('click', () => { open = !open; ready = false; sync(); });
   byId('fp-rest-hide').addEventListener('click', () => { open = false; sync(); });
   byId('fp-rest-stop').addEventListener('click', stop);
   byId('fp-rest-dismiss').addEventListener('click', () => { finished = false; sync(); fab.focus(); });
@@ -140,6 +154,16 @@ export function createFloatingRestTimer({doc = document, win = window, now = Dat
     note.textContent = ok ?
       'Test played. If silent, check iPhone volume and Silent Mode.' :
       'Sound was blocked. Try again with FitnessPilot open in the foreground.';
+  });
+  byId('fp-rest-auto').addEventListener('change', event => {
+    try {
+      win.localStorage.setItem(AUTO_KEY, event.target.checked ? 'on' : 'off');
+      autoEnabled = event.target.checked;
+      note.textContent = autoEnabled ? 'Rest starts by itself after each new set you save today.' : 'Automatic rest is off.';
+    } catch {
+      event.target.checked = autoEnabled;
+      note.textContent = 'Could not save this setting. Nothing changed.';
+    }
   });
   byId('fp-rest-sound').addEventListener('change', event => {
     soundEnabled = event.target.checked;
@@ -155,5 +179,5 @@ export function createFloatingRestTimer({doc = document, win = window, now = Dat
   });
   doc.addEventListener('visibilitychange', () => { if (!doc.hidden) tick(); });
   sync();
-  return { start, stop, tick, updatePage, getRemaining: () => end == null ? 0 : timeLeftSeconds(end, now()) };
+  return { start, stop, afterSave, tick, updatePage, getRemaining: () => end == null ? 0 : timeLeftSeconds(end, now()) };
 }

@@ -129,7 +129,8 @@ export function toolsView(state, options, { shellHeading, heading, today, timerR
     `This cosmetic preview preference is separate from workout JSON backups.</p></section>
   <div class="section-label"><h2>Rest clock</h2><span>Runs while app is open</span></div>` +
     `<section class="card codex-timer"><div id="timer-display" class="rest-timer">${timerRemaining()}</div>` +
-    '<p class="subtle small">An optional countdown for time between sets. iPhone may pause it in the background.</p>' +
+    '<p class="subtle small">An optional countdown for time between sets. iPhone may pause it in the background. ' +
+    'To start it by itself, open the floating timer and turn on Start after each saved set.</p>' +
     '<div class="form-actions"><button class="btn secondary" data-rest="60">1 minute</button>' +
     '<button class="btn secondary" data-rest="90">90 seconds</button><button class="btn secondary" data-rest="120">2 minutes</button>' +
     `<button class="btn ghost" data-action="stop-timer">Stop</button></div></section>

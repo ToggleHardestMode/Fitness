@@ -37,6 +37,15 @@ export function nextFocusStep(logs, date, templateId, exercises, exercise, set) 
   return same >= 0 ? { exercise, set: same }
     : resumeFocusStep(logs, date, templateId, exercises, exercise + 1);
 }
+// Seconds to rest after one newly saved set. None between superset partners, after the last set, or for another day.
+export function restAfterSave({ logs, date, today, templateId, exercises, exercise, set, rest }) {
+  if (date !== today || !Number.isInteger(rest) || rest < 1 || rest > 600) return 0;
+  const next = nextFocusStep(logs, date, templateId, exercises, exercise, set);
+  if (!next) return 0;
+  const label = /\(SS\d+\)/.exec(exercises[exercise].name)?.[0];
+  const midPair = label && next.exercise !== exercise && exercises[next.exercise].name.includes(label) && next.set <= set;
+  return midPair ? 0 : rest;
+}
 export function nextPendingExercise(logs, date, templateId, exercises, after = -1) {
   if (!Array.isArray(exercises) || !exercises.length) return -1;
   for (let n = 1; n <= exercises.length; n++) {

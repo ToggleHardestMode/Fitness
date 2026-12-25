@@ -2744,3 +2744,5 @@ html:has(#sets-form) {
 .hm-life-row strong { display: block; font-size: 20px; }
 .hm-life-row span span { font-size: 12px; color: var(--muted); }
 .hm-life:focus-visible { outline: 3px solid var(--fp39-focus); outline-offset: 2px; }
+.fp-rest-fab.ready { background: #8fd9b6; color: #10231b; }
+.fp-rest-fab.ready .fp-rest-fab-text { display: inline; }
