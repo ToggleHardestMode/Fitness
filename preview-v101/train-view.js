@@ -235,6 +235,7 @@ function workoutSummary(state, { workout, activeDate, selected, focusMode, undoL
 function metricsForm(metrics) {
   const fields = [
     ['weight', 'Body weight (kg)', '0.1'],
+    ['waist', 'Waist (cm)', '0.1'],
     ['calories', 'Calories (kcal)', '1'],
     ['protein', 'Protein (g)', '1'],
     ['sleep', 'Sleep (hours)', '0.1'],
@@ -245,7 +246,8 @@ function metricsForm(metrics) {
     `name="${key}" value="${esc(metrics[key] ?? '')}" placeholder="Not recorded"></label>`).join('');
   return `<section class="card"><form id="metrics-form"><div class="metrics-grid">${inputs}</div>` +
     '<div class="form-actions"><button class="btn secondary" type="submit">Save daily check-in</button></div>' +
-    '<p class="hint metrics-hint">Only enter values you measured. Blank fields are not guessed.</p></form></section>';
+    '<p class="hint metrics-hint">Only enter values you measured. Blank fields are not guessed. ' +
+    'Measure your waist at the same spot and time of day.</p></form></section>';
 }
 
 export function trainView(state, selection, helpers) {

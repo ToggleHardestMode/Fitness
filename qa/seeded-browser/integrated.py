@@ -571,6 +571,21 @@ def check_stats(context, base, errors):
               small: [...document.querySelectorAll('#main button, #main summary')].filter(b => b.offsetParent && b.offsetHeight < 44).length})""")
             assert layout == {"wide": False, "small": 0}, (width, tab, layout)
     assert page.evaluate("() => JSON.stringify({...localStorage})") == before
+    # A waist reading always lands on today, even when Train last showed another date.
+    go(page, "train")
+    page.locator("#active-date").fill("2026-10-27")
+    page.locator("#active-date").dispatch_event("change")
+    go(page, "stats")
+    page.locator("[data-action='stats-tab'][data-value='body']").click()
+    page.locator("[data-action='open-checkin'][data-field='waist']").click()
+    assert page.locator("#active-date").input_value() == "2026-10-30"
+    assert page.evaluate("() => document.activeElement.name") == "waist"
+    page.keyboard.type("81.5")
+    page.get_by_role("button", name="Save daily check-in").click()
+    assert get_store(page, WORKOUT_KEY)["metrics"] == [
+        {"date": "2026-10-30", "weight": None, "calories": None, "protein": None, "sleep": None, "recovery": None, "waist": 81.5}]
+    go(page, "stats")
+    assert "81.5 cm" in page.locator("[data-body='waist']").inner_text()
     page.close()
 
 

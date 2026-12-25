@@ -488,6 +488,21 @@ export function createActions({ render, today, isPTReview }) {
         if (!scheduled) $('#active-workout')?.focus();
         return;
       }
+      if (act === 'open-checkin') {
+        // Always today's check-in, never the date Train last showed.
+        if (activeDate !== today()) {
+          activeDate = today();
+          chosenTemplate = state.assignments[weekdayOf(activeDate)] || null;
+          chosenExercise = 0;
+          focusSet = 0;
+          if (chosenTemplate) resumeFocus();
+        }
+        goto('train');
+        const field = $(`#metrics-form [name="${button.dataset.field}"]`);
+        field?.scrollIntoView({ block: 'center' });
+        field?.focus({ preventScroll: true });
+        return;
+      }
       if (act === 'stats-tab' || act === 'stats-sort') {
         const value = button.dataset.value;
         if (act === 'stats-tab') statsTab = value;
@@ -1402,7 +1417,7 @@ export function createActions({ render, today, isPTReview }) {
       }
       if (form.id === 'metrics-form') {
         const data = Object.fromEntries(
-          ['weight', 'calories', 'protein', 'sleep', 'recovery'].map((k) => [k, form.elements[k].value])
+          ['weight', 'waist', 'calories', 'protein', 'sleep', 'recovery'].map((k) => [k, form.elements[k].value])
         );
         commit(saveMetrics(state, activeDate, data), 'Daily check-in saved.');
       }

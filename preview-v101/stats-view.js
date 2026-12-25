@@ -94,7 +94,7 @@ function trendChart(windows, label, unit, nice) {
 function bodyCard(state, field, label, unit, minimum, {nice, today}) {
   const t = bodyTrend(state, field, today(), minimum), change = t.change;
   const direction = change > 0 ? 'Up' : change < 0 ? 'Down' : 'No change';
-  const summary = change === null ? `Needs ${plural(minimum, 'reading')} in the last 7 days and ${minimum} in the 7 days ending ${nice(t.before.end)}.
+  const summary = change === null ? `The 4-week change needs ${plural(minimum, 'reading')} in the last 7 days and ${minimum} in the 7 days ending ${nice(t.before.end)}.
       You have ${t.now.count} and ${t.before.count}.` :
     `<strong>${direction}${change ? ' ' + Math.abs(change) + ' ' + unit : ''}</strong> in 4 weeks`;
   return `<section class="card st-card" data-body="${field}"><h2>${label}</h2>
@@ -103,7 +103,7 @@ function bodyCard(state, field, label, unit, minimum, {nice, today}) {
         '<p>Not recorded yet.</p>'}
     ${t.latest ? `<p>${summary}</p>${trendChart(t.windows, label, unit, nice)}
       <p class="hint">Seven-day averages. Missing days are never guessed. The change is worked out before rounding.</p>` : ''}
-    <button type="button" class="btn secondary small-btn" data-page="train">Add in Train</button></section>`;
+    <button type="button" class="btn secondary small-btn" data-action="open-checkin" data-field="${field}">Add today’s reading</button></section>`;
 }
 
 const setText = (s, timed) => (s.kg ? exact(s.kg) + ' kg × ' : '') + s.reps + (timed ? ' s per side' : s.kg ? '' : ' reps');
@@ -125,7 +125,10 @@ function liftsTab(state, _options, {nice, today}) {
         'No session 3 to 5 weeks earlier'}</p></li>`).join('')}</ul></details>`).join('')}</section>`;
 }
 
-const body = (state, _options, helpers) => bodyCard(state, 'weight', 'Body weight', 'kg', 2, helpers);
+// Weight swings daily, so each week needs two readings. Waist is usually measured weekly, so one is enough.
+const body = (state, _options, helpers) => bodyCard(state, 'weight', 'Body weight', 'kg', 2, helpers) +
+  bodyCard(state, 'waist', 'Waist', 'cm', 1, helpers) +
+  '<p class="hint">A small waist change can be measuring error. Look for the same direction over several weeks.</p>';
 const TABS = {muscles:musclesTab, overlap:overlapTab, body, lifts:liftsTab};
 export function statsView(state, options, helpers) {
   const tab = TABS[options.statsTab] ? options.statsTab : 'muscles';
