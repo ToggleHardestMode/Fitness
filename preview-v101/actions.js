@@ -6,7 +6,7 @@ import { addSymptomEntry } from './symptom-journal.js';
 import { V101_CSV, V101_VERSION, V101_EQUIPMENT } from './v101-data.js';
 import { V102_CSV, V102_VERSION, V102_EQUIPMENT } from './v102-data.js';
 import { V103_CSV, v103Templates } from './v103-data.js';
-import { focusEntries, nextFocusStep, nextPendingSet, nextPendingExercise } from './focus-mode.js';
+import { focusEntries, nextFocusStep, nextPendingSet, resumeFocusStep } from './focus-mode.js';
 import { newlyRecordedSets } from './slime-hit.js';
 import {
   savedSetChanges, lastSavedSet, undoSavedSet, describeUndo, untickedSets, removeSets, describeRemoval
@@ -222,12 +222,11 @@ export function createActions({ render, today, isPTReview }) {
   // Reopening a workout partway through continues at its next unsaved set.
   function resumeFocus() {
     const workout = state.templates.find((t) => t.id === chosenTemplate);
-    if (focusMode && workout) {
-      const next = nextPendingExercise(
-        state.logs, activeDate, chosenTemplate, workout.exercises, chosenExercise - 1);
-      if (next >= 0) chosenExercise = next;
-    }
-    selectFocusSet();
+    const step = focusMode && workout
+      ? resumeFocusStep(state.logs, activeDate, chosenTemplate, workout.exercises, chosenExercise) : null;
+    if (!step) return selectFocusSet();
+    chosenExercise = step.exercise;
+    focusSet = step.set;
   }
   function updateSaveLabel() {
     const form = $('#sets-form');

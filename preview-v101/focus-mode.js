@@ -12,22 +12,30 @@ export function nextPendingSet(logs, date, templateId, exerciseIndex, count, aft
   }
   return -1;
 }
-// Where Focus Mode goes after a save. Exercises sharing an (SS1) label alternate until the group is finished.
-export function nextFocusStep(logs, date, templateId, exercises, exercise, set) {
-  const pending = i => nextPendingSet(logs, date, templateId, i, exercises[i].sets);
+// Exercises sharing an (SS1) label alternate: the earliest unsaved round comes first, in the given order.
+function supersetStep(logs, date, templateId, exercises, exercise, afterCurrent) {
   const label = /\(SS\d+\)/.exec(exercises[exercise].name)?.[0];
   const group = label ? exercises.map((_, i) => i).filter(i => exercises[i].name.includes(label)) : [];
-  if (group.length > 1) {
-    const start = group.indexOf(exercise) + 1;
-    const [next] = [...group.slice(start), ...group.slice(0, start)]
-      .map(i => ({ exercise: i, set: pending(i) })).filter(step => step.set >= 0)
-      .sort((a, b) => a.set - b.set);
-    if (next) return next;
-  }
+  if (group.length < 2) return null;
+  const start = group.indexOf(exercise) + Number(afterCurrent);
+  return [...group.slice(start), ...group.slice(0, start)]
+    .map(i => ({ exercise: i, set: nextPendingSet(logs, date, templateId, i, exercises[i].sets) }))
+    .filter(step => step.set >= 0).sort((a, b) => a.set - b.set)[0] ?? null;
+}
+// Where to continue when a workout is opened, looking from the given exercise onward.
+export function resumeFocusStep(logs, date, templateId, exercises, from = 0) {
+  const exercise = nextPendingExercise(logs, date, templateId, exercises, from - 1);
+  if (exercise < 0) return null;
+  return supersetStep(logs, date, templateId, exercises, exercise, false) ??
+    { exercise, set: nextPendingSet(logs, date, templateId, exercise, exercises[exercise].sets) };
+}
+// Where Focus Mode goes after a save.
+export function nextFocusStep(logs, date, templateId, exercises, exercise, set) {
+  const partner = supersetStep(logs, date, templateId, exercises, exercise, true);
+  if (partner) return partner;
   const same = nextPendingSet(logs, date, templateId, exercise, exercises[exercise].sets, set);
-  if (same >= 0) return { exercise, set: same };
-  const other = nextPendingExercise(logs, date, templateId, exercises, exercise);
-  return other >= 0 ? { exercise: other, set: pending(other) } : null;
+  return same >= 0 ? { exercise, set: same }
+    : resumeFocusStep(logs, date, templateId, exercises, exercise + 1);
 }
 export function nextPendingExercise(logs, date, templateId, exercises, after = -1) {
   if (!Array.isArray(exercises) || !exercises.length) return -1;

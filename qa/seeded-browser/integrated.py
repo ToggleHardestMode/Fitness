@@ -600,8 +600,8 @@ def check_two_tap(context, base, errors):
     order = []
     for index in range(4):
         order.append(title.inner_text().strip().split()[1])
-        if index == 2:
-            # Reopening the workout partway through resumes at the next unsaved set.
+        if index in (1, 2):
+            # Reopening mid-pair or between rounds resumes at the set that was due next.
             open_focus()
             assert title.inner_text().strip().split()[1] == order[-1]
         tap_set()

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {focusEntries,nextFocusStep,nextPendingSet,nextPendingExercise} from '../preview-v101/focus-mode.js';
+import {focusEntries,nextFocusStep,nextPendingSet,nextPendingExercise,resumeFocusStep} from '../preview-v101/focus-mode.js';
 import {emptyState,addWorkouts,parseWorkouts,recordSets} from '../preview-v101/core.js';
 const d='2026-10-22',t='upper';
 const row=(exerciseIndex,set)=>({date:d,templateId:t,exerciseIndex,set});
@@ -73,4 +73,20 @@ test('skipped exercises are offered again at the end',()=>{
  const exercises=[{name:'A',sets:1},{name:'B',sets:1},{name:'C',sets:1}];
  assert.deepEqual(nextFocusStep([row(2,1)],d,t,exercises,2,0),{exercise:0,set:0});
  assert.equal(nextFocusStep([row(0,1),row(1,1),row(2,1)],d,t,exercises,2,0),null);
+});
+
+test('reopening at any point continues with the set that was due next',()=>{
+ const plans=[
+  [{name:'Curl (SS1)',sets:2},{name:'Extension (SS1)',sets:3},{name:'Fly',sets:2}],
+  [{name:'Press',sets:2},{name:'A (SS1)',sets:2},{name:'B (SS1)',sets:2},{name:'C (SS2)',sets:1},{name:'D (SS2)',sets:2}]];
+ for(const exercises of plans){
+  const logs=[];
+  let step=resumeFocusStep(logs,d,t,exercises);
+  while(step){
+   logs.push(row(step.exercise,step.set+1));
+   step=nextFocusStep(logs,d,t,exercises,step.exercise,step.set);
+   assert.deepEqual(resumeFocusStep(logs,d,t,exercises),step);
+  }
+  assert.equal(logs.length,exercises.reduce((n,e)=>n+e.sets,0));
+ }
 });
