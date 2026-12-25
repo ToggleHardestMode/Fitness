@@ -41,6 +41,8 @@ export function createFloatingRestTimer({doc = document, win = window, now = Dat
       </div>
       <div class="fp-rest-sound-row"><label><input type="checkbox" id="fp-rest-auto"
         ${autoEnabled ? 'checked' : ''}> Start after each saved set</label></div>
+      <div class="fp-rest-sound-row" id="fp-awake-row" hidden><label><input type="checkbox" id="fp-awake"> Keep screen on during workout</label></div>
+      <p class="fp-rest-note" id="fp-awake-note" role="status" hidden></p>
       <div class="fp-rest-sound-row"><label><input type="checkbox" id="fp-rest-sound"
         ${soundEnabled ? 'checked' : ''}> Audible finish</label>
         <button type="button" id="fp-rest-test">Test sound</button></div>

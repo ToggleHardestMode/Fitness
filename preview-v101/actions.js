@@ -6,7 +6,7 @@ import { addSymptomEntry } from './symptom-journal.js';
 import { V101_CSV, V101_VERSION, V101_EQUIPMENT } from './v101-data.js';
 import { V102_CSV, V102_VERSION, V102_EQUIPMENT } from './v102-data.js';
 import { V103_CSV, v103Templates } from './v103-data.js';
-import { focusEntries, nextFocusStep, nextPendingSet, restAfterSave, resumeFocusStep } from './focus-mode.js';
+import { focusEntries, nextFocusStep, nextPendingExercise, nextPendingSet, restAfterSave, resumeFocusStep } from './focus-mode.js';
 import { newlyRecordedSets } from './slime-hit.js';
 import {
   savedSetChanges, lastSavedSet, undoSavedSet, describeUndo, untickedSets, removeSets, describeRemoval
@@ -17,6 +17,7 @@ import { createWalkerStill } from './walker-still.js';
 import { setExerciseStep } from './progression-steps.js';
 import { stepReps, chooseRpe, rpeFromRir, effortSummary, controlledSaveLabel } from './focus-quick-entry.js';
 import { createFloatingRestTimer, restClock } from './floating-rest.js';
+import { createKeepAwake } from './keep-awake.js';
 import { repeatLastSessionSet } from './quick-repeat.js';
 import { createExerciseVersion } from './template-version.js';
 import { generateOneSetCoverage } from './return-coverage.js';
@@ -1460,6 +1461,13 @@ export function createActions({ render, today, isPTReview }) {
   document.addEventListener('change', handleChange);
   document.addEventListener('submit', handleSubmit);
   const floatingRest = createFloatingRestTimer();
+  const keepAwake = createKeepAwake();
+  // Open means: today's workout is on screen in Train and still has an unsaved set.
+  function workoutOpen() {
+    const workout = page === 'train' && !storageError && activeDate === today() &&
+      state.templates.find((t) => t.id === chosenTemplate);
+    return !!workout && nextPendingExercise(state.logs, activeDate, chosenTemplate, workout.exercises) >= 0;
+  }
 
   return {
     get state() {
@@ -1472,7 +1480,10 @@ export function createActions({ render, today, isPTReview }) {
     viewOptions,
     inspectWalkerDisplay,
     refreshPersistentStorageStatus,
-    updateTimerPage: (page) => floatingRest.updatePage(page),
+    updateTimerPage(page) {
+      floatingRest.updatePage(page);
+      keepAwake.setWorkout(workoutOpen());
+    },
     timerRemaining
   };
 }
