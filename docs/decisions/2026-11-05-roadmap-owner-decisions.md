@@ -104,5 +104,9 @@ weekly progress. The rest of the freeze stays in place.
   rest days never lower it, and logged symptoms put it to rest.
 - **Storage:** one display setting, `fitnesspilot.preview.v101.ui.duck.v1`. It is not in backups.
 
+**Added the same day, approved when this change is merged:** a ninja with a violet "Dark matter" aura, under the same
+limits and the same setting. It is the default when no choice is saved. A saved choice is kept, and all six duck
+themes stay available.
+
 The finish screen shows next targets only from `recommendNextExercise`, assuming a clear
 next-morning check and recovery of 4, and says so. The assumption is never saved.
