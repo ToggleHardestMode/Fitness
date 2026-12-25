@@ -38,7 +38,7 @@ import {
   persistentStorageStatus,
   requestPersistentStorage
 } from './backup-reminder.js';
-import { loadWorkoutState, saveWorkoutState } from './state.js';
+import { loadWorkoutState, saveWorkoutState, storedElsewhere } from './state.js';
 import { clearSetDraft, fillForm, formFields, readSetDraft, saveSetDraft, storedSetDraft } from './set-draft.js';
 import {
   DAYS,
@@ -166,7 +166,54 @@ export function createActions({ render, today, isPTReview }) {
       updateEffort(fresh.elements['rpe' + details.dataset.effort]);
     }
   }
+  // Reads records another window saved, so this page never works from, or saves over, an older copy.
+  function syncStored() {
+    try { if (!storedElsewhere()) return false; } catch { return false; }
+    const fresh = loadWorkoutState();
+    storageError = fresh.storageError;
+    if (!storageError) state = fresh.state; // Unreadable data locks saving; the readable copy stays on screen.
+    resetBackupReady = false;
+    const workout = state.templates.find((t) => t.id === chosenTemplate);
+    if (!workout?.exercises[chosenExercise] || focusSet >= workout.exercises[chosenExercise].sets) {
+      if (!workout) chosenTemplate = null;
+      chosenExercise = 0;
+      focusSet = 0;
+    }
+    if (!state.templates.some((t) => t.id === customizing)) customizing = null;
+    renderKeepingTyping();
+    draftTyped = ''; // The kept entry belongs to the updated records, so store it again.
+    rememberDraft();
+    return true;
+  }
+  // Puts back only what was typed or picked, so saved values from the other window still show.
+  function renderKeepingTyping() {
+    const chosen = (field) => field.tagName === 'SELECT'
+      ? Array.from(field.options).some((option) => option.selected !== option.defaultSelected) &&
+        field.selectedIndex !== Math.max(0, Array.from(field.options).findIndex((option) => option.defaultSelected))
+      : field.type === 'checkbox' || field.type === 'radio' ? field.checked !== field.defaultChecked : field.value !== field.defaultValue;
+    const typed = Array.from(document.querySelectorAll('#main form[id] :is(input, select, textarea)'))
+      .filter((field) => field.name && field.type !== 'file' && chosen(field))
+      .map((field) => ({ form: field.form.id, name: field.name, type: field.type, value: field.value, checked: field.checked }));
+    const place = $('#sets-form') && [activeDate, chosenTemplate, chosenExercise, focusSet].join();
+    render();
+    for (const { form, name, type, value, checked } of typed) {
+      if (form === 'sets-form' && place !== [activeDate, chosenTemplate, chosenExercise, focusSet].join()) continue;
+      const field = Array.from(document.getElementById(form)?.elements ?? [])
+        .find((next) => next.name === name && (type !== 'radio' || next.value === value));
+      if (!field) continue;
+      if (type === 'checkbox' || type === 'radio') field.checked = checked;
+      else field.value = value;
+      const details = field.closest('details');
+      if (details) details.open = true;
+      if (field.matches('#sets-form input[name^="rpe"]')) updateEffort(field);
+    }
+    updateSaveLabel();
+  }
   function commit(next, message, { replaceSets = false } = {}) {
+    if (!storageError && syncStored()) {
+      throw Error(storageError ? 'Not saved: the stored data changed and cannot be read. Nothing was overwritten.'
+        : 'Not saved yet: your records changed in another window. This page is now up to date. Check your entry, then save again.');
+    }
     state = saveWorkoutState(next, storageError);
     resetBackupReady = false;
     pendingReturnStage = null;
@@ -914,9 +961,10 @@ export function createActions({ render, today, isPTReview }) {
         const out = addTaper(state);
         if (!out.added) return toast('V-taper workouts already added.');
         if (!confirm(`Add ${out.added} V-taper starter workouts? Days stay unassigned. Lower days require PT review.`)) return;
-        const fresh = loadWorkoutState();
-        if (fresh.storageError || JSON.stringify(fresh.state) !== JSON.stringify(state))
-          throw Error('Workout data changed. Reload before adding workouts.');
+        if (syncStored()) {
+          $('#vt-plan').open = true;
+          throw Error('Your records changed in another window. This page is now up to date. Tap again to add the workouts.');
+        }
         const choices = Array.from($('#schedule-form').querySelectorAll('select'), input => input.value);
         commit(out.state, 'V-taper starters added. Choose eligible days and save the schedule separately.');
         choices.forEach((id, i) => { $('#day' + i).value = id; });
@@ -1649,7 +1697,10 @@ export function createActions({ render, today, isPTReview }) {
     get page() {
       return page;
     },
-    storageError,
+    get storageError() {
+      return storageError;
+    },
+    syncStored,
     viewOptions,
     restoreDraft,
     inspectWalkerDisplay,

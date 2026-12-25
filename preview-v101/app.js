@@ -110,8 +110,11 @@ render();
 actions.restoreDraft();
 // Going back from the Food Diary can show a frozen copy of Home, so read the totals again.
 window.addEventListener('pageshow', (event) => {
-  if (event.persisted && actions.page === 'dashboard') render();
+  if (event.persisted && !actions.syncStored() && actions.page === 'dashboard') render();
 });
+// Another window saved, or this one was in the background while it did.
+window.addEventListener('storage', () => { actions.syncStored(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) actions.syncStored(); });
 if ('serviceWorker' in navigator && location.protocol !== 'file:')
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 initRoFeedback();

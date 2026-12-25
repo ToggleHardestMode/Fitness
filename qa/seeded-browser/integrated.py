@@ -196,8 +196,12 @@ def check_taper(context, base, errors):
     page.once("dialog", lambda dialog: dialog.accept())
     add.click()
     assert get_store(page, WORKOUT_KEY) == changed
-    page.get_by_text("Workout data changed. Reload before adding workouts.", exact=True).wait_for()
+    page.get_by_text("Your records changed in another window. This page is now up to date. Tap again to add the workouts.", exact=True).wait_for()
+    assert add.is_visible()
     set_seed(page, fixtures)
+    page.reload(wait_until="domcontentloaded")
+    go(page, "plan")
+    page.locator("#vt-plan > summary").click()
     page.once("dialog", lambda dialog: dialog.accept())
     add.click()
     saved = get_store(page, WORKOUT_KEY)
@@ -1572,6 +1576,7 @@ def smoke(repo, chromium_binary=None, headed=False):
                     check_two_tap(effort, base, errors)
                     check_finish(effort, base, errors)
                     check_food_card(effort, base, errors)
+                    check_two_windows(effort, base, errors)
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as awake:
                     check_keep_awake(awake, base, errors)
                     findings.append("Keep screen on is off by default and follows today's open workout only.")
@@ -1775,6 +1780,119 @@ def check_food_card(context, base, errors):
         if item["page"] == "train":
             assert page.locator("#active-date").input_value() == day
     assert page.evaluate("JSON.stringify(localStorage)") == before, "opening features changes nothing"
+    page.close()
+
+
+def check_two_windows(context, base, errors):
+    """Two open copies of the app: neither may erase what the other saved."""
+    page = context.new_page()
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    set_seed(page, create_fixtures())
+    page.close()
+    # The first window ignores the live notice, as a frozen phone page would.
+    old, new = context.new_page(), context.new_page()
+    old.add_init_script("window.addEventListener('storage', e => { if (!window.hear) e.stopImmediatePropagation(); }, true)")
+    for each in (old, new):
+        each.on("pageerror", lambda exc: errors.append(str(exc)))
+        each.goto(base + "/index.html", wait_until="domcontentloaded")
+        go(each, "train")
+        each.locator("#active-workout").select_option(index=1)
+        if each.locator("#sets-form [name=done1]").count() == 0:
+            each.locator("[data-action='focus-toggle']").first.click()
+    logs = lambda: old.evaluate("key => JSON.parse(localStorage.getItem(key)).logs", WORKOUT_KEY)
+    start = len(logs())
+
+    def save(each, index, kg, reps):
+        form = each.locator("#sets-form")
+        form.locator(f"[name=done{index}]").check()
+        form.locator(f"[name=kg{index}]").fill(kg)
+        form.locator(f"[name=reps{index}]").fill(reps)
+        form.locator("button[type=submit]").click()
+
+    save(new, 0, "21", "9")
+    assert len(logs()) == start + 1
+    save(old, 1, "33", "7")
+    assert "Not saved yet" in old.locator("#toast").inner_text()
+    assert [row["kg"] for row in logs()[start:]] == [21], logs()[start:]
+    form = old.locator("#sets-form")
+    assert form.locator("[name=done0]").is_checked() and form.locator("[name=kg0]").input_value() == "21"
+    assert form.locator("[name=done1]").is_checked() and form.locator("[name=kg1]").input_value() == "33"
+    form.locator("button[type=submit]").click()
+    assert [(row["set"], row["kg"]) for row in logs()[start:]] == [(1, 21), (2, 33)], logs()[start:]
+
+    back = old.locator("[data-action='finish-back']")
+    if back.count():  # Both sets finished the small sample workout.
+        old.wait_for_timeout(750)
+        back.first.click()
+
+    # A window that hears the notice updates by itself and keeps an unsaved check-in.
+    new.wait_for_function("document.querySelector('#sets-form [name=done1]').checked")
+    old.evaluate("window.hear = true")
+    old.locator("#metrics-form [name=weight]").fill("71.4")
+    save(new, 0, "22", "9")
+    old.wait_for_function("document.querySelector('#sets-form [name=kg0]').value === '22'")
+    assert old.locator("#metrics-form [name=weight]").input_value() == "71.4"
+
+    # Data that turns unreadable is locked, never replaced. Clearing it still lets the open copy be saved.
+    old.evaluate("window.hear = false")
+    good = old.evaluate("key => localStorage.getItem(key)", WORKOUT_KEY)
+    new.evaluate("key => localStorage.setItem(key, '{broken')", WORKOUT_KEY)
+    save(old, 1, "34", "7")
+    assert old.evaluate("key => localStorage.getItem(key)", WORKOUT_KEY) == "{broken"
+    assert old.locator(".error-strip").is_visible()
+    new.evaluate("([key, text]) => localStorage.setItem(key, text)", [WORKOUT_KEY, good])
+    old.evaluate("window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))")
+    assert old.locator(".error-strip").count() == 0
+    new.evaluate("key => localStorage.removeItem(key)", WORKOUT_KEY)
+    save(old, 1, "35", "7")
+    assert [(row["set"], row["kg"]) for row in logs()[start:]] == [(1, 22), (2, 35)], logs()[start:]
+    old.close()
+    new.close()
+
+    # Focus Mode, a reload after a refused save, and adding the V-taper plan.
+    page = context.new_page()
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.on("dialog", lambda dialog: dialog.accept())
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    set_seed(page, create_fixtures())
+    page.reload(wait_until="domcontentloaded")
+    # Same tab, so no notice arrives: this page is now older than what is stored.
+    behind = lambda name: page.evaluate("""([key, id]) => {
+        const data = JSON.parse(localStorage.getItem(key));
+        data.logs.push({ ...data.logs[0], id, date: '2026-01-0' + id.length % 9 });
+        localStorage.setItem(key, JSON.stringify(data));
+    }""", [WORKOUT_KEY, name])
+    rows = lambda: page.evaluate("key => JSON.parse(localStorage.getItem(key)).logs", WORKOUT_KEY)
+    ids = lambda: [row["id"] for row in rows()]
+    go(page, "train")
+    page.locator("#active-workout").select_option(index=1)
+    if page.locator("[data-action='save-controlled']").count() == 0:
+        page.locator("[data-action='focus-toggle']").first.click()
+    behind("synthetic-focus")
+    count = len(rows())
+    page.locator("#sets-form [name^=kg]").first.fill("27")
+    page.locator("#sets-form [name^=reps]").first.fill("8")
+    page.locator('#sets-form label:has(input[type=radio][value="2"])').first.click()
+    page.locator("[data-action='save-controlled']").click()
+    assert "Not saved yet" in page.locator("#toast").inner_text() and len(rows()) == count
+    page.reload(wait_until="domcontentloaded")
+    assert page.locator("#draft-note").is_visible()
+    assert page.locator("#sets-form [name^=kg]").first.input_value() == "27"
+    page.locator("[data-action='save-controlled']").click()
+    saved = rows()
+    assert len(saved) == count + 1 and "synthetic-focus" in ids(), len(saved)
+    assert (saved[-1]["kg"], saved[-1]["reps"], saved[-1]["technique"]) == (27, 8, "controlled"), saved[-1]
+    assert saved[-1].get("rpe") == 8, saved[-1]
+
+    go(page, "plan")
+    page.locator("#vt-plan").evaluate("el => { el.open = true; }")
+    behind("synthetic-taper-row")
+    page.locator("[data-action='vt-add']").click()
+    assert "changed in another window" in page.locator("#toast").inner_text()
+    go(page, "train")
+    page.locator("#metrics-form [name=weight]").fill("71.2")
+    page.locator("#metrics-form button[type=submit]").click()
+    assert "synthetic-taper-row" in ids(), "a check that only compares must not let an older copy save"
     page.close()
 
 
