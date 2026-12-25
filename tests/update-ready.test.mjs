@@ -11,7 +11,7 @@ function setup({ controller = {}, waiting = null } = {}) {
   const workers = { ...on(), controller, register: async () => registration };
   const doc = { ...on(), hidden: false, createElement: () => ({ ...on() }),
     querySelector: s => s === '#update-ready' ? buttons[0] ?? null : { after: b => buttons.push(b) } };
-  return { buttons, sent, worker, registration, workers, reloads: () => reloads,
+  return { doc, buttons, sent, worker, registration, workers, reloads: () => reloads,
     ready: watchForUpdates({ nav: { serviceWorker: workers }, doc, reload: () => { reloads++; } }) };
 }
 
@@ -31,6 +31,24 @@ test('an update is offered once and only a tap switches this window', async () =
   assert.deepEqual([s.sent, s.reloads()], [['activate'], 0]);
   s.workers.list.controllerchange();
   assert.equal(s.reloads(), 1);
+});
+
+test('an update already downloading when the app opens is still offered', async () => {
+  const s = setup();
+  await s.ready;
+  s.worker.state = 'installed';
+  s.registration.waiting = s.worker;
+  s.worker.list.statechange?.();
+  assert.equal(s.buttons.length, 1);
+});
+
+test('returning to the app offers an update that finished unseen', async () => {
+  const s = setup();
+  s.registration.installing = null;
+  await s.ready;
+  s.registration.waiting = s.worker;
+  s.doc.list.visibilitychange();
+  assert.equal(s.buttons.length, 1);
 });
 
 test('a waiting update is offered on opening, a first visit is not, and a switched window just reloads', async () => {

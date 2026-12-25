@@ -19,12 +19,16 @@ export function watchForUpdates({ nav = navigator, doc = document, reload = () =
     doc.querySelector('.preview-banner').after(button);
   }
   return workers.register('./sw.js').then(registration => {
-    if (registration.waiting) offer(registration);
-    registration.addEventListener('updatefound', () => {
-      const worker = registration.installing;
-      worker?.addEventListener('statechange', () => { if (worker.state === 'installed') offer(registration); });
-    });
+    const check = () => { if (registration.waiting) offer(registration); };
+    const follow = () => registration.installing?.addEventListener('statechange', check);
+    check();
+    follow(); // The download may have started before this page could listen.
+    registration.addEventListener('updatefound', follow);
     // An app left open for days still hears about updates.
-    doc.addEventListener('visibilitychange', () => { if (!doc.hidden) registration.update().catch(() => {}); });
+    doc.addEventListener('visibilitychange', () => {
+      if (doc.hidden) return;
+      check();
+      registration.update().catch(() => {});
+    });
   }).catch(() => {});
 }
