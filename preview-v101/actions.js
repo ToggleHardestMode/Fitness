@@ -169,6 +169,9 @@ export function createActions({ render, today, isPTReview }) {
   // Reads records another window saved, so this page never works from, or saves over, an older copy.
   function syncStored() {
     try { if (!storedElsewhere()) return false; } catch { return false; }
+    const exerciseAt = (id, index) => JSON.stringify(state.templates.find((t) => t.id === id)?.exercises[index]);
+    const training = () => [activeDate, chosenTemplate, chosenExercise, focusSet, exerciseAt(chosenTemplate, chosenExercise)].join();
+    const place = training(), edited = customizing && exerciseAt(customizing.id, customizing.index);
     const fresh = loadWorkoutState();
     storageError = fresh.storageError;
     if (!storageError) state = fresh.state; // Unreadable data locks saving; the readable copy stays on screen.
@@ -179,14 +182,14 @@ export function createActions({ render, today, isPTReview }) {
       chosenExercise = 0;
       focusSet = 0;
     }
-    if (!state.templates.some((t) => t.id === customizing)) customizing = null;
-    renderKeepingTyping();
+    if (customizing && exerciseAt(customizing.id, customizing.index) !== edited) customizing = null;
+    renderKeepingTyping(place === training()); // Typed sets belong to one exercise and never move to another.
     draftTyped = ''; // The kept entry belongs to the updated records, so store it again.
     rememberDraft();
     return true;
   }
   // Puts back only what was typed or picked, so saved values from the other window still show.
-  function renderKeepingTyping() {
+  function renderKeepingTyping(sameSet) {
     const chosen = (field) => field.tagName === 'SELECT'
       ? Array.from(field.options).some((option) => option.selected !== option.defaultSelected) &&
         field.selectedIndex !== Math.max(0, Array.from(field.options).findIndex((option) => option.defaultSelected))
@@ -194,10 +197,9 @@ export function createActions({ render, today, isPTReview }) {
     const typed = Array.from(document.querySelectorAll('#main form[id] :is(input, select, textarea)'))
       .filter((field) => field.name && field.type !== 'file' && chosen(field))
       .map((field) => ({ form: field.form.id, name: field.name, type: field.type, value: field.value, checked: field.checked }));
-    const place = $('#sets-form') && [activeDate, chosenTemplate, chosenExercise, focusSet].join();
     render();
     for (const { form, name, type, value, checked } of typed) {
-      if (form === 'sets-form' && place !== [activeDate, chosenTemplate, chosenExercise, focusSet].join()) continue;
+      if (form === 'sets-form' && !sameSet) continue;
       const field = Array.from(document.getElementById(form)?.elements ?? [])
         .find((next) => next.name === name && (type !== 'radio' || next.value === value));
       if (!field) continue;

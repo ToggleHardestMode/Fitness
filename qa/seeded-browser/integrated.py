@@ -1893,6 +1893,30 @@ def check_two_windows(context, base, errors):
     page.locator("#metrics-form [name=weight]").fill("71.2")
     page.locator("#metrics-form button[type=submit]").click()
     assert "synthetic-taper-row" in ids(), "a check that only compares must not let an older copy save"
+
+    # An open workout edit survives another window's save.
+    hear = lambda: page.evaluate("window.dispatchEvent(new StorageEvent('storage'))")
+    go(page, "plan")
+    page.locator('[data-template-edit]').first.evaluate("el => el.click()")
+    name = page.locator("#template-version-form [name=rest]")
+    name.fill("7")
+    behind("synthetic-edit")
+    hear()
+    assert name.input_value() == "7"
+
+    # Typing never moves to a different exercise when the plan itself was replaced.
+    go(page, "train")
+    if page.locator("#sets-form [name=done1]").count() == 0:
+        page.locator("[data-action='focus-toggle']").first.click()
+    page.locator("#sets-form [name=kg0]").fill("91")
+    page.evaluate("""([key, id]) => {
+        const data = JSON.parse(localStorage.getItem(key));
+        for (const exercise of data.templates.find(t => t.id === id).exercises) exercise.name += ' replaced';
+        localStorage.setItem(key, JSON.stringify(data));
+    }""", [WORKOUT_KEY, page.locator("#active-workout").input_value()])
+    hear()
+    assert "replaced" in page.locator("#main").inner_text()
+    assert page.locator("#sets-form [name=kg0]").input_value() != "91"
     page.close()
 
 
