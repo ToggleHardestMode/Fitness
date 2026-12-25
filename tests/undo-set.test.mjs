@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addWorkouts, emptyState, parseWorkouts, recordSets, validateBackup, weeklyStats } from '../preview-v101/core.js';
 import { nextPendingSet } from '../preview-v101/focus-mode.js';
-import { describeUndo, lastSavedSet, savedSetChanges, undoSavedSet } from '../preview-v101/undo-set.js';
+import {
+  describeRemoval, describeUndo, lastSavedSet, removeSets, savedSetChanges, undoSavedSet, untickedSets
+} from '../preview-v101/undo-set.js';
 
 const date = '2026-10-26';
 const csv = 'day,workout,exercise,muscle,sets,rep_min,rep_max,rest_seconds\n' +
@@ -101,4 +103,19 @@ test('an effort-only edit says that weight and reps stay', () => {
   app.save({ 1: set(24, 11) });
   app.save({ 1: set(24, 11, { rpe: '9' }) });
   assert.match(describeUndo(app.state, app.history[1]).question, /24 kg × 11 reps stays/);
+});
+
+test('unticked saved sets are named and only those records are removed', () => {
+  const app = setup();
+  app.save({ 1: set(24, 11) }, { on: '2026-10-19' });
+  app.save({ 1: set(24, 11), 2: set(24, 10), 3: set(24, 9) });
+  app.save({ 1: set(0, 20) }, { exerciseIndex: 1 });
+  const where = { ...app.where, exerciseIndex: 0 };
+  const gone = untickedSets(app.state, where, [false, true, false]);
+  assert.deepEqual(gone.map(log => log.set), [1, 3]);
+  assert.equal(describeRemoval(app.state, gone),
+    'You unticked set 1 (24 kg × 11 reps), set 3 (24 kg × 9 reps), already saved for 2026-10-26. Remove them?');
+  const next = validateBackup(removeSets(app.state, gone));
+  assert.deepEqual(next.logs, app.state.logs.filter(log => !gone.some(row => row.id === log.id)));
+  assert.deepEqual(untickedSets(app.state, where, [true, true, true]), []);
 });

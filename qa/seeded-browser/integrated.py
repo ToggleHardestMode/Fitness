@@ -535,6 +535,102 @@ def check_undo_set(context, base, errors):
     page.close()
 
 
+def check_two_tap(context, base, errors):
+    page = context.new_page()
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    fixtures = create_fixtures()
+    state = fixtures[WORKOUT_KEY]
+    template = state["templates"][0]
+    press = template["exercises"][0]
+    template["exercises"] = [press] + [{**press, "name": f"Synthetic {name} (SS1)"} for name in ("curl", "extension")]
+    day = "2026-10-29"
+    state["logs"] = [dict(id=f"earlier-{e}-{s}", date="2026-10-26", templateId=template["id"], exerciseIndex=e,
+                          set=s, kg=10, reps=10, rpe=7, rest=90, notes="", tempo="")
+                     for e in range(3) for s in (1, 2)]
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    page.locator("nav.bottom-tabs").wait_for()
+    set_seed(page, fixtures)
+    controlled = page.locator('[data-action="save-controlled"]')
+    title = page.locator(".codex-log-panel .card-head h2")
+    form = page.locator("#sets-form")
+
+    def today():
+        return [row for row in get_store(page, WORKOUT_KEY)["logs"] if row["date"] == day]
+
+    def open_focus():
+        page.reload(wait_until="domcontentloaded")
+        go(page, "train")
+        page.locator("#active-date").fill(day)
+        page.locator("#active-date").dispatch_event("change")
+        page.locator("#active-workout").select_option(template["id"])
+        page.locator('[data-action="focus-toggle"]').click()
+
+    def tap_set():
+        form.locator('label:has(input[type="radio"][value="2"])').first.click()
+        controlled.click()
+
+    open_focus()
+
+    form.locator('[name="technique"]').select_option("unstable")
+    controlled.click()
+    assert today() == [] and form.locator('[name="technique"]').input_value() == "unstable"
+    form.locator('[name="technique"]').select_option("")
+    form.locator('[name="reps0"]').fill("")
+    controlled.click()
+    assert today() == [] and form.locator('[name="technique"]').input_value() == ""
+    form.locator('[name="reps0"]').fill("9")
+    assert controlled.inner_text() == "Save 10 kg × 9 · controlled form"
+    page.locator('[data-action="quick-reps-plus"]').click()
+    assert controlled.inner_text() == "Save 10 kg × 10 · controlled form"
+    page.locator('[data-action="quick-reps-minus"]').click()
+
+    # Two taps save one set; the second tap of a double tap is ignored.
+    form.locator('label:has(input[type="radio"][value="2"])').first.click()
+    # Press whatever button is there straight after the save, so the next set is really hit.
+    controlled.evaluate("""button => {
+        button.click();
+        document.querySelector('[data-action="save-controlled"]').click();
+        document.querySelector('#sets-form button[type="submit"]').click();
+    }""")
+    assert [(r["set"], r["reps"], r["rpe"], r["technique"]) for r in today()] == [(1, 9, 8, "controlled")]
+    page.wait_for_timeout(750)
+    form.locator('button[type="submit"]').click()
+    assert "technique" not in today()[-1] and today()[-1]["rpe"] is None
+
+    order = []
+    for index in range(4):
+        order.append(title.inner_text().strip().split()[1])
+        if index in (1, 2):
+            # Reopening mid-pair or between rounds resumes at the set that was due next.
+            open_focus()
+            assert title.inner_text().strip().split()[1] == order[-1]
+        tap_set()
+        if index == 0:
+            assert "Next: set 1 of Synthetic extension (SS1)." in page.locator("#toast").inner_text()
+    assert order == ["curl", "extension", "curl", "extension"], order
+    assert len(today()) == 6 and "6 / 6 sets logged" in page.locator(".train-progress").inner_text()
+
+    # Standard logging: unticking a saved set asks first, then removes only that set.
+    page.locator('[data-action="focus-toggle"]').click()
+    page.locator('[data-exercise="0"]').click()
+    before = get_store(page, WORKOUT_KEY)
+    form.locator('[name="done0"]').uncheck()
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    form.locator('button[type="submit"]').click()
+    assert get_store(page, WORKOUT_KEY) == before and not form.locator('[name="done0"]').is_checked()
+    messages = []
+    page.once("dialog", lambda dialog: (messages.append(dialog.message), dialog.accept()))
+    form.locator('button[type="submit"]').click()
+    assert "You unticked set 1 (10 kg × 9 reps)" in messages[0], messages
+    assert [(r["exerciseIndex"], r["set"]) for r in today()] == [(0, 2), (1, 1), (2, 1), (1, 2), (2, 2)]
+    form.locator('[name="done1"]').uncheck()
+    page.once("dialog", lambda dialog: dialog.accept())
+    form.locator('button[type="submit"]').click()
+    assert all(r["exerciseIndex"] for r in today())
+    assert get_store(page, FOOD_KEY) == fixtures[FOOD_KEY]
+    page.close()
+
+
 def check_batch_csv(context, base, errors):
     from playwright.sync_api import expect
 
@@ -1162,6 +1258,7 @@ def smoke(repo, chromium_binary=None, headed=False):
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as effort:
                     check_effort(effort, base, errors)
                     check_undo_set(effort, base, errors)
+                    check_two_tap(effort, base, errors)
                     findings.append("All reps-left choices update only the draft. Unsure and exact half-step RPE survive save and reload.")
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as batch_csv:
                     check_batch_csv(batch_csv, base, errors)

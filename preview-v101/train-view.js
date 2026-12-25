@@ -3,7 +3,7 @@ import { DAY_NAMES } from './core.js';
 import { clearancePanel } from './exercise-clearance-ui.js';
 import { equivalencePanel } from './exercise-equivalence-ui.js';
 import { effortHint, effortQuickLabel } from './floating-rest.js';
-import { EFFORT_CHOICES, effortSummary, QUICK_RPE } from './focus-quick-entry.js';
+import { controlledSaveLabel, EFFORT_CHOICES, effortSummary, QUICK_RPE } from './focus-quick-entry.js';
 import { esc } from './html.js';
 import { repeatLastSessionSet } from './quick-repeat.js';
 import { recommendNextExercise } from './strength-journey.js';
@@ -130,7 +130,9 @@ function focusControls(state, selection, ex, current, previous) {
     `${focusSet === ex.sets - 1 ? 'disabled' : ''}>Next set →</button></div>` +
     '<p class="hint">Only the displayed set will be saved. Change the values to match what you actually completed; ' +
     'no weights are increased automatically.</p>';
-  return { repeatButton, quickControls, intro, navigation, selectedOld };
+  const shown = selectedOld ?? selectedPrior;
+  const saveLabel = controlledSaveLabel(shown?.kg, shown?.reps, ex.repUnit === 'seconds_per_side');
+  return { repeatButton, quickControls, intro, navigation, selectedOld, saveLabel };
 }
 
 function logForm(ex, current, fields, focus) {
@@ -141,7 +143,7 @@ function logForm(ex, current, fields, focus) {
     `<span class="micro">${ex.repUnit === 'seconds_per_side' ? 'SEC/SIDE' : 'REPS'}</span>` +
     `<span class="micro">${focus ? 'STATE' : 'DONE'}</span></div>`;
   const standardHint = '<p class="hint">Check the sets you completed. ' +
-    'Saving updates existing checked sets for this day, not historical sets. Use 0 kg for unweighted movements.</p>';
+    'Saving updates existing checked sets for this day, not historical sets. Untick a saved set to remove it. Use 0 kg for unweighted movements.</p>';
   return `<form id="sets-form">${focus?.intro ?? ''}${headers}${fields}` +
     `${focus?.repeatButton ?? ''}${focus?.quickControls ?? ''}<div class="divider"></div>` +
     '<div class="metrics-grid"><label><span class="form-label">Target difficulty</span>' +
@@ -162,7 +164,9 @@ function logForm(ex, current, fields, focus) {
     '<label><span class="form-label">Session note (optional)</span>' +
     '<input class="field" name="notes" maxlength="250" placeholder="How did this movement feel?" ' +
     `value="${esc(current[0]?.notes ?? '')}"></label></details><div class="form-actions">` +
-    `<button class="btn" type="submit">${focus ? 'Save this set' : 'Save checked sets'}</button>` +
+    (focus ? '<button class="btn" type="button" data-action="save-controlled">' +
+      `${esc(focus.saveLabel)}</button>` : '') +
+    `<button class="btn${focus ? ' secondary' : ''}" type="submit">${focus ? 'Save this set' : 'Save checked sets'}</button>` +
     `<button class="btn secondary" data-rest="${ex.rest}" type="button">Rest ${ex.rest}s · floating timer</button></div>` +
     `${focus ? focus.navigation : standardHint}</form>`;
 }

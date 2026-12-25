@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {focusEntries,nextPendingSet,nextPendingExercise} from '../preview-v101/focus-mode.js';
+import {focusEntries,nextFocusStep,nextPendingSet,nextPendingExercise,resumeFocusStep} from '../preview-v101/focus-mode.js';
 import {emptyState,addWorkouts,parseWorkouts,recordSets} from '../preview-v101/core.js';
 const d='2026-10-22',t='upper';
 const row=(exerciseIndex,set)=>({date:d,templateId:t,exerciseIndex,set});
@@ -48,4 +48,45 @@ test('focus helpers are read-only',()=>{
  const before=JSON.stringify(logs);
  nextPendingExercise(logs,d,t,[{sets:2},{sets:2}],0);
  assert.equal(JSON.stringify(logs),before);
+});
+
+const walk=(exercises,logs=[])=>{
+ const order=[];
+ let step={exercise:0,set:0};
+ while(step){
+  logs.push(row(step.exercise,step.set+1));
+  order.push(`${step.exercise}:${step.set+1}`);
+  step=nextFocusStep(logs,d,t,exercises,step.exercise,step.set);
+ }
+ return order.join(' ');
+};
+test('superset exercises alternate, then the workout continues',()=>{
+ const exercises=[{name:'Curl (SS1)',sets:2},{name:'Extension (SS1)',sets:3},{name:'Fly',sets:2}];
+ assert.equal(walk(exercises),'0:1 1:1 0:2 1:2 1:3 2:1 2:2');
+});
+test('separate pairs and a lone superset label stay in plan order',()=>{
+ assert.equal(walk([{name:'A (SS1)',sets:1},{name:'B (SS1)',sets:1},{name:'C (SS2)',sets:2},{name:'D (SS2)',sets:2}]),
+  '0:1 1:1 2:1 3:1 2:2 3:2');
+ assert.equal(walk([{name:'A (SS1)',sets:2},{name:'B',sets:2}]),'0:1 0:2 1:1 1:2');
+});
+test('skipped exercises are offered again at the end',()=>{
+ const exercises=[{name:'A',sets:1},{name:'B',sets:1},{name:'C',sets:1}];
+ assert.deepEqual(nextFocusStep([row(2,1)],d,t,exercises,2,0),{exercise:0,set:0});
+ assert.equal(nextFocusStep([row(0,1),row(1,1),row(2,1)],d,t,exercises,2,0),null);
+});
+
+test('reopening at any point continues with the set that was due next',()=>{
+ const plans=[
+  [{name:'Curl (SS1)',sets:2},{name:'Extension (SS1)',sets:3},{name:'Fly',sets:2}],
+  [{name:'Press',sets:2},{name:'A (SS1)',sets:2},{name:'B (SS1)',sets:2},{name:'C (SS2)',sets:1},{name:'D (SS2)',sets:2}]];
+ for(const exercises of plans){
+  const logs=[];
+  let step=resumeFocusStep(logs,d,t,exercises);
+  while(step){
+   logs.push(row(step.exercise,step.set+1));
+   step=nextFocusStep(logs,d,t,exercises,step.exercise,step.set);
+   assert.deepEqual(resumeFocusStep(logs,d,t,exercises),step);
+  }
+  assert.equal(logs.length,exercises.reduce((n,e)=>n+e.sets,0));
+ }
 });
