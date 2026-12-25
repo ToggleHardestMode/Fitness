@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { SPRITES } from '../preview-v101/duck-sprites.js';
 import { MAX_DUCKS, readRoam, roamAllowed, saveRoam } from '../preview-v101/roaming-duck.js';
+import { EMOTIONS, ODDS, readEmotions, rollEmotion, saveEmotions } from '../preview-v101/duck-emotions.js';
 import { DUCK_CHOICES, lapSeconds, readDuck, saveDuck } from '../preview-v101/finish-duck.js';
 import { conditionalTargets, duckMood, liftResults, nextDate, weekPower } from '../preview-v101/finish-summary.js';
 import { finishView } from '../preview-v101/finish-view.js';
@@ -159,6 +160,23 @@ test('the wandering duck is on by default, leaves in Focus Mode and can be turne
   assert.equal(roamAllowed({...on, focusMode:true}), false);
   assert.equal(roamAllowed({...on, page:'stats', focusMode:true}), true);
   assert.equal(roamAllowed({...on, count:0}), false);
+});
+
+test('duck emotions: saved choice, clear failure and exact odds', () => {
+  for (const [saved, mode] of [[null, 'fights'], ['fights', 'fights'], ['faces', 'faces'], ['off', 'off'], ['junk', 'fights']])
+    assert.equal(readEmotions({getItem:() => saved}), mode);
+  assert.equal(readEmotions({getItem() { throw Error('blocked'); }}), 'fights');
+  for (const [id] of EMOTIONS) {
+    let kept;
+    saveEmotions({setItem:(_, value) => { kept = value; }}, id);
+    assert.equal(readEmotions({getItem:() => kept}), id);
+  }
+  assert.throws(() => saveEmotions({setItem() {}}, 'rage'), /listed/);
+  assert.throws(() => saveEmotions({setItem() { throw Error('full'); }}, 'off'), /Nothing changed/);
+  assert.equal(ODDS.reduce((sum, [, share]) => sum + share, 0), 100);
+  const seen = {};
+  for (let i = 0; i < 1000; i++) { const kind = rollEmotion((i + 0.5) / 1000); seen[kind] = (seen[kind] || 0) + 1; assert.ok(SPRITES['face' + kind]); }
+  assert.deepEqual(seen, {Angry:400, Shock:250, Scared:200, Annoyed:150});
 });
 
 test('the wandering duck rests after symptoms in any workout today, scheduled or not', () => {

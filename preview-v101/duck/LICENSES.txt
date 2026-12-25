@@ -6,7 +6,8 @@ ninja, ninjaIdle Ninja Animated by WolfTech CC0     https://opengameart.org/cont
 wings            Angel Wings Effect         CC0     https://opengameart.org/content/angel-wings-effect
 smoke, smokering, swirl, swirlbig
                  Kenney Particle Pack       CC0     https://kenney.nl/assets/particle-pack
-tabi             Drawn for this app
+tabi, brawl, and every file starting with face
+                 Drawn for this app
 All other files  PVFX Foundry sprite sheets CC0 1.0  https://github.com/wsk-builds/pvfx-foundry
 
 Frames were joined into one-row strips. The ninja was cut from the page's preview animations and given a white
