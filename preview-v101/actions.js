@@ -6,14 +6,16 @@ import { addSymptomEntry } from './symptom-journal.js';
 import { V101_CSV, V101_VERSION, V101_EQUIPMENT } from './v101-data.js';
 import { V102_CSV, V102_VERSION, V102_EQUIPMENT } from './v102-data.js';
 import { V103_CSV, v103Templates } from './v103-data.js';
-import { focusEntries, nextPendingSet, nextPendingExercise } from './focus-mode.js';
+import { focusEntries, nextFocusStep, nextPendingSet, nextPendingExercise } from './focus-mode.js';
 import { newlyRecordedSets } from './slime-hit.js';
-import { savedSetChanges, lastSavedSet, undoSavedSet, describeUndo } from './undo-set.js';
+import {
+  savedSetChanges, lastSavedSet, undoSavedSet, describeUndo, untickedSets, removeSets, describeRemoval
+} from './undo-set.js';
 import { WALKER_KEY, validateWalkerFile, validateWalkerDataUrl } from './dashboard-walker.js';
 import { applyWalkerFile, checkWalkerImage, readWalkerDataUrl } from './dashboard-walker-apply.js';
 import { createWalkerStill } from './walker-still.js';
 import { setExerciseStep } from './progression-steps.js';
-import { stepReps, chooseRpe, rpeFromRir, effortSummary } from './focus-quick-entry.js';
+import { stepReps, chooseRpe, rpeFromRir, effortSummary, controlledSaveLabel } from './focus-quick-entry.js';
 import { createFloatingRestTimer, restClock } from './floating-rest.js';
 import { repeatLastSessionSet } from './quick-repeat.js';
 import { createExerciseVersion } from './template-version.js';
@@ -76,6 +78,7 @@ export function createActions({ render, today, isPTReview }) {
   let focusMode = false,
     focusSet = 0,
     setHistory = [],
+    focusMovedAt = -Infinity,
     customizing = null,
     pendingReturnStage = null,
     pendingV103 = null;
@@ -133,6 +136,7 @@ export function createActions({ render, today, isPTReview }) {
       if (field.type === 'checkbox' || field.type === 'radio') next.checked = field.checked;
       else next.value = field.value;
     }
+    updateSaveLabel();
     for (const details of fresh.querySelectorAll('details[data-effort]')) {
       details.open = draft.querySelector(`[data-effort="${details.dataset.effort}"]`).open;
       updateEffort(fresh.elements['rpe' + details.dataset.effort]);
@@ -215,17 +219,40 @@ export function createActions({ render, today, isPTReview }) {
       : -1;
     focusSet = next < 0 ? 0 : next;
   }
-  function mayLeaveSet() {
+  // Reopening a workout partway through continues at its next unsaved set.
+  function resumeFocus() {
+    const workout = state.templates.find((t) => t.id === chosenTemplate);
+    if (focusMode && workout) {
+      const next = nextPendingExercise(
+        state.logs, activeDate, chosenTemplate, workout.exercises, chosenExercise - 1);
+      if (next >= 0) chosenExercise = next;
+    }
+    selectFocusSet();
+  }
+  function updateSaveLabel() {
     const form = $('#sets-form');
-    if (!form) return true;
-    const dirty = Array.from(form.querySelectorAll('input,select')).some((input) =>
+    const button = form?.querySelector('[data-action="save-controlled"]');
+    if (!button) return;
+    const exercise = state.templates.find((t) => t.id === chosenTemplate)?.exercises[chosenExercise];
+    button.textContent = controlledSaveLabel(form.elements[`kg${focusSet}`].value,
+      form.elements[`reps${focusSet}`].value, exercise?.repUnit === 'seconds_per_side');
+  }
+  function setFormEdited() {
+    const form = $('#sets-form');
+    return !!form && Array.from(form.querySelectorAll('input,select')).some((input) =>
       input.type === 'checkbox' || input.type === 'radio'
         ? input.checked !== input.defaultChecked
         : input.tagName === 'SELECT'
           ? input.value !== (input.querySelector('option[selected]')?.value ?? input.options[0]?.value ?? '')
           : input.value !== input.defaultValue
     );
-    return !dirty || confirm('Discard your unsaved set changes?');
+  }
+  function mayLeaveSet() {
+    return !setFormEdited() || confirm('Discard your unsaved set changes?');
+  }
+  // A double tap must not save the untouched set that just replaced the saved one.
+  function isRepeatTap() {
+    return focusMode && performance.now() - focusMovedAt < 700 && !setFormEdited();
   }
 
   function trainOptions() {
@@ -455,7 +482,7 @@ export function createActions({ render, today, isPTReview }) {
         chosenTemplate = id || null;
         chosenExercise = 0;
         focusSet = 0;
-        if (chosenTemplate) selectFocusSet();
+        if (chosenTemplate) resumeFocus();
         goto('train');
         if (!scheduled) $('#active-workout')?.focus();
         return;
@@ -637,6 +664,7 @@ export function createActions({ render, today, isPTReview }) {
           const input = form.elements[`reps${focusSet}`];
           if (!input) throw Error('The current reps field is unavailable.');
           input.value = stepReps(input.value, act === 'quick-reps-plus' ? 1 : -1);
+          updateSaveLabel();
         }
         return; // No commit; the existing Save this set is still required.
       }
@@ -658,6 +686,7 @@ export function createActions({ render, today, isPTReview }) {
         if (edited && !confirm('Replace your unsaved weight and reps with the previously saved set?')) return;
         kg.value = String(choice.kg);
         reps.value = String(choice.reps);
+        updateSaveLabel();
         toast(
           `Copied saved set ${choice.sourceSet}. Check weight and reps, rate today’s effort if known, then save.`
         );
@@ -680,8 +709,20 @@ export function createActions({ render, today, isPTReview }) {
       if (act === 'focus-toggle') {
         if (!mayLeaveSet()) return;
         focusMode = !focusMode;
-        if (focusMode) selectFocusSet();
+        if (focusMode) resumeFocus();
         render();
+        return;
+      }
+      if (act === 'save-controlled') {
+        const form = $('#sets-form');
+        if (!focusMode || !form) throw Error('Switch to Focus Mode first.');
+        if (isRepeatTap() || !form.reportValidity()) return;
+        const technique = form.elements.technique;
+        const chosen = technique.value;
+        if (chosen === 'unstable') throw Error('Technique is set to Unstable. Use Save this set, or change it first.');
+        technique.value = 'controlled';
+        form.requestSubmit();
+        if (form.isConnected) technique.value = chosen; // The save failed; keep the owner's choice.
         return;
       }
       if (act === 'vt-add') {
@@ -1087,8 +1128,9 @@ export function createActions({ render, today, isPTReview }) {
       tryAction(() => {
         activeDate = target.value;
         chosenExercise = 0;
-        chosenTemplate = null;
+        chosenTemplate = state.assignments[weekdayOf(activeDate)] || null;
         focusSet = 0;
+        resumeFocus();
         render();
       });
     }
@@ -1099,7 +1141,7 @@ export function createActions({ render, today, isPTReview }) {
       }
       chosenTemplate = target.value;
       chosenExercise = 0;
-      selectFocusSet();
+      resumeFocus();
       render();
     }
     if (target.id === 'symptom-template') {
@@ -1259,6 +1301,7 @@ export function createActions({ render, today, isPTReview }) {
         commit(next, 'Weekly schedule saved. Existing logs preserved.');
       }
       if (form.id === 'sets-form') {
+        if (isRepeatTap()) return;
         if (!chosenTemplate) throw Error('Select a workout first.');
         const template = state.templates.find((t) => t.id === chosenTemplate);
         const exercise = template?.exercises[chosenExercise];
@@ -1290,12 +1333,16 @@ export function createActions({ render, today, isPTReview }) {
               reps: form.elements[`reps${i}`].value,
               rpe: form.elements[`rpe${i}`].value
             }));
-        const out = recordSets(state, {
-          date: activeDate,
-          templateId: chosenTemplate,
-          exerciseIndex: chosenExercise,
-          entries
-        });
+        const where = { date: activeDate, templateId: chosenTemplate, exerciseIndex: chosenExercise };
+        const removed = focusMode ? [] : untickedSets(state, where, entries.map((entry) => entry.completed));
+        if (removed.length && !confirm(describeRemoval(state, removed))) {
+          toast('Nothing was saved or removed.');
+          return;
+        }
+        const base = removed.length ? removeSets(state, removed) : state;
+        const out = removed.length && !entries.some((entry) => entry.completed)
+          ? { state: base, saved: 0 }
+          : recordSets(base, { ...where, entries });
         const freshSets = newlyRecordedSets(state, out.state, {
           date: activeDate,
           templateId: chosenTemplate,
@@ -1303,45 +1350,23 @@ export function createActions({ render, today, isPTReview }) {
         });
         let following = null;
         if (focusMode) {
-          const nextSet = nextPendingSet(
-            out.state.logs,
-            activeDate,
-            chosenTemplate,
-            chosenExercise,
-            exercise.sets,
-            focusSet
-          );
-          if (nextSet >= 0) following = { exercise: chosenExercise, set: nextSet };
-          else {
-            const nextExercise = nextPendingExercise(
-              out.state.logs,
-              activeDate,
-              chosenTemplate,
-              template.exercises,
-              chosenExercise
-            );
-            if (nextExercise >= 0) {
-              following = {
-                exercise: nextExercise,
-                set: nextPendingSet(
-                  out.state.logs,
-                  activeDate,
-                  chosenTemplate,
-                  nextExercise,
-                  template.exercises[nextExercise].sets
-                )
-              };
-            }
-          }
+          following = nextFocusStep(
+            out.state.logs, activeDate, chosenTemplate, template.exercises, chosenExercise, focusSet);
         }
         // Navigate only after localStorage has accepted the saved record.
         const beforeSave = state;
-        commit(out.state, `${out.saved} set(s) saved for ${exercise.name}.`, { replaceSets: true });
+        commit(
+          out.state,
+          `${out.saved} set(s) saved${removed.length ? `, ${removed.length} removed` : ''} for ${exercise.name}.` +
+            (following ? ` Next: set ${following.set + 1} of ${template.exercises[following.exercise].name}.` : ''),
+          { replaceSets: true }
+        );
         setHistory.push(...savedSetChanges(beforeSave, state));
         render();
         if (following) {
           chosenExercise = following.exercise;
           focusSet = following.set;
+          focusMovedAt = performance.now();
           render();
         }
         if (freshSets > 0) showSlimeHit();
@@ -1390,6 +1415,7 @@ export function createActions({ render, today, isPTReview }) {
   document.addEventListener('click', handleClick);
   document.addEventListener('input', ({ target }) => {
     if (target.matches('#sets-form input[name^="rpe"]')) updateEffort(target);
+    if (target.matches('#sets-form input[name^="kg"], #sets-form input[name^="reps"]')) updateSaveLabel();
   });
   document.addEventListener('change', handleChange);
   document.addEventListener('submit', handleSubmit);

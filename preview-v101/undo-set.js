@@ -30,11 +30,27 @@ export function undoSavedSet(state, { before, after }) {
   return next;
 }
 
+const exerciseOf = (state, log) => state.templates.find(t => t.id === log.templateId)?.exercises[log.exerciseIndex];
+const describeValues = (state, log) => `${log.kg} kg × ${log.reps} ` +
+  (exerciseOf(state, log)?.repUnit === 'seconds_per_side' ? 'seconds per side' : 'reps');
+
+// Saved sets of one exercise that are no longer ticked in the standard form.
+export function untickedSets(state, { date, templateId, exerciseIndex }, ticked) {
+  return state.logs.filter(log => log.date === date && log.templateId === templateId &&
+    log.exerciseIndex === exerciseIndex && !ticked[log.set - 1]);
+}
+export function removeSets(state, logs) {
+  const ids = new Set(logs.map(log => log.id));
+  return { ...structuredClone(state), logs: state.logs.filter(log => !ids.has(log.id)) };
+}
+export function describeRemoval(state, logs) {
+  const list = logs.map(log => `set ${log.set} (${describeValues(state, log)})`).join(', ');
+  return `You unticked ${list}, already saved for ${logs[0].date}. Remove ${logs.length === 1 ? 'it' : 'them'}?`;
+}
+
 export function describeUndo(state, { before, after }) {
-  const exercise = state.templates.find(t => t.id === after.templateId)?.exercises[after.exerciseIndex];
-  const unit = exercise?.repUnit === 'seconds_per_side' ? 'seconds per side' : 'reps';
-  const values = log => `${log.kg} kg × ${log.reps} ${unit}`;
-  const name = `set ${after.set} of ${after.exerciseName ?? exercise?.name}`;
+  const values = log => describeValues(state, log);
+  const name = `set ${after.set} of ${after.exerciseName ?? exerciseOf(state, after)?.name}`;
   if (!before) {
     return {
       label: `Undo last set · ${name}`,

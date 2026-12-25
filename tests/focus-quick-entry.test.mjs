@@ -48,3 +48,11 @@ test('effort summaries preserve precise scores and distinguish missing effort fr
   assert.match(effortSummary('', true), /Unrated/);
   assert.match(effortSummary(null), /optional/);
 });
+
+test('the quick save button names the values it will record', async () => {
+  const { controlledSaveLabel } = await import('../preview-v101/focus-quick-entry.js');
+  assert.equal(controlledSaveLabel('24', '9'), 'Save 24 kg × 9 · controlled form');
+  assert.equal(controlledSaveLabel(0, 30, true), 'Save 0 kg × 30 s per side · controlled form');
+  assert.equal(controlledSaveLabel('24', ''), 'Save · controlled form');
+  assert.equal(controlledSaveLabel(undefined, undefined), 'Save · controlled form');
+});

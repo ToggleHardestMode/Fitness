@@ -34,6 +34,12 @@ export function rpeFromRir(value) {
   return choice.rpe;
 }
 
+// The fields can be scrolled out of view, so the button shows what it will save.
+export function controlledSaveLabel(kg, reps, timed = false) {
+  if (String(kg ?? '') === '' || String(reps ?? '') === '') return 'Save · controlled form';
+  return `Save ${kg} kg × ${reps}${timed ? ' s per side' : ''} · controlled form`;
+}
+
 export function effortSummary(score, unsure = false) {
   if (score == null || score === '') return unsure ? 'Unrated · Edit RPE' : 'Exact RPE (optional)';
   const choice = EFFORT_CHOICES.find(item => item.rpe === String(score));

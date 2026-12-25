@@ -2507,6 +2507,9 @@ Keep chart labels readable and preserve real controls / saved-set behavior. */
   padding: 6px 10px;
   font-size: 13px;
 }
+.codex-log-panel .form-actions [data-action="save-controlled"] {
+  flex-basis: 100%;
+}
 .train-progress .undo-set {
   width: 100%;
   margin-top: 8px;
