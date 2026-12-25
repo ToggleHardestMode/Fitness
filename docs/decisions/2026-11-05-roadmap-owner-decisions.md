@@ -82,3 +82,13 @@ recovery, observations, RPE ceiling and comparable-session rules.
   and support hundredths for converted equipment. No increment means hold.
 
 The dormant per-set manual progression implementation remains unchanged.
+
+### Amendment · 2026-12-25 · owner-approved safety limits
+
+For `recommendNextExercise`, two additions. Both only make suggestions more cautious.
+
+- **Symptoms since the last session:** a concerning entry dated after the last session
+  of the exercise, up to and including the workout date, gives no target. Entry scope is
+  unchanged (general, workout or exercise), so D1 stays open.
+- **Breaks:** more than 21 days since the last session of the exercise holds progression.
+  Day 21 still allows a suggestion. The app never calculates a lighter weight.

@@ -107,8 +107,9 @@ test('suitable recovery evidence permits a candidate but never invents chart poi
       id:date+timepoint,date,timepoint,templateId:'upper',exerciseIndex:0,
       severity:0,tingling:false,numbness:false,location:'none',functionChange:'none'
     })));
-  state.metrics=[{date:'2026-12-01',recovery:5}];
-  const html=markup(state);
+  // Within the owner's 21-day limit; the default test date is 26 days after the last session.
+  state.metrics=[{date:'2026-11-08',recovery:5}];
+  const html=markup(state,{today:'2026-11-08'});
   assert.match(html,/Weight progression candidate/);
   assert.match(html,/14 kg/);
   const plot=html.slice(html.indexOf('class="sj-chart-panel"'),html.indexOf('class="sj-comparison-grid"'));

@@ -51,7 +51,8 @@ export function strengthNextSession(state, selection, plan = recommendNextExerci
     (plan.status === "rep" ? '<details class="strength-rule"><summary>When to add weight</summary>' +
       '<p>Reach the top of each active set’s range at the same weight in two consecutive sessions. ' +
       'Both need controlled form, RPE 8 or lower, no “too hard” ratings and clear symptom checks. ' +
-      'Recovery must be 4–5 on the workout date and an increment must be set.</p></details>' : '') +
+      'Recovery must be 4–5 on the workout date and an increment must be set. ' +
+      'Symptoms since your last session, or a break of more than 21 days, stop any increase.</p></details>' : '') +
     (plan.status === "rep" || plan.status === "load" ?
       '<p class="hint">Only saved sets count. <a href="#sets-form">Back to logging</a></p>' : '') +
     (plan.reference ? '<p class="hint"><strong>Linked earlier history (reference only):</strong> ' +

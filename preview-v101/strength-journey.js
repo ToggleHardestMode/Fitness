@@ -14,10 +14,15 @@ const ptReview = (template, exercise) =>
 const concern = row => row.severity !== 0 || row.tingling !== false ||
   row.numbness !== false || row.location !== "none" || row.functionChange !== "none";
 
+// General entries apply to every exercise; workout and exercise entries only to their own.
+const inScope = (row, templateId, exerciseIndex) => row.templateId == null || (row.templateId === templateId &&
+  (row.exerciseIndex == null || row.exerciseIndex === exerciseIndex));
+const daysBetween = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
+// Owner decision 2026-12-25: a longer break never leads to more weight or reps.
+export const MAX_BREAK_DAYS = 21;
+
 function responseDetails(state, date, templateId, exerciseIndex) {
-  const rows = (state.symptomLogs || []).filter(row => row.date === date &&
-    (row.templateId == null || (row.templateId === templateId &&
-    (row.exerciseIndex == null || row.exerciseIndex === exerciseIndex))));
+  const rows = (state.symptomLogs || []).filter(row => row.date === date && inScope(row, templateId, exerciseIndex));
   if (rows.some(concern)) return {status:"concerning", reason:"Concerning symptoms were recorded."};
   const missing = ["before", "after", "next_day"].filter(timepoint =>
     !rows.some(row => row.timepoint === timepoint));
@@ -119,6 +124,11 @@ export function recommendNextExercise(state, {templateId, exerciseIndex, date}) 
   const response = responseDetails(state, latest.date, templateId, exerciseIndex);
   if (response.status === "concerning")
     return {...base, status:"symptom-review", reason:"Concerning symptoms were recorded. No target is suggested."};
+  const since = (state.symptomLogs || []).filter(row => row.date > latest.date && row.date <= date &&
+    inScope(row, templateId, exerciseIndex) && concern(row)).map(row => row.date).sort().at(-1);
+  if (since) return {...base, status:"symptom-review",
+    reason:"Concerning symptoms were recorded " + (since === date ? "on this workout date" : "on " + since) +
+      ", after your last session of this exercise. No target is suggested."};
   if (latest.sets.length !== expected)
     return hold("The previous workout has incomplete working sets (" + latest.sets.length + " of " + expected + "). Review the recorded loads manually.");
   const challenge = latest.sets.find(row => row.technique === "unstable" || row.difficulty === "too_hard");
@@ -146,6 +156,10 @@ export function recommendNextExercise(state, {templateId, exerciseIndex, date}) 
       "–" + targets[outside].max + " rep range. Review the load.");
   const sameLoad = latest.sets.every(row => row.kg === latest.sets[0].kg);
   if (!sameLoad) return hold("Previous sets used different loads. Calibrate each working set manually.");
+  const away = daysBetween(latest.date, date);
+  if (away > MAX_BREAK_DAYS) return hold("It has been " + away + " days since this exercise. " +
+    "Choose a manageable weight, which may be lighter than last time. No increase is suggested after more than " +
+    MAX_BREAK_DAYS + " days.");
   if (latest.sets.some((row, index) => row.reps < targets[index].max)) {
     if (latest.sets.some(row => row.rpe > 7)) {
       // Prefer the least demanding unfinished set, then the earlier set for ties.
