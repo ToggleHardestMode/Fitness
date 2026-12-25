@@ -69,11 +69,13 @@ export function mountDuck(stage, { theme, level, share = 1, resting = false, lev
   const look = THEMES[theme], reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
   const power = resting ? 0 : level, index = power - 1;
   const prints = document.createElement('span'), duck = document.createElement('span');
-  prints.className = duck.className = 'duck-anchor';
-  stage.replaceChildren(prints, duck);
+  const burst = document.createElement('span'); // Its own layer: a run redraws the duck.
+  prints.className = duck.className = burst.className = 'duck-anchor';
+  stage.replaceChildren(prints, duck, burst);
   stage.classList.toggle('resting', !power);
   if (power) stage.style.setProperty('--glow', look.colors[index]);
-  const middle = () => stage.clientWidth / 2, place = x => { duck.style.transform = `translateX(${x}px)`; };
+  const middle = () => stage.clientWidth / 2;
+  const place = x => { duck.style.transform = burst.style.transform = `translateX(${x}px)`; };
   let frame = 0, running = false;
 
   function dress(moving) {
@@ -113,6 +115,6 @@ export function mountDuck(stage, { theme, level, share = 1, resting = false, lev
   window.addEventListener('resize', recentre);
   dress(false);
   place(middle());
-  if (levelUp && power && !reduced) duck.append(effect(look.up[0], look.up[1], 0, 0, { once: true }));
+  if (levelUp && power && !reduced) burst.append(effect(look.up[0], look.up[1], 0, 0, { once: true }));
   return { run, stop() { cancelAnimationFrame(frame); window.removeEventListener('resize', recentre); } };
 }

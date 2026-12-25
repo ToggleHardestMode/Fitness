@@ -37,12 +37,13 @@ function checkCard(state, id, date, today) {
 }
 
 function nextCard(state, id, date, today, nice) {
-  const { next, targets } = conditionalTargets(state, id, date);
+  const { next, targets, reviewOnly } = conditionalTargets(state, id, date);
   if (!next || next <= today || concerningSymptoms(state, id, date)) return '';
   const day = `${DAY_NAMES[weekdayOf(next)]} ${nice(next)}`;
   const missing = ['before', 'after'].filter(time => !workoutCheck(state, id, date, time));
-  if (!targets.length) return `<section class="card st-card"><h2>Next time · ${day}</h2><p>${missing.includes('after') && date === today ?
-    'Answer the check above to see if any lift can go up.' : missing.length ? `No increases, because the “${missing[0]}” check is missing.` :
+  if (!targets.length) return `<section class="card st-card"><h2>Next time · ${day}</h2><p>${reviewOnly ?
+    'This workout needs PT review, so the app never suggests increases for it.' : missing.length ?
+    `No increases suggested. Not recorded for this workout: ${missing.map(time => `“${time}” check`).join(' and ')}.` :
     'No increases yet. Train shows the reason for each lift.'}</p></section>`;
   const list = sets => sets.every(s => s.kg === sets[0].kg) ? `${sets[0].kg} kg × ${sets.map(s => s.reps).join(', ')}` : sets.map(s => `${s.kg} kg × ${s.reps}`).join(', ');
   const rows = targets.map(t => `<div class="fn-lift"><div><strong>${esc(t.name)}</strong><small>${list(t.sets)}</small></div>
@@ -71,7 +72,7 @@ export function finishView(state, { finishId, finishDate, duck }, helpers, stora
   return `${shellHeading()}<div class="fn-head"><h1>${title}</h1><p>${esc(f.template.name)} · ${nice(finishDate)} · ${f.p.done} of ${f.p.expected} sets</p></div>
     <section class="card st-card fn-week">${duck === 'off' ? '' : duckStage}<p><strong>${level}</strong> · ${week}</p>${duck === 'off' ? '' : duckPicker(duck)}</section>
     ${checkCard(state, finishId, finishDate, today())}${liftsCard(lifts, nice)}${nextCard(state, finishId, finishDate, today(), nice)}
-    <section class="card st-card fn-backup"><p>${esc(backup.label)}</p><button type="button" class="btn secondary" data-action="backup-export">Download backup</button></section>
+    <section class="card st-card fn-backup"><p>${esc(backup.label)} After downloading, check the file in Tools to update this date.</p><button type="button" class="btn secondary" data-action="backup-export">Download backup</button></section>
     <div class="hm-actions"><button type="button" class="btn ghost" data-action="finish-back">Back to workout</button>
     <button type="button" class="btn" data-page="dashboard">Done</button></div>`;
 }

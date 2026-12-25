@@ -74,14 +74,14 @@ export function nextDate(state, templateId, date) {
 // Only those two future facts are assumed, in a copy that is never saved. Missing before or after checks still block.
 export function conditionalTargets(state, templateId, date) {
   const next = nextDate(state, templateId, date);
-  if (!next) return {next:null, targets:[]};
+  if (!next) return {next:null, targets:[], reviewOnly:false};
   const symptomLogs = [...(state.symptomLogs || [])], metrics = state.metrics || [], known = metrics.find(m => m.date === next);
   if (!workoutCheck(state, templateId, date, 'next_day')) symptomLogs.push({date, timepoint:'next_day', templateId, exerciseIndex:null,
     side:'none', location:'none', severity:0, tingling:false, numbness:false, functionChange:'none', notes:''});
   const assumed = {...state, symptomLogs, metrics:[...metrics.filter(m => m !== known), {...known, date:next, recovery:known?.recovery ?? 4}]};
-  const targets = state.templates.find(t => t.id === templateId).exercises.flatMap((exercise, exerciseIndex) => {
-    const plan = recommendNextExercise(assumed, {templateId, exerciseIndex, date:next});
-    return ['rep', 'load'].includes(plan.status) && plan.priorDate === date ? [{name:exercise.name, exerciseIndex, status:plan.status, sets:plan.targets}] : [];
-  });
-  return {next, targets};
+  const plans = state.templates.find(t => t.id === templateId).exercises.map((exercise, exerciseIndex) =>
+    ({name:exercise.name, exerciseIndex, plan:recommendNextExercise(assumed, {templateId, exerciseIndex, date:next})}));
+  const targets = plans.filter(({plan}) => ['rep', 'load'].includes(plan.status) && plan.priorDate === date)
+    .map(({name, exerciseIndex, plan}) => ({name, exerciseIndex, status:plan.status, sets:plan.targets}));
+  return {next, targets, reviewOnly:plans.every(({plan}) => plan.status === 'pt-review')};
 }

@@ -1655,12 +1655,21 @@ def check_finish(context, base, errors):
         document.querySelector('[data-action="finish-clear"]').click();
         document.querySelector('[data-page="dashboard"].btn').click();
     }""")
+    burst = stage.locator('.duck-anchor').nth(2).locator('.duck-sprite')
+    assert burst.count() == 1 and "/level.png" in burst.evaluate("el => el.style.backgroundImage"), "level-up burst"
     assert len(today()) == 2 and heading() == "1 lift went up", heading()
     assert saved()["symptomLogs"] == [] and asked == []
     text = page.locator("#main").inner_text()
     assert "Same top set: Synthetic row" in text and "2 of 2 planned sets this week" in text, text
     assert "Full power" in text and stage.locator(".duck-sprite").count() > 1
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+    # The saved set leaves no unsaved draft behind, so a reload opens Home.
+    drafts = "[...Object.keys(localStorage), ...Object.keys(sessionStorage)].filter(k => /draft/i.test(k))"
+    assert page.evaluate(drafts) == [], page.evaluate(drafts)
+    page.reload(wait_until="domcontentloaded")
+    assert page.locator("#hm-muscles, .hm-today").count() and form.count() == 0 and asked == []
+    page.locator('[data-action="open-finish"]').click()
 
     # The symptom check asks first, saves one entry and then stays answered.
     page.wait_for_timeout(750)

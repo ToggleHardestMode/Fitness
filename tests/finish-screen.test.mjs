@@ -88,7 +88,10 @@ test('PT review and a poor or concerning known future fact give no target', () =
   const s = base();
   s.logs = [1, 2, 3].map(set => log(MON, set, 20, 8, {templateId:'b'}));
   s.symptomLogs = ['before', 'after'].map(t => check(t, MON, {templateId:'b'}));
-  assert.deepEqual(conditionalTargets(s, 'b', MON), {next:'2026-12-22', targets:[]});
+  assert.deepEqual(conditionalTargets(s, 'b', MON), {next:'2026-12-22', targets:[], reviewOnly:true});
+  const lower = view(s, {finishId:'b'});
+  assert.match(lower, /needs PT review/);
+  assert.doesNotMatch(lower, /could go up|Not recorded/);
   const a = base();
   a.logs = [1, 2].map(set => log(MON, set, 20, 8));
   a.symptomLogs = ['before', 'after'].map(t => check(t));
@@ -103,6 +106,8 @@ test('the screen asks once, and never on a later day', () => {
   s.logs = [1, 2].map(set => log(MON, set, 20, 8));
   assert.match(view(s), /data-action="finish-clear"/);
   assert.match(view(s), /2 sets saved/);
+  assert.match(view(s), /Not recorded for this workout: “before” check and “after” check\./);
+  assert.match(view({...s, symptomLogs:[check('after')]}), /Not recorded for this workout: “before” check\./);
   assert.doesNotMatch(finishView(s, {finishId:'a', finishDate:MON, duck:'off'}, {...helpers, today:() => NEXT}, storage), /finish-clear|duck-stage/);
   const clear = {...s, symptomLogs:[check('before'), check('after')]};
   assert.match(view(clear), /After check saved/);
