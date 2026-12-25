@@ -122,9 +122,13 @@ test('the screen asks once, and never on a later day', () => {
 });
 
 test('duck choice is separate from records and every picture exists', () => {
-  assert.equal(DUCK_CHOICES.length, 7);
-  assert.equal(readDuck({getItem:() => 'nonsense'}), 'elements');
-  assert.equal(readDuck({getItem() { throw Error('blocked'); }}), 'elements');
+  assert.equal(DUCK_CHOICES.length, 8);
+  assert.equal(readDuck({getItem:() => 'nonsense'}), 'ninja');
+  assert.equal(readDuck({getItem() { throw Error('blocked'); }}), 'ninja');
+  for (const [id] of DUCK_CHOICES) assert.equal(readDuck({getItem:() => id}), id, 'a saved choice is kept');
+  assert.ok(SPRITES.ninja && SPRITES.ninjaIdle);
+  const offline = readFileSync(new URL('../preview-v101/sw.js', import.meta.url), 'utf8');
+  for (const name of Object.keys(SPRITES)) assert.ok(offline.includes(`'./duck/${name}.png'`), `${name} loads offline`);
   assert.throws(() => saveDuck({setItem() {}}, 'nonsense'));
   assert.throws(() => saveDuck({setItem() { throw Error('full'); }}, 'storm'), /Nothing changed/);
   assert.deepEqual([lapSeconds(0), lapSeconds(1), lapSeconds(5)], [5.2, 2.6, 2.6]);

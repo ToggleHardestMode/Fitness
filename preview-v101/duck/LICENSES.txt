@@ -1,7 +1,13 @@
-Duck artwork and effects. Each licence was read on its source page on 2026-12-25. All are CC0; no credit is required.
+Character artwork and effects. Each licence was read on its source page on 2026-12-25. All are CC0; no credit is required.
 
 baby, babyIdle   Ducky by CazBee            CC0 1.0  https://caz-bee.itch.io/ducky
 big, bigIdle     Ducky 2 by CazBee          CC0 1.0  https://caz-bee.itch.io/ducky-2
+ninja, ninjaIdle Ninja Animated by WolfTech CC0     https://opengameart.org/content/ninja-animated
+wings            Angel Wings Effect         CC0     https://opengameart.org/content/angel-wings-effect
+smoke, smokering, swirl, swirlbig
+                 Kenney Particle Pack       CC0     https://kenney.nl/assets/particle-pack
+tabi             Drawn for this app
 All other files  PVFX Foundry sprite sheets CC0 1.0  https://github.com/wsk-builds/pvfx-foundry
 
-Frames were joined into one-row strips. regen.png is recoloured from regen0.png.
+Frames were joined into one-row strips. The ninja was cut from the page's preview animations and given a white
+outline. The Kenney pictures were made smaller and coloured violet. regen.png is recoloured from regen0.png.

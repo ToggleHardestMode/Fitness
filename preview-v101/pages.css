@@ -2774,6 +2774,9 @@ html:has(#sets-form) {
 .duck-stage:focus-visible { outline: 3px solid var(--fp39-focus); outline-offset: 2px; }
 .duck-anchor { position: absolute; left: 0; bottom: 22px; width: 0; height: 0; }
 .duck-sprite { position: absolute; image-rendering: pixelated; background-repeat: no-repeat; animation: duck-frames steps(var(--frames)) infinite; }
+.duck-sprite.soft { image-rendering: auto; }
+.duck-sprite.spin { animation-name: duck-spin; animation-timing-function: linear; }
+@keyframes duck-spin { to { transform: rotate(1turn); } }
 @keyframes duck-frames { from { background-position-x: 0; } to { background-position-x: var(--end); } }
 .duck-picker { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; }
 @media (prefers-reduced-motion: reduce) { .duck-sprite { animation-play-state: paused !important; } }

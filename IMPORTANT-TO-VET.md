@@ -24,7 +24,10 @@ Each licence was read on its own page on 2026-12-25. File-by-file sources are in
 | Ducky, Ducky 2 by CazBee | CC0 1.0 | [Ducky](https://caz-bee.itch.io/ducky), [Ducky 2](https://caz-bee.itch.io/ducky-2) | Yes, finish screen |
 | Elemental Spheres, Pixel Flame by zonked | CC0 | [Spheres](https://opengameart.org/content/animated-pixel-elemental-spheres), [Flame](https://opengameart.org/content/pixel-flame-vfx) | No |
 | PVFX Foundry sprite sheets | CC0 1.0 for the sheets and their data files only | [GitHub](https://github.com/wsk-builds/pvfx-foundry) | Yes, finish screen |
-| Kenney game assets | CC0 | [Kenney](https://kenney.nl/support) | No |
+| Ninja Animated by WolfTech | CC0 | [OpenGameArt](https://opengameart.org/content/ninja-animated) | Yes, finish screen |
+| Angel Wings Effect | CC0 | [OpenGameArt](https://opengameart.org/content/angel-wings-effect) | Yes, finish screen |
+| Kenney Particle Pack, four pictures | CC0 | [Kenney](https://kenney.nl/assets/particle-pack) | Yes, finish screen |
+| Other Kenney game assets | CC0 | [Kenney](https://kenney.nl/support) | No |
 
 ## Rules for new assets
 

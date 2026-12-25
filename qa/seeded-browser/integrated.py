@@ -1667,7 +1667,7 @@ def check_finish(context, base, errors):
         document.querySelector('[data-page="dashboard"].btn').click();
     }""")
     burst = stage.locator('.duck-anchor').nth(2).locator('.duck-sprite')
-    assert burst.count() == 1 and "/level.png" in burst.evaluate("el => el.style.backgroundImage"), "level-up burst"
+    assert burst.count() == 1 and "/teleport.png" in burst.evaluate("el => el.style.backgroundImage"), "level-up burst"
     assert len(today()) == 2 and heading() == "1 lift went up", heading()
     assert saved()["symptomLogs"] == [] and asked == []
     text = page.locator("#main").inner_text()
@@ -1695,7 +1695,7 @@ def check_finish(context, base, errors):
 
     # Themes and the off switch change only their own setting.
     before = saved()
-    for theme in ("shadow", "storm", "ocean", "garden", "champion", "elements"):
+    for theme in ("shadow", "storm", "ocean", "garden", "champion", "elements", "ninja"):
         page.locator("#duck-theme").select_option(theme)
         assert page.evaluate("localStorage.getItem('fitnesspilot.preview.v101.ui.duck.v1')") == theme
         assert stage.locator(".duck-sprite").count() > 1

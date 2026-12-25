@@ -1,6 +1,15 @@
 // One-row sprite strips in ./duck/. w and h are one frame, n frames, px and py the foot point, ms one play.
 // Sources and licences: ./duck/LICENSES.txt
+// soft: smooth art instead of pixels. A soft picture with one frame turns slowly.
 export const SPRITES = {
+  ninja: { w: 25, h: 19, n: 6, px: 9, py: 19, ms: 510 },
+  ninjaIdle: { w: 17, h: 18, n: 4, px: 8, py: 18, ms: 800 },
+  tabi: { w: 13, h: 14, n: 12, px: 6, py: 13, ms: 2500 },
+  smoke: { w: 160, h: 160, n: 1, px: 80, py: 80, ms: 24000, soft: true },
+  smokering: { w: 160, h: 160, n: 1, px: 80, py: 80, ms: 18000, soft: true },
+  swirl: { w: 160, h: 160, n: 1, px: 80, py: 80, ms: 5000, soft: true },
+  swirlbig: { w: 160, h: 160, n: 1, px: 80, py: 80, ms: 4000, soft: true },
+  wings: { w: 187, h: 75, n: 4, px: 93, py: 37, ms: 1100, soft: true },
   chill: { w: 40, h: 48, n: 14, px: 20, py: 42, ms: 980 },
   burn: { w: 48, h: 64, n: 12, px: 24, py: 54, ms: 900 },
   power: { w: 56, h: 56, n: 14, px: 28, py: 50, ms: 980 },

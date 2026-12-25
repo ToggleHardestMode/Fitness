@@ -23,7 +23,7 @@ export const FEATURES = [
     { id: 'backup', label: 'Backup and restore', page: 'tools', target: '#tools-backup' },
     { label: 'Rescue export', href: './export.html' },
     { id: 'logbook', label: 'Workout logbook', page: 'tools', target: '#tools-logbook' },
-    { id: 'duck', label: 'Duck themes', page: 'tools', target: '#tools-duck' },
+    { id: 'duck', label: 'Character themes', page: 'tools', target: '#tools-duck' },
     { id: 'sound', label: 'Button sound', page: 'tools', target: '#tools-sound' },
     { id: 'avatar', label: 'Walking avatar', page: 'tools', target: '#tools-avatar' },
     { id: 'rest', label: 'Rest clock', page: 'tools', target: '#tools-rest' },
