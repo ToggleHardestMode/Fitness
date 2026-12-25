@@ -27,6 +27,14 @@ test('progress respects active sets, repeats, warm-ups and skipped exercises', (
   assert.match(home(s, monday), /Finished · 15 of 15 sets saved/);
 });
 
+test('a saved set above the active count never replaces a missing active set', () => {
+  const s = build(), t = s.templates[0];
+  s.activeSets = {[t.id + '|0']:1};
+  s.logs = session(t, monday).filter(l => !(l.exerciseIndex === 0 && l.set === 1));
+  assert.deepEqual(workoutProgress(s, t, monday), {expected:15, done:14});
+  assert.doesNotMatch(home(s, monday), /Finished/);
+});
+
 test('today, rest days and an empty plan each show one honest next step', () => {
   const s = build();
   assert.match(home(s), /data-focus="true"[\s\S]*data-workout-date="2026-12-25"[\s\S]*Start in Focus Mode/);

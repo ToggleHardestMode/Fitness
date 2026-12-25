@@ -19,12 +19,12 @@ export function nextWorkout(state, date) {
 // Counts only sets still expected, so extra sets in one exercise never hide a skipped exercise.
 export function workoutProgress(state, template, date) {
   let expected = 0, done = 0;
-  template.exercises.forEach((exercise, index) => {
+  template.exercises.forEach((_, index) => {
     const count = expectedSetCount(state, template.id, index);
     const saved = new Set(state.logs.filter(l => l.date === date && l.templateId === template.id && l.exerciseIndex === index &&
-      !l.isWarmup && l.kind !== 'warmup' && Number.isInteger(l.set) && l.set >= 1 && l.set <= exercise.sets).map(l => l.set));
+      !l.isWarmup && l.kind !== 'warmup' && Number.isInteger(l.set) && l.set >= 1 && l.set <= count).map(l => l.set));
     expected += count;
-    done += Math.min(count, saved.size);
+    done += saved.size;
   });
   return {expected, done};
 }
