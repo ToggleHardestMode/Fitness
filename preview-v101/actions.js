@@ -6,7 +6,7 @@ import { addSymptomEntry } from './symptom-journal.js';
 import { V101_CSV, V101_VERSION, V101_EQUIPMENT } from './v101-data.js';
 import { V102_CSV, V102_VERSION, V102_EQUIPMENT } from './v102-data.js';
 import { V103_CSV, v103Templates } from './v103-data.js';
-import { focusEntries, nextFocusStep, nextPendingSet, resumeFocusStep } from './focus-mode.js';
+import { focusEntries, nextFocusStep, nextPendingSet, restAfterSave, resumeFocusStep } from './focus-mode.js';
 import { newlyRecordedSets } from './slime-hit.js';
 import {
   savedSetChanges, lastSavedSet, undoSavedSet, describeUndo, untickedSets, removeSets, describeRemoval
@@ -733,6 +733,7 @@ export function createActions({ render, today, isPTReview }) {
         const next = undoSavedSet(state, undo);
         commit(next, done, { replaceSets: true });
         setHistory = setHistory.filter((change) => change !== undo);
+        if (!undo.before) floatingRest.afterSave(0);
         chosenExercise = undo.after.exerciseIndex;
         focusSet = undo.after.set - 1;
         render();
@@ -1393,7 +1394,14 @@ export function createActions({ render, today, isPTReview }) {
             (following ? ` Next: set ${following.set + 1} of ${template.exercises[following.exercise].name}.` : ''),
           { replaceSets: true }
         );
-        setHistory.push(...savedSetChanges(beforeSave, state));
+        const changes = savedSetChanges(beforeSave, state);
+        setHistory.push(...changes);
+        // One new set means the owner is training now. Edits keep the current rest; a whole table saved at once starts none.
+        const added = changes.filter((change) => !change.before).map((change) => change.after);
+        if (added.length) floatingRest.afterSave(added.length > 1 ? 0 : restAfterSave({
+          logs: state.logs, date: activeDate, today: today(), templateId: chosenTemplate,
+          exercises: template.exercises, exercise: chosenExercise, set: added[0].set - 1, rest: added[0].rest
+        }));
         render();
         if (following) {
           chosenExercise = following.exercise;

@@ -688,6 +688,22 @@ def check_two_tap(context, base, errors):
     form.locator('button[type="submit"]').click()
     assert "technique" not in today()[-1] and today()[-1]["rpe"] is None
 
+    # Automatic rest: off by default, then only after a completed superset round.
+    clock = page.locator("#fp-rest-fab-clock")
+    assert clock.is_hidden()
+    page.clock.set_fixed_time(day + "T12:00:00")
+    page.locator("#fp-rest-toggle").click()
+    page.locator("#fp-rest-auto").check()
+    page.locator("#fp-rest-hide").click()
+
+    # A save the browser refuses must not start a rest.
+    before = get_store(page, WORKOUT_KEY)
+    page.evaluate("() => { window.realSet = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw Error('full'); }; }")
+    controlled.click()
+    page.evaluate("() => { Storage.prototype.setItem = window.realSet; }")
+    assert get_store(page, WORKOUT_KEY) == before and clock.is_hidden()
+    open_focus()
+
     order = []
     for index in range(4):
         order.append(title.inner_text().strip().split()[1])
@@ -696,6 +712,7 @@ def check_two_tap(context, base, errors):
             open_focus()
             assert title.inner_text().strip().split()[1] == order[-1]
         tap_set()
+        assert clock.is_visible() == (index == 1), (index, clock.is_visible())
         if index == 0:
             assert "Next: set 1 of Synthetic extension (SS1)." in page.locator("#toast").inner_text()
     assert order == ["curl", "extension", "curl", "extension"], order
