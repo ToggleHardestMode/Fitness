@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { SPRITES } from '../preview-v101/duck-sprites.js';
+import { readRoam, roamAllowed, saveRoam } from '../preview-v101/roaming-duck.js';
 import { DUCK_CHOICES, lapSeconds, readDuck, saveDuck } from '../preview-v101/finish-duck.js';
-import { conditionalTargets, liftResults, nextDate, weekPower } from '../preview-v101/finish-summary.js';
+import { conditionalTargets, duckMood, liftResults, nextDate, weekPower } from '../preview-v101/finish-summary.js';
 import { finishView } from '../preview-v101/finish-view.js';
 import { recommendNextExercise } from '../preview-v101/strength-journey.js';
 
@@ -140,4 +141,30 @@ test('duck choice is separate from records and every picture exists', () => {
   }
   const used = [...readFileSync(new URL('../preview-v101/finish-duck.js', import.meta.url), 'utf8').matchAll(/\['([a-z0-9]+)', [\d.]+/g)].map(m => m[1]);
   for (const name of used) assert.ok(SPRITES[name], name);
+});
+
+test('the wandering duck is on by default, leaves in Focus Mode and can be turned off', () => {
+  assert.equal(readRoam({getItem:() => null}), true);
+  assert.equal(readRoam({getItem:() => 'off'}), false);
+  assert.equal(readRoam({getItem() { throw Error('blocked'); }}), true);
+  assert.throws(() => saveRoam({setItem() { throw Error('full'); }}, false), /Nothing changed/);
+  const on = {enabled:true, page:'train', focusMode:false};
+  assert.equal(roamAllowed(on), true);
+  assert.equal(roamAllowed({...on, focusMode:true}), false);
+  assert.equal(roamAllowed({...on, page:'stats', focusMode:true}), true);
+  assert.equal(roamAllowed({...on, enabled:false}), false);
+});
+
+test('the wandering duck rests after symptoms in any workout today, scheduled or not', () => {
+  const s = base();
+  assert.deepEqual(duckMood(s, MON), {big:false, resting:false});
+  s.symptomLogs = [check('after')];
+  assert.equal(duckMood(s, MON).resting, false, 'a clear check is not a symptom');
+  for (const templateId of ['a', 'b', null]) {
+    s.symptomLogs = [check('after', MON, {templateId, severity:3, location:'foot'})];
+    assert.equal(duckMood(s, MON).resting, true, String(templateId));
+    assert.equal(duckMood(s, NEXT).resting, false);
+  }
+  s.logs = [1, 2].flatMap(set => [0, 1].map(exerciseIndex => log(MON, set, 20, 10, {exerciseIndex})));
+  assert.equal(duckMood(s, MON).big, true);
 });

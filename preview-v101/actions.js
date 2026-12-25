@@ -9,6 +9,8 @@ import { V103_CSV, v103Templates } from './v103-data.js';
 import { focusEntries, nextFocusStep, nextPendingExercise, nextPendingSet, restAfterSave, resumeFocusStep } from './focus-mode.js';
 import { findFeature } from './features.js';
 import { mountDuck, readDuck, saveDuck } from './finish-duck.js';
+import { mountRoam, readRoam, roamAllowed, saveRoam } from './roaming-duck.js';
+import { duckMood } from './finish-summary.js';
 import { finishFacts } from './finish-view.js';
 import { workoutProgress } from './home-view.js';
 import { newlyRecordedSets } from './slime-hit.js';
@@ -104,7 +106,7 @@ export function createActions({ render, today, isPTReview }) {
     focusSet = reopened.focusSet;
   }
   let finishId = null, finishDate = null, finishOpenedAt = -Infinity, finishIsNew = false;
-  let duck = null, duckChoice = readDuck(localStorage);
+  let duck = null, duckChoice = readDuck(localStorage), roam = null, roamOn = readRoam(localStorage);
   let strengthJourneyIndex = 0;
   let statsTab = 'muscles', statsSort = 'az'; // UI-only.
   let selectedWeekStart = null; // UI-only; null always follows the current week.
@@ -247,8 +249,15 @@ export function createActions({ render, today, isPTReview }) {
     $('#toast').classList.remove('on'); // The screen itself confirms the save, and the message would cover a button.
     goto('finish');
   }
+  function refreshRoam() {
+    const on = !storageError && roamAllowed({ enabled: roamOn, page, focusMode });
+    if (!roam && !on) return;
+    roam ??= mountRoam($('#main'));
+    roam.set({ on, ...duckMood(state, today()) });
+  }
   // Runs after every render, because render replaces the stage.
   function refreshDuck() {
+    refreshRoam();
     duck?.stop();
     duck = null;
     const stage = $('#duck-stage');
@@ -452,7 +461,7 @@ export function createActions({ render, today, isPTReview }) {
     if (page === 'train') return trainOptions();
     if (page === 'finish') return { finishId, finishDate, duck: duckChoice };
     if (page === 'plan') return { pendingWorkouts, pendingReturnStage, pendingV103, customizing };
-    return { pendingBackup, resetBackupReady, storagePersistenceStatusLabel, walkerDataUrl, slimeHitEnabled, duck: duckChoice };
+    return { pendingBackup, resetBackupReady, storagePersistenceStatusLabel, walkerDataUrl, slimeHitEnabled, duck: duckChoice, roamOn };
   }
 
   function timerRemaining() {
@@ -1326,6 +1335,18 @@ export function createActions({ render, today, isPTReview }) {
         } finally {
           renderKeepingSet();
           $('#duck-theme')?.focus({ preventScroll: true });
+        }
+      });
+      return;
+    }
+    if (target.id === 'duck-roam') {
+      tryAction(() => {
+        try {
+          saveRoam(localStorage, target.checked);
+          roamOn = target.checked;
+        } finally {
+          target.checked = roamOn;
+          refreshRoam();
         }
       });
       return;

@@ -85,3 +85,7 @@ export function conditionalTargets(state, templateId, date) {
     .map(({name, exerciseIndex, plan}) => ({name, exerciseIndex, status:plan.status, sets:plan.targets}));
   return {next, targets, reviewOnly:plans.every(({plan}) => plan.status === 'pt-review')};
 }
+
+// The wandering duck: grown from Rising, and resting after symptoms in any workout today.
+export const duckMood = (state, today) => ({ big: weekPower(state, today, today).level > 1,
+  resting: state.templates.some(t => concerningSymptoms(state, t.id, today)) });
