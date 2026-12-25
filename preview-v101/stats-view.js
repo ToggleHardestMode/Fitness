@@ -1,6 +1,6 @@
 import { esc } from './html.js';
 import { mondayOf } from './week-window.js';
-import { STATUS, bodyTrend, changeText, liftTrends, muscleWeek, overlapSummary } from './muscle-stats.js';
+import { STATUS, bodyTrend, changeText, lifetimeLifts, liftTrends, longDate, muscleWeek, overlapSummary } from './muscle-stats.js';
 
 export const STATS_TABS = [['muscles','Muscles'], ['overlap','Overlap'], ['body','Body'], ['lifts','Lifts']];
 const exact = n => Number(n).toLocaleString('en-SG', {maximumFractionDigits:3});
@@ -109,6 +109,7 @@ const setText = (s, timed) => (s.kg ? exact(s.kg) + ' kg × ' : '') + s.reps + (
 function liftsTab(state, _options, {nice, today}) {
   const lifts = liftTrends(state, today());
   if (!lifts.length) return '<section class="card"><p>No saved lifts yet.</p></section>';
+  const life = lifetimeLifts(state, today());
   const groups = lifts.reduce((m,l) => m.set(l.workoutId, [...(m.get(l.workoutId) || []), l]), new Map());
   const newest = list => list.reduce((date,l) => l.now.date > date ? l.now.date : date, '');
   const ordered = [...groups.values()].sort((a,b) => newest(b).localeCompare(newest(a)));
@@ -116,12 +117,14 @@ function liftsTab(state, _options, {nice, today}) {
     .filter(([n]) => n).map(([n,r]) => n + ' ' + r).join(' · ') || 'nothing to compare yet';
   return `<section class="card st-card"><h2>Now and about 4 weeks ago</h2><p class="hint">Heaviest set, then most reps, for the same exercise in
     the same workout. Up means more weight or reps with neither lower. Mixed means one rose and the other fell.</p>
+    ${life.compared ? `<p id="st-lifetime"><strong>All time: ${life.up} of ${life.compared} lifts up</strong> since their first saved session.</p>` : ''}
     ${ordered.map((list,i) => `<details${i ? '' : ' open'}><summary><span><strong>${esc(list[0].workout)}</strong><small>${summary(list)}</small></span></summary>
     <ul class="st-list">${list.map(l => `<li class="st-row"><div class="st-line"><strong>${esc(l.name)}</strong>
       ${l.result ? `<b class="st-status ${l.result.toLowerCase()}">${l.result}</b>` : ''}</div>
       <p>${nice(l.now.date)}: <strong>${setText(l.now, l.timed)}</strong>${l.now.rpe ? ' · RPE ' + l.now.rpe : ''}</p>
       <p class="hint">${l.before ? nice(l.before.date) + ': ' + setText(l.before, l.timed) + (l.before.rpe ? ' · RPE ' + l.before.rpe : '') :
-        'No session 3 to 5 weeks earlier'}</p></li>`).join('')}</ul></details>`).join('')}</section>`;
+        'No session 3 to 5 weeks earlier'}</p>
+      ${l.start ? `<p class="hint">First, ${longDate(l.start.first.date)}: ${setText(l.start.first, l.timed)} · ${l.start.result} since</p>` : ''}</li>`).join('')}</ul></details>`).join('')}</section>`;
 }
 
 // Weight swings daily, so each week needs two readings. Waist is usually measured weekly, so one is enough.

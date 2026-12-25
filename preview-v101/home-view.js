@@ -3,8 +3,9 @@ import { expectedSetCount } from './active-sets.js';
 import { DAY_NAMES, addDays, weekdayOf } from './core.js';
 import { backupReminderCard } from './dashboard-view.js';
 import { esc } from './html.js';
-import { STATUS, bodyTrend, changeText, muscleWeek } from './muscle-stats.js';
+import { STATUS, bodyTrend, changeText, lifetimeLifts, longDate, muscleWeek } from './muscle-stats.js';
 import { movesFor } from './taper-review.js';
+import { lifetimeTotals } from './training-analytics.js';
 import { musclesOf, priorities } from './v-taper.js';
 import { mondayOf } from './week-window.js';
 
@@ -84,10 +85,22 @@ function bodyTile(state, field, label, unit, minimum, { today, nice }) {
     <strong>${value == null ? 'Not recorded' : value + ' ' + unit}</strong><small>${note}</small></button>`;
 }
 
+function lifetimeCard(state, { today, fmt }) {
+  const total = lifetimeTotals(state, today()), lifts = lifetimeLifts(state, today());
+  if (!total.sets) return '';
+  const cell = (value, label) => `<span><strong>${value}</strong><span>${label}</span></span>`;
+  return `<button type="button" class="card hm-life" data-action="open-stats" data-value="lifts">
+    <span class="hm-life-head"><b>All time</b><small>Since ${longDate(total.since)}</small></span>
+    <span class="hm-life-row">${cell(fmt(total.days), total.days === 1 ? 'training day' : 'training days')}
+    ${cell(fmt(total.sets), total.sets === 1 ? 'set' : 'sets')}
+    ${lifts.compared ? cell(`${lifts.up} of ${lifts.compared}`, 'lifts up') : cell('–', 'lifts up · needs 2 sessions')}</span></button>`;
+}
+
 export function homeView(state, _options, helpers, storage) {
   const next = nextWorkout(state, helpers.today());
   return `${helpers.shellHeading()}${workoutCard(state, next, helpers)}${muscleCard(state, next, helpers)}
     <div class="hm-tiles">${bodyTile(state, 'weight', 'Body weight', 'kg', 2, helpers)}${bodyTile(state, 'waist', 'Waist', 'cm', 1, helpers)}</div>
+    ${lifetimeCard(state, helpers)}
     ${backupReminderCard(storage, helpers.today)}
     <nav class="hm-actions" aria-label="Nutrition quick links"><a class="btn secondary" href="./nutrition.html">Nutrition</a>
     <a class="btn secondary" href="./food-diary.html">Food Diary</a>

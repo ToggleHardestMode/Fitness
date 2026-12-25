@@ -567,7 +567,7 @@ def check_stats(context, base, errors):
     # Home: the workout first, this week's gaps, and one tap into the right logging mode.
     home = " ".join(page.locator("#main").inner_text().split())
     for text in ("Lower B", "5 exercises · 9 sets", "PT review required", "8 Covered 4 Started 1 Not yet",
-                 "Not yet: Hamstrings", "Today’s workout trains all of these", "8 of 8 Lats"):
+                 "Not yet: Hamstrings", "Today’s workout trains all of these", "8 of 8 Lats", "All time Since"):
         assert text in home, (text, home)
     for width in (320, 390, 428):
         page.set_viewport_size({"width": width, "height": 844})
@@ -582,6 +582,11 @@ def check_stats(context, base, errors):
     page.get_by_role("button", name="Standard logging").click()
     assert page.locator('[data-action="save-controlled"]').count() == 0
     assert page.locator("#active-workout option:checked").inner_text().endswith("Lower B [PT Review]")
+    go(page, "dashboard")
+    lifts_up = page.locator(".hm-life-row > span").nth(2).locator("strong").inner_text()
+    page.locator(".hm-life").click()
+    if lifts_up != "–":
+        assert f"All time: {lifts_up} lifts up" in page.locator("#st-lifetime").inner_text()
     go(page, "dashboard")
     page.locator(".hm-tile").filter(has_text="Waist").click()
     assert page.locator("[data-body='waist']").is_visible()
