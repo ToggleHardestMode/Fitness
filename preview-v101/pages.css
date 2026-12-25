@@ -2794,3 +2794,12 @@ html:has(#sets-form) {
 .feature-list div { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; }
 .feature-list .btn { min-height: 44px; padding: 4px 6px; font-size: 13px; line-height: 1.2; }
 [id^="tools-"], #plan-import, #plan-older, #schedule-form, #vt-plan, #metrics-form, #symptom-form { scroll-margin-top: 12px; }
+
+/* Wandering duck. Taps pass through it, and it stays under the bottom tabs, timers and messages. */
+.roam { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 15; pointer-events: none; }
+.roam[hidden] { display: none; }
+.roam-mover, .roam-flip, .roam-body, .roam-crumb { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.roam-mover { transition: opacity .2s; }
+.roam-mover.away { opacity: 0; }
+.roam-crumb { width: 3px; height: 3px; background: #ffd78a; }
+@media print { .roam { display: none; } }

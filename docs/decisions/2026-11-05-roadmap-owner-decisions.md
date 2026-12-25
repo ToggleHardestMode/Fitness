@@ -108,5 +108,10 @@ weekly progress. The rest of the freeze stays in place.
 limits and the same setting. It is the default when no choice is saved. A saved choice is kept, and all six duck
 themes stay available.
 
+**Wandering duck, asked for by the owner on 2026-12-25, approved when this change is merged:** a small duck walks along
+and pecks at the cards and buttons on every tab and food page. It leaves in Focus Mode, never blocks a tap, stops only
+where it covers no words or controls, holds still while the owner types and when symptoms are logged, and does not move
+with Reduce Motion. One display setting, `fitnesspilot.preview.v101.ui.duck-roam.v1`, turns it off in Tools.
+
 The finish screen shows next targets only from `recommendNextExercise`, assuming a clear
 next-morning check and recovery of 4, and says so. The assumption is never saved.

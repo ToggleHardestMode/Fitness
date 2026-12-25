@@ -1582,6 +1582,9 @@ def smoke(repo, chromium_binary=None, headed=False):
                     check_rescue_export(effort, base, errors)
                     check_iphone_fixes(effort, base, errors)
                     check_last_note(effort, base, errors)
+                with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as roaming:
+                    check_roaming_duck(roaming, base, errors)
+                    findings.append("The wandering duck moves and pecks, passes taps through, leaves in Focus Mode and changes no record.")
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as awake:
                     check_keep_awake(awake, base, errors)
                     findings.append("Keep screen on is off by default and follows today's open workout only.")
@@ -1772,7 +1775,7 @@ def check_food_card(context, base, errors):
     page.locator("#active-date").fill("2026-10-20")
     page.locator("#active-date").dispatch_event("change")
     ids = page.evaluate("import('./features.js').then(m => m.FEATURES.flatMap(g => g.items).filter(i => i.id))")
-    assert len(ids) == 19, len(ids)
+    assert len(ids) == 20, len(ids)
     for item in ids:
         go(page, "tools")
         page.locator(f'.feature-list [data-value="{item["id"]}"]').click()
@@ -2119,6 +2122,90 @@ def check_iphone_fixes(context, base, errors):
         page.goto(base + f"/{name}.html", wait_until="domcontentloaded")
         fields(name)
     page.close()
+
+
+def check_roaming_duck(context, base, errors):
+    """The duck moves and pecks on ordinary screens, never blocks a tap or a record, and leaves in Focus Mode."""
+    page = context.new_page()
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    fixtures = create_fixtures()
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    page.locator("nav.bottom-tabs").wait_for()
+    set_seed(page, fixtures)
+    page.reload(wait_until="domcontentloaded")
+    before = page.evaluate("key => localStorage.getItem(key)", WORKOUT_KEY)
+    layer, body = page.locator(".roam"), "document.querySelector('.roam-body')"
+    peck = body + ".getAnimations().length > 0"
+    spot = "() => { const r = document.querySelector('.roam-mover').getBoundingClientRect(); return [r.left, r.top]; }"
+    settled = "document.querySelector('.roam-mover').getAnimations().every(a => a.playState !== 'running')"
+
+    def until(test, seconds, why):
+        # The page's security policy blocks wait_for_function, so poll.
+        for _ in range(int(seconds * 12.5)):
+            if test():
+                return
+            page.wait_for_timeout(80)
+        raise AssertionError(why)
+
+    def moved(start):
+        now = page.evaluate(spot)
+        return abs(now[0] - start[0]) + abs(now[1] - start[1]) > 12
+
+    until(lambda: page.evaluate(peck), 40, "the duck never pecked")
+    first = page.evaluate(spot)
+    until(lambda: moved(first), 40, "the duck never moved")
+    assert layer.get_attribute("aria-hidden") == "true"
+    assert layer.evaluate("el => [el, ...el.querySelectorAll('*')].every(n => getComputedStyle(n).pointerEvents === 'none')")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+    # Standard logging has the duck; it holds still while a number is typed; Focus Mode removes it.
+    go(page, "train")
+    page.locator("#workout-choice, #sets-form, main select").first.wait_for()
+    if page.locator("#sets-form").count() == 0:
+        page.locator("main select").first.select_option(index=1)
+    page.locator("#sets-form").wait_for()
+    toggle = page.locator('[data-action="focus-toggle"]')
+    if toggle.get_attribute("aria-pressed") == "true":
+        toggle.click()
+    assert layer.get_attribute("hidden") is None
+    field = page.locator('#sets-form [name="reps0"]')
+    field.focus()
+    page.wait_for_timeout(2600)
+    until(lambda: page.evaluate(settled), 8, "the duck kept moving")
+    held = page.evaluate(spot)
+    page.wait_for_timeout(2500)
+    assert page.evaluate(spot) == held and not page.evaluate(peck), "it must hold still while typing"
+    field.blur()
+    toggle.click()
+    assert toggle.get_attribute("aria-pressed") == "true" and layer.get_attribute("hidden") is not None
+    page.wait_for_timeout(1500)
+    assert layer.get_attribute("hidden") is not None and page.evaluate(body + ".getAnimations({subtree: true}).filter(a => a.playState === 'running').length") == 0
+    go(page, "stats")
+    assert layer.get_attribute("hidden") is None
+
+    # The food pages have it too, and the switch in Tools is remembered everywhere.
+    for name in ("food-diary", "nutrition", "nutrition-cheatsheet"):
+        page.goto(f"{base}/{name}.html", wait_until="domcontentloaded")
+        until(lambda: page.locator(".roam-mover").count() and page.evaluate("document.querySelector('.roam-mover').getAnimations().length > 0"), 15, name)
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    go(page, "tools")
+    page.locator("#duck-roam").uncheck()
+    assert layer.get_attribute("hidden") is not None
+    page.reload(wait_until="domcontentloaded")
+    page.locator("nav.bottom-tabs").wait_for()
+    assert layer.count() == 0
+    page.goto(base + "/food-diary.html", wait_until="load")
+    assert layer.count() == 0
+    page.evaluate("localStorage.setItem('fitnesspilot.preview.v101.ui.duck-roam.v1', 'on')")
+
+    # Reduce Motion keeps it in one place.
+    page.emulate_media(reduced_motion="reduce")
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    page.wait_for_timeout(1500)
+    held = page.evaluate(spot)
+    page.wait_for_timeout(4000)
+    assert page.evaluate(spot) == held and not page.evaluate(peck)
+    assert page.evaluate("key => localStorage.getItem(key)", WORKOUT_KEY) == before
 
 
 def check_last_note(context, base, errors):
