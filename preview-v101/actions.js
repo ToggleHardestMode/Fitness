@@ -35,7 +35,7 @@ import {
   requestPersistentStorage
 } from './backup-reminder.js';
 import { loadWorkoutState, saveWorkoutState } from './state.js';
-import { clearSetDraft, fillForm, formFields, readSetDraft, saveSetDraft } from './set-draft.js';
+import { clearSetDraft, fillForm, formFields, readSetDraft, saveSetDraft, storedSetDraft } from './set-draft.js';
 import {
   DAYS,
   DAY_NAMES,
@@ -85,8 +85,12 @@ export function createActions({ render, today, isPTReview }) {
     pendingReturnStage = null,
     pendingV103 = null;
   // After a reload, go straight back to a set that was typed but not saved.
-  const reopened = storageError ? null : readSetDraft(localStorage, state);
-  let draftOwned = !!reopened; // Another tab's draft is never cleared from here.
+  // This tab's own copy survives a reload; the shared copy is for when the phone closed the app completely.
+  const draftStores = [sessionStorage, localStorage];
+  const draftStore = storageError ? null : draftStores.find((store) => readSetDraft(store, state));
+  const reopened = draftStore ? readSetDraft(draftStore, state) : null;
+  let ownDraft = reopened ? storedSetDraft(draftStore) : null, // Another tab's draft is never cleared from here.
+    draftTyped = '';
   if (reopened) {
     page = 'train';
     activeDate = reopened.date;
@@ -263,13 +267,20 @@ export function createActions({ render, today, isPTReview }) {
   function rememberDraft() {
     if (storageError) return;
     if (setFormEdited()) {
-      saveSetDraft(localStorage, state, {
-        date: activeDate, templateId: chosenTemplate, exerciseIndex: chosenExercise, focusMode, focusSet
-      }, formFields($('#sets-form')));
-      draftOwned = true;
-    } else if (draftOwned) {
-      clearSetDraft(localStorage);
-      draftOwned = false;
+      const place = { date: activeDate, templateId: chosenTemplate, exerciseIndex: chosenExercise, focusMode, focusSet };
+      const fields = formFields($('#sets-form')), typed = JSON.stringify([place, fields]), now = Date.now();
+      if (ownDraft && typed === draftTyped) return; // Only a tap or a field losing focus; nothing new to keep.
+      const written = draftStores.map((store) => {
+        const text = saveSetDraft(store, state, place, fields, now);
+        // Storage refused it: this tab's older draft must not come back in place of what is on screen.
+        if (!text) clearSetDraft(store, ownDraft);
+        return text;
+      });
+      ownDraft = written.find(Boolean) ?? null;
+      draftTyped = typed;
+    } else if (ownDraft) {
+      for (const store of draftStores) clearSetDraft(store, ownDraft);
+      ownDraft = null;
     }
   }
   // Runs once, after the first render. It only fills the form; saving still needs the usual tap.

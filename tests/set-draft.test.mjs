@@ -16,8 +16,18 @@ test('a draft returns exactly what was typed, in its own storage entry', () => {
   const draft = readSetDraft(storage, state(), NOW + HOUR);
   assert.deepEqual(draft.fields, fields);
   assert.deepEqual({ ...place }, Object.fromEntries(Object.keys(place).map((key) => [key, draft[key]])));
-  clearSetDraft(storage);
+  clearSetDraft(storage, storage.getItem(SET_DRAFT_KEY));
   assert.equal(readSetDraft(storage, state(), NOW), null);
+});
+
+test('a tab removes only the draft it wrote, never a newer one from another tab', () => {
+  const storage = memory();
+  const first = saveSetDraft(storage, state(), place, { kg1: '20' }, NOW);
+  const second = saveSetDraft(storage, state(), place, { kg1: '30' }, NOW + 1);
+  for (const own of [first, null, undefined]) clearSetDraft(storage, own);
+  assert.equal(readSetDraft(storage, state(), NOW + 1).fields.kg1, '30');
+  clearSetDraft(storage, second);
+  assert.equal(storage.map.size, 0);
 });
 
 test('a draft older than six hours, or from a clock that moved back, is not used', () => {
@@ -48,7 +58,9 @@ test('damaged drafts are ignored', () => {
 test('when storage is full, an older draft does not return in place of newer typing', () => {
   const storage = saved();
   storage.setItem = () => { throw Error('full'); };
-  saveSetDraft(storage, state(), place, { kg1: '30' }, NOW);
+  const own = storage.getItem(SET_DRAFT_KEY);
+  assert.equal(saveSetDraft(storage, state(), place, { kg1: '30' }, NOW), null);
+  clearSetDraft(storage, own);
   assert.equal(readSetDraft(storage, state(), NOW), null);
 });
 

@@ -695,7 +695,8 @@ def check_set_draft(context, base, errors):
     set_seed(page, fixtures)
     page.reload(wait_until="domcontentloaded")
     form, note = page.locator("#sets-form"), page.locator("#draft-note")
-    draft = lambda: page.evaluate("() => localStorage.getItem('fitnesspilot.preview.v101.ui.set-draft.v1')")
+    draft = lambda: page.evaluate("() => [sessionStorage, localStorage].map(s => s.getItem("
+                                  "'fitnesspilot.preview.v101.ui.set-draft.v1')).find(Boolean) ?? null")
 
     def reload():
         page.reload(wait_until="domcontentloaded")
@@ -739,6 +740,41 @@ def check_set_draft(context, base, errors):
     assert draft() is None and note.count() == 0
     reload()
     assert note.count() == 0 and get_store(page, WORKOUT_KEY) == before
+
+    # Two tabs: saving in the first must not delete newer typing in the second.
+    def open_set(tab):
+        go(tab, "train")
+        tab.locator("#active-workout").select_option(index=1)
+
+    other = context.new_page()
+    other.on("pageerror", lambda exc: errors.append(str(exc)))
+    other.goto(base + "/index.html", wait_until="domcontentloaded")
+    open_set(page)
+    open_set(other)
+    form.locator('[name="kg0"]').fill("11")
+    other.locator('#sets-form [name="kg1"]').fill("44")
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.locator("nav.bottom-tabs button[data-page='stats']").click()
+    other.reload(wait_until="domcontentloaded")
+    assert other.locator('#sets-form [name="kg1"]').input_value() == "44"
+    # A fresh tab stands for the app reopened after the phone closed it.
+    fresh = context.new_page()
+    fresh.goto(base + "/index.html", wait_until="domcontentloaded")
+    assert fresh.locator('#sets-form [name="kg1"]').input_value() == "44"
+    fresh.close()
+    # Typing in one tab last must not replace what the other shows after its own reload.
+    open_set(page)
+    form.locator('[name="kg0"]').fill("12")
+    other.reload(wait_until="domcontentloaded")
+    assert other.locator('#sets-form [name="kg1"]').input_value() == "44"
+    reload()
+    assert form.locator('[name="kg0"]').input_value() == "12"
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.locator('[data-action="draft-discard"]').click()
+    other.once("dialog", lambda dialog: dialog.accept())
+    other.locator('[data-action="draft-discard"]').click()
+    assert draft() is None
+    other.close()
 
     # Standard logging: ticks come back too, and one save records the set once and ends the draft.
     go(page, "train")

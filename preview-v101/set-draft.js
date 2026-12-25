@@ -1,4 +1,4 @@
-// One unsaved set form, kept so a reload does not lose typing. It is never a workout record or part of a backup.
+// One unsaved set form per tab, kept so a reload does not lose typing. It is never a workout record or part of a backup.
 export const SET_DRAFT_KEY = 'fitnesspilot.preview.v101.ui.set-draft.v1';
 export const SET_DRAFT_HOURS = 6;
 
@@ -9,15 +9,20 @@ function basis(state, { date, templateId, exerciseIndex }) {
     row.templateId === templateId && row.exerciseIndex === exerciseIndex)]) : null;
 }
 
+// Returns the stored text, which identifies this draft, or null when storage refused it.
 export function saveSetDraft(storage, state, place, fields, now = Date.now()) {
-  try {
-    storage.setItem(SET_DRAFT_KEY, JSON.stringify({ ...place, fields, basis: basis(state, place), at: now }));
-  } catch {
-    clearSetDraft(storage); // An older draft must not come back in place of what is on screen.
-  }
+  const text = JSON.stringify({ ...place, fields, basis: basis(state, place), at: now });
+  try { storage.setItem(SET_DRAFT_KEY, text); } catch { return null; }
+  return text;
 }
 
-export function clearSetDraft(storage) {
+export function storedSetDraft(storage) {
+  try { return storage.getItem(SET_DRAFT_KEY); } catch { return null; }
+}
+
+// Removes only the draft this tab last wrote or restored. Another tab may have stored a newer one since.
+export function clearSetDraft(storage, own) {
+  if (!own || storedSetDraft(storage) !== own) return;
   try { storage.removeItem(SET_DRAFT_KEY); } catch { /* Nothing more can be done. */ }
 }
 
