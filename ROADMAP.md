@@ -139,6 +139,7 @@ Not started unless the owner asks. Listed so nothing is lost.
 - **Calendar publishing:** B107.
 - **Process tooling:** B108.
 - **Cosmetics (frozen):** B089, B090, B091.
+- **Digital garden (idea, 2026-12-25):** find digital gardens worth emulating and a way to show training progress as one. Research first; building it needs an exception to the cosmetics freeze.
 
 ## ID ledger
 
