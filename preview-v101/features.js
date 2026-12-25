@@ -17,6 +17,7 @@ export const FEATURES = [
   { group: 'Plan', items: [
     { id: 'schedule', label: 'Weekly schedule', page: 'plan', target: '#schedule-form' },
     { id: 'taper', label: 'V-taper plan', page: 'plan', target: '#vt-plan' },
+    { id: 'older', label: 'Older plans', page: 'plan', target: '#plan-older' },
     { id: 'import', label: 'Import a workout', page: 'plan', target: '#plan-import' }] },
   { group: 'Tools', items: [
     { id: 'backup', label: 'Backup and restore', page: 'tools', target: '#tools-backup' },

@@ -2790,4 +2790,4 @@ html:has(#sets-form) {
 .feature-list h3 { margin: 10px 0 5px; font-size: 13px; color: var(--muted); }
 .feature-list div { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; }
 .feature-list .btn { min-height: 44px; padding: 4px 6px; font-size: 13px; line-height: 1.2; }
-[id^="tools-"], #plan-import, #schedule-form, #vt-plan, #metrics-form, #symptom-form { scroll-margin-top: 12px; }
+[id^="tools-"], #plan-import, #plan-older, #schedule-form, #vt-plan, #metrics-form, #symptom-form { scroll-margin-top: 12px; }

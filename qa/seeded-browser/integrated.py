@@ -1743,7 +1743,7 @@ def check_food_card(context, base, errors):
 
     seed([entry(1, "2026-10-28", 900, 90)])
     page.reload(wait_until="domcontentloaded")
-    assert "Nothing logged yet." in card(), card()
+    assert "No Food Diary entries today." in card(), card()
     # Returning to a frozen copy of Home reads the diary again.
     seed([entry(1, "2026-10-28", 900, 90), entry(2, day, 250.4, 20.5, 2), entry(3, day, 99, None)])
     page.evaluate("window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))")
@@ -1762,7 +1762,7 @@ def check_food_card(context, base, errors):
     page.locator("#active-date").fill("2026-10-20")
     page.locator("#active-date").dispatch_event("change")
     ids = page.evaluate("import('./features.js').then(m => m.FEATURES.flatMap(g => g.items).filter(i => i.id))")
-    assert len(ids) == 18, len(ids)
+    assert len(ids) == 19, len(ids)
     for item in ids:
         go(page, "tools")
         page.locator(f'.feature-list [data-value="{item["id"]}"]').click()

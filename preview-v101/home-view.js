@@ -110,7 +110,7 @@ export function foodCard(storage, { today, fmt }) {
       const text = unknown === count ? 'Unknown' : (unknown ? 'At least ' : '') + fmt(key === 'kcal' ? Math.round(value) : value) + unit;
       return `<div><strong>${text}</strong><span>${label}${unknown ? ` · ${unknown} blank` : ''}</span></div>`;
     };
-    body = count ? `<div class="hm-food-totals">${cell('kcal', 'calories', '')}${cell('protein', 'protein', ' g')}</div>` : '<p>Nothing logged yet.</p>';
+    body = count ? `<div class="hm-food-totals">${cell('kcal', 'calories', '')}${cell('protein', 'protein', ' g')}</div>` : '<p>No Food Diary entries today.</p>';
   }
   return `<section class="card st-card hm-food"><h2>Food today</h2>${body}
     <nav class="hm-actions" aria-label="Nutrition quick links"><a class="btn hm-log-food" href="./food-diary.html">Log food</a>
@@ -119,7 +119,7 @@ export function foodCard(storage, { today, fmt }) {
 
 function backupLine(storage, today) {
   const backup = workoutBackupStatus(storage, today());
-  return `<div class="hm-backup${backup.due ? ' due' : ''}" role="group" aria-label="Workout backup status"><span>${backup.due ? '<strong>Backup due.</strong> ' : ''}${esc(backup.label)}</span>
+  return `<div class="hm-backup${backup.due ? ' due' : ''}" role="group" aria-label="Workout backup status"><span>${backup.due ? '<strong>Backup due.</strong> ' : ''}${esc(backup.label)} Food Diary backs up separately.</span>
     <button type="button" class="btn ghost" data-action="open-feature" data-value="backup">Back up</button></div>`;
 }
 

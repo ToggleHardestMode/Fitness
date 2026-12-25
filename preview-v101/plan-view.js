@@ -110,7 +110,7 @@ export function planView(state, { pendingWorkouts, pendingReturnStage, pendingV1
     `<button class="btn" type="submit">Save weekly schedule</button></div></form></section>
   ${taperPlan(state)}
   ${returnStagePanel(state, pendingReturnStage)}
-  <div class="section-label"><h2>Current target workout · V10.3</h2><span>Opt-in import</span></div>
+  <div class="section-label" id="plan-older"><h2>Current target workout · V10.3</h2><span>Opt-in import</span></div>
   <section class="card stack codex-program" id="v103-import">
     <div class="eyebrow">V10.3 · CANONICAL FOUR-DAY PROGRAM</div><h2>V10.3 Home Upper / Lower</h2>
     <p class="subtle small">4 workouts · 27 exercises · 56 prescribed working sets: ` +

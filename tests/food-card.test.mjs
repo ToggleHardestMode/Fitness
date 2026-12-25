@@ -9,8 +9,8 @@ const entry = (n, extra) => ({id:'synthetic-' + n, date:'2026-12-25', name:'<b>x
 const card = entries => foodCard({getItem:key => key === FOOD_KEY ? JSON.stringify({version:1, entries}) : null}, helpers).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
 test('food card totals today and never guesses blanks', () => {
-  assert.match(card([]), /Nothing logged yet/);
-  assert.match(card([entry(1, {date:'2026-12-24'})]), /Nothing logged yet/);
+  assert.match(card([]), /No Food Diary entries today/);
+  assert.match(card([entry(1, {date:'2026-12-24'})]), /No Food Diary entries today/);
   assert.match(card([entry(1, {servings:2.5}), entry(2, {kcal:1000, protein:0.1})]), /1,250 calories 25\.1 g protein/);
   assert.match(card([entry(1), entry(2, {kcal:null})]), /At least 100 calories · 1 blank 20 g protein/);
   assert.match(card([entry(1, {kcal:null, protein:0})]), /Unknown calories · 1 blank 0 g protein/);
