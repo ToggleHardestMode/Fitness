@@ -50,6 +50,7 @@ export const taperDays = [
 export const taperMoves = taperDays.flatMap(d => d.moves);
 export const regions = ['Lats', 'Upper Back', 'Rear Delts', 'Side Delts', 'Chest', 'Front Delts',
   'Biceps', 'Triceps', 'Quads', 'Hamstrings', 'Glutes', 'Calves', 'Core'];
+export const priorities = regions.slice(0, 3);
 export const musclesOf = m => [m.muscle, ...m.assists];
 
 export function volume(rows) {

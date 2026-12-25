@@ -535,6 +535,45 @@ def check_undo_set(context, base, errors):
     page.close()
 
 
+def check_stats(context, base, errors):
+    """The Stats page shows hand-checked V-taper totals, fits small phones and writes nothing."""
+    page = context.new_page()
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.clock.set_fixed_time("2026-10-30T12:00:00")
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    page.evaluate("""async key => {
+      const c = await import('./core.js'), v = await import('./v-taper.js');
+      const s = v.addTaper(c.emptyState()).state;
+      for (const t of s.templates) s.assignments[t.day] = t.id;
+      for (const t of s.templates.slice(0, 3)) t.exercises.forEach((e, x) => {
+        for (let n = 1; n <= e.sets; n++) s.logs.push({id: [t.id, x, n].join(), date: c.addDays('2026-10-26', t.day),
+          templateId: t.id, exerciseIndex: x, set: n, kg: 10, reps: 10, rpe: 8, rest: 90, notes: '', tempo: ''});
+      });
+      localStorage.setItem(key, JSON.stringify(s));
+    }""", WORKOUT_KEY)
+    page.reload(wait_until="domcontentloaded")
+    before = page.evaluate("() => JSON.stringify({...localStorage})")
+    go(page, "stats")
+    for muscle, total, status in (("Biceps", "8 of 8 sets", "Covered"), ("Quads", "4 of 6 sets", "Started"),
+                                  ("Hamstrings", "0 of 2 sets", "Not yet"), ("Side Delts", "5 of 5 sets", "Covered")):
+        text = " ".join(page.locator(f"[data-muscle='{muscle}']").inner_text().split())
+        assert total in text and status in text, text
+    assert "42 sets saved this week · 42 counted here." in " ".join(page.locator("#st-reconcile").inner_text().split())
+    page.locator("[data-action='stats-sort'][data-value='gaps']").click()
+    assert page.locator("[data-muscle]").first.get_attribute("data-muscle") == "Hamstrings"
+    for width in (320, 390, 428):
+        page.set_viewport_size({"width": width, "height": 844})
+        for tab in ("muscles", "overlap", "body", "lifts"):
+            page.locator(f"[data-action='stats-tab'][data-value='{tab}']").click()
+            layout = page.evaluate("""() => ({
+              wide: document.documentElement.scrollWidth > innerWidth || [...document.querySelectorAll('nav.bottom-tabs button')]
+                .some(b => b.getBoundingClientRect().right > innerWidth || b.getBoundingClientRect().left < 0),
+              small: [...document.querySelectorAll('#main button, #main summary')].filter(b => b.offsetParent && b.offsetHeight < 44).length})""")
+            assert layout == {"wide": False, "small": 0}, (width, tab, layout)
+    assert page.evaluate("() => JSON.stringify({...localStorage})") == before
+    page.close()
+
+
 def check_two_tap(context, base, errors):
     page = context.new_page()
     page.on("pageerror", lambda exc: errors.append(str(exc)))
@@ -1259,6 +1298,9 @@ def smoke(repo, chromium_binary=None, headed=False):
                     check_effort(effort, base, errors)
                     check_undo_set(effort, base, errors)
                     check_two_tap(effort, base, errors)
+                with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as stats:
+                    check_stats(stats, base, errors)
+                    findings.append("Stats totals match a hand-checked V-taper week at three phone widths without changing storage.")
                     findings.append("All reps-left choices update only the draft. Unsure and exact half-step RPE survive save and reload.")
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as batch_csv:
                     check_batch_csv(batch_csv, base, errors)

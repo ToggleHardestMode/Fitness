@@ -10,7 +10,7 @@ const v102 = parseV102Coefficients(), v103 = parseV103Coefficients();
 const gap = (a, b) => (Date.parse(b) - Date.parse(a)) / 86400000;
 
 // Mixed weeks can include earlier programs. Credit only their own mapped exercises.
-function movesFor(t) {
+export function movesFor(t) {
   const table = isV103OverlapTemplate(t) ? v103 : isV102OverlapTemplate(t) ? v102 : null;
   if (!table) return mappedMoves(t);
   return t.exercises.map(e => {
@@ -155,7 +155,7 @@ export function weeklyReview(state, monday, today) {
       !done && actual[region].indirect > 0 ? 'assists' : 'within';
     balance[region] = {due, status, sources, outside:info[region].outside};
   }
-  return {end, through, recovery:state.metrics.find(m => m.date === end)?.recovery ?? null,
+  return {dates, end, through, recovery:state.metrics.find(m => m.date === end)?.recovery ?? null,
     planned, actual, balance, spacing, trends, excludedPlan, excludedLogs,
     plannedCount:scheduled.reduce((n,r) => n + r.count, 0), loggedCount:logged.reduce((n,r) => n + r.count, 0)};
 }

@@ -83,6 +83,7 @@ export function createActions({ render, today, isPTReview }) {
     pendingReturnStage = null,
     pendingV103 = null;
   let strengthJourneyIndex = 0;
+  let statsTab = 'muscles', statsSort = 'az'; // UI-only.
   let selectedWeekStart = null; // UI-only; null always follows the current week.
   let strengthViewMetric = 'load',
     strengthHistoryFilter = 'all';
@@ -285,6 +286,7 @@ export function createActions({ render, today, isPTReview }) {
         walkerDataUrl
       };
     }
+    if (page === 'stats') return { selectedWeekStart, statsTab, statsSort };
     if (page === 'train') return trainOptions();
     if (page === 'plan') return { pendingWorkouts, pendingReturnStage, pendingV103, customizing };
     return { pendingBackup, resetBackupReady, storagePersistenceStatusLabel, walkerDataUrl, slimeHitEnabled };
@@ -484,6 +486,14 @@ export function createActions({ render, today, isPTReview }) {
         if (chosenTemplate) resumeFocus();
         goto('train');
         if (!scheduled) $('#active-workout')?.focus();
+        return;
+      }
+      if (act === 'stats-tab' || act === 'stats-sort') {
+        const value = button.dataset.value;
+        if (act === 'stats-tab') statsTab = value;
+        else statsSort = value;
+        render();
+        $(`[data-action="${act}"][data-value="${value}"]`)?.focus();
         return;
       }
       if (['week-prev', 'week-next', 'week-current', 'week-latest'].includes(act)) {
