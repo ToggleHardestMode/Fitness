@@ -1577,6 +1577,7 @@ def smoke(repo, chromium_binary=None, headed=False):
                     check_finish(effort, base, errors)
                     check_food_card(effort, base, errors)
                     check_two_windows(effort, base, errors)
+                    check_two_food_windows(effort, base, errors)
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as awake:
                     check_keep_awake(awake, base, errors)
                     findings.append("Keep screen on is off by default and follows today's open workout only.")
@@ -1918,6 +1919,78 @@ def check_two_windows(context, base, errors):
     assert "replaced" in page.locator("#main").inner_text()
     assert page.locator("#sets-form [name=kg0]").input_value() != "91"
     page.close()
+
+
+def check_two_food_windows(context, base, errors):
+    """Two open Food Diaries: neither may erase what the other saved."""
+    old, new = context.new_page(), context.new_page()
+    # The first window ignores the live notice, as a frozen phone page would.
+    old.add_init_script("window.addEventListener('storage', e => { if (!window.hear) e.stopImmediatePropagation(); }, true)")
+    old.goto(base + "/food-diary.html", wait_until="domcontentloaded")
+    old.evaluate("localStorage.clear()")
+    day = "2030-02-01"
+    for each in (old, new):
+        each.on("pageerror", lambda exc: errors.append(str(exc)))
+        each.on("dialog", lambda dialog: dialog.accept())
+        each.goto(base + "/food-diary.html", wait_until="domcontentloaded")
+        select_day(each, day)
+    raw = lambda: old.evaluate("key => localStorage.getItem(key)", FOOD_KEY)
+    foods = lambda: [(row["name"], row["kcal"]) for row in json.loads(raw())["entries"]]
+    status = lambda each: each.locator("#fd-status").inner_text()
+    listed = lambda each: each.locator("#fd-list").inner_text()
+
+    def add(each, name, kcal):
+        each.locator("#fd-name").fill(name)
+        each.locator("#fd-kcal").fill(kcal)
+        each.locator("#fd-save").click()
+
+    add(new, "Rice", "200")
+    add(old, "Eggs", "150")
+    assert foods() == [("Rice", 200)], foods()
+    assert "Not saved yet" in status(old) and "Rice" in listed(old)
+    assert old.locator("#fd-name").input_value() == "Eggs" and old.locator("#fd-kcal").input_value() == "150"
+    assert old.locator("#fd-date").input_value() == day
+    box = old.locator("#fd-status").bounding_box()
+    assert 0 <= box["y"] < 844, box
+    old.locator("#fd-save").click()
+    assert foods() == [("Rice", 200), ("Eggs", 150)], foods()
+
+    # Delete, repeat and undo are refused in the same way.
+    new.wait_for_function("document.querySelector('#fd-list').innerText.includes('Eggs')")
+    add(new, "Milk", "90")
+    old.locator("#fd-list article", has_text="Rice").get_by_role("button", name="Delete").click()
+    assert len(foods()) == 3 and "Milk" in listed(old), foods()
+    old.locator("#fd-list article", has_text="Rice").get_by_role("button", name="Delete").click()
+    assert foods() == [("Eggs", 150), ("Milk", 90)], foods()
+    new.wait_for_function("!document.querySelector('#fd-list').innerText.includes('Rice')")
+    add(new, "Tofu", "80")
+    old.locator("#fd-undo").click()
+    assert len(foods()) == 3, foods()
+    old.locator("#fd-undo").click()
+    assert sorted(foods()) == [("Eggs", 150), ("Milk", 90), ("Rice", 200), ("Tofu", 80)], foods()
+
+    # An edit whose food was deleted elsewhere says so, and typing survives a live update.
+    new.wait_for_function("document.querySelector('#fd-list').innerText.includes('Rice')")
+    old.evaluate("window.hear = true")
+    old.locator("#fd-list article", has_text="Milk").get_by_role("button", name="Edit").click()
+    old.locator("#fd-kcal").fill("95")
+    new.locator("#fd-list article", has_text="Milk").get_by_role("button", name="Delete").click()
+    old.wait_for_function("document.querySelector('#fd-status').textContent.includes('deleted in another window')")
+    assert old.locator("#fd-kcal").input_value() == "95" and old.locator("#fd-save").inner_text() == "Save food"
+
+    # Unreadable data is never replaced. Missing data can be written back by the open copy.
+    old.evaluate("window.hear = false")
+    good = raw()
+    new.evaluate("key => localStorage.setItem(key, '{broken')", FOOD_KEY)
+    old.locator("#fd-save").click()
+    assert raw() == "{broken" and "cannot be read" in status(old), status(old)
+    new.evaluate("([key, text]) => localStorage.setItem(key, text)", [FOOD_KEY, good])
+    old.evaluate("window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))")
+    new.evaluate("key => localStorage.removeItem(key)", FOOD_KEY)
+    old.locator("#fd-save").click()
+    assert sorted(foods()) == [("Eggs", 150), ("Milk", 95), ("Rice", 200), ("Tofu", 80)], foods()
+    old.close()
+    new.close()
 
 
 def main():
