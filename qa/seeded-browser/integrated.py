@@ -461,6 +461,80 @@ def check_effort(context, base, errors):
     assert get_store(page, WORKOUT_KEY) == timed
 
 
+def check_undo_set(context, base, errors):
+    page = context.new_page()
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    fixtures = create_fixtures()
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    page.locator("nav.bottom-tabs").wait_for()
+    set_seed(page, fixtures)
+    day = "2026-10-29"
+    undo = page.locator('[data-action="undo-set"]')
+    messages = []
+
+    def open_workout():
+        page.reload(wait_until="domcontentloaded")
+        go(page, "train")
+        page.locator("#active-date").fill(day)
+        page.locator("#active-date").dispatch_event("change")
+        page.locator("#active-workout").select_option("fixture-upper-001")
+
+    def save(index, kg):
+        form = page.locator("#sets-form")
+        form.locator(f'input[name="kg{index}"]').fill(kg)
+        form.locator(f'input[name="reps{index}"]').fill("10")
+        form.locator(f'input[name="done{index}"]').check()
+        form.locator('button[type="submit"]').click()
+
+    def press(*answers):
+        replies = list(answers)
+
+        def answer(dialog):
+            messages.append(dialog.message)
+            dialog.accept() if replies.pop(0) else dialog.dismiss()
+
+        page.on("dialog", answer)
+        undo.click()
+        page.remove_listener("dialog", answer)
+        assert not replies, messages
+
+    open_workout()
+    empty = get_store(page, WORKOUT_KEY)
+    assert undo.count() == 0
+    save(0, "14")
+    one = get_store(page, WORKOUT_KEY)
+    save(1, "14")
+    two = get_store(page, WORKOUT_KEY)
+    save(1, "41")
+    press(False)
+    assert get_store(page, WORKOUT_KEY)["logs"][-1]["kg"] == 41
+    press(True)
+    assert "from 41 kg × 10 reps to 14 kg × 10 reps" in messages[-1], messages
+    assert get_store(page, WORKOUT_KEY) == two
+
+    # Unsaved typing is protected before anything is removed.
+    page.locator('input[name="kg0"]').fill("99")
+    press(False)
+    assert messages[-1] == "Discard your unsaved set changes?"
+    assert page.locator('input[name="kg0"]').input_value() == "99"
+    assert get_store(page, WORKOUT_KEY) == two
+
+    # A reload loses the in-memory history but the last added set can still be removed.
+    page.once("dialog", lambda dialog: dialog.accept())
+    open_workout()
+    press(True)
+    assert "Remove set 2 of Synthetic seated press (14 kg × 10 reps)" in messages[-1], messages
+    assert get_store(page, WORKOUT_KEY) == one
+    assert "1 / 2 sets logged" in page.locator(".train-progress").inner_text()
+    page.locator('[data-action="focus-toggle"]').click()
+    press(True)
+    assert get_store(page, WORKOUT_KEY) == empty
+    assert "Set 1 of 2" in page.locator(".v152-focus-header").inner_text()
+    assert undo.count() == 0
+    assert get_store(page, FOOD_KEY) == fixtures[FOOD_KEY]
+    page.close()
+
+
 def check_batch_csv(context, base, errors):
     from playwright.sync_api import expect
 
@@ -1087,6 +1161,7 @@ def smoke(repo, chromium_binary=None, headed=False):
                     findings.append("Standard and Focus show prior and suggested sets without changing drafts or storage.")
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as effort:
                     check_effort(effort, base, errors)
+                    check_undo_set(effort, base, errors)
                     findings.append("All reps-left choices update only the draft. Unsure and exact half-step RPE survive save and reload.")
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as batch_csv:
                     check_batch_csv(batch_csv, base, errors)

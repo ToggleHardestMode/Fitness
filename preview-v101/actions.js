@@ -8,6 +8,7 @@ import { V102_CSV, V102_VERSION, V102_EQUIPMENT } from './v102-data.js';
 import { V103_CSV, v103Templates } from './v103-data.js';
 import { focusEntries, nextPendingSet, nextPendingExercise } from './focus-mode.js';
 import { newlyRecordedSets } from './slime-hit.js';
+import { savedSetChanges, lastSavedSet, undoSavedSet, describeUndo } from './undo-set.js';
 import { WALKER_KEY, validateWalkerFile, validateWalkerDataUrl } from './dashboard-walker.js';
 import { applyWalkerFile, checkWalkerImage, readWalkerDataUrl } from './dashboard-walker-apply.js';
 import { createWalkerStill } from './walker-still.js';
@@ -74,6 +75,7 @@ export function createActions({ render, today, isPTReview }) {
     pendingBackup = null;
   let focusMode = false,
     focusSet = 0,
+    setHistory = [],
     customizing = null,
     pendingReturnStage = null,
     pendingV103 = null;
@@ -240,7 +242,11 @@ export function createActions({ render, today, isPTReview }) {
         focusSet = Math.min(Math.max(0, focusSet), workout.exercises[chosenExercise].sets - 1);
       }
     }
-    return { activeDate, day, selected, workout, chosenExercise, focusMode, focusSet, pendingCompletedCsv };
+    const undo = workout ? lastSavedSet(state, setHistory, { date: activeDate, templateId: selected }) : null;
+    const undoLabel = undo ? describeUndo(state, undo).label : '';
+    return {
+      activeDate, day, selected, workout, chosenExercise, focusMode, focusSet, pendingCompletedCsv, undoLabel
+    };
   }
 
   function viewOptions() {
@@ -655,6 +661,20 @@ export function createActions({ render, today, isPTReview }) {
         toast(
           `Copied saved set ${choice.sourceSet}. Check weight and reps, rate today’s effort if known, then save.`
         );
+        return;
+      }
+      if (act === 'undo-set') {
+        const undo = lastSavedSet(state, setHistory, { date: activeDate, templateId: chosenTemplate });
+        if (!undo) throw Error('No saved set to undo in this workout.');
+        if (!mayLeaveSet()) return;
+        const { question, done } = describeUndo(state, undo);
+        if (!confirm(question)) return;
+        const next = undoSavedSet(state, undo);
+        commit(next, done, { replaceSets: true });
+        setHistory = setHistory.filter((change) => change !== undo);
+        chosenExercise = undo.after.exerciseIndex;
+        focusSet = undo.after.set - 1;
+        render();
         return;
       }
       if (act === 'focus-toggle') {
@@ -1315,7 +1335,10 @@ export function createActions({ render, today, isPTReview }) {
           }
         }
         // Navigate only after localStorage has accepted the saved record.
+        const beforeSave = state;
         commit(out.state, `${out.saved} set(s) saved for ${exercise.name}.`, { replaceSets: true });
+        setHistory.push(...savedSetChanges(beforeSave, state));
+        render();
         if (following) {
           chosenExercise = following.exercise;
           focusSet = following.set;

@@ -215,7 +215,7 @@ function exerciseMarkup(state, selection, { rangeSummary, isPTReview, today }) {
     ${workout.sourceVersion ? `<p class="hint">Source: ${esc(workout.sourceVersion)}</p>` : ''}</div></div>`;
 }
 
-function workoutSummary(state, { workout, activeDate, selected, focusMode }) {
+function workoutSummary(state, { workout, activeDate, selected, focusMode, undoLabel }) {
   const logged = state.logs.filter(l => l.date === activeDate && l.templateId === selected).length;
   const planned = workout.exercises.reduce((n, e) => n + e.sets, 0);
   const progress = Math.min(100, Math.round(logged / planned * 100));
@@ -224,6 +224,7 @@ function workoutSummary(state, { workout, activeDate, selected, focusMode }) {
     <button type="button" class="btn secondary" data-action="focus-toggle" aria-pressed="${focusMode}">
     ${focusMode ? 'Use standard logging' : 'Try Focus Mode'}</button></div>
     <div class="progress-track"><div class="progress-fill" data-progress-percent="${progress}"></div></div>
+    ${undoLabel ? `<button type="button" class="btn secondary undo-set" data-action="undo-set">${esc(undoLabel)}</button>` : ''}
     </section>`;
 }
 
