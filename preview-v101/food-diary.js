@@ -10,10 +10,13 @@ const localDate=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getM
 const span=(label,cls='')=>{const e=document.createElement('span');e.textContent=label;e.className=cls;return e;};
 const button=(label,handler)=>{const e=document.createElement('button');e.type='button';e.className='btn secondary fd-small';e.textContent=label;e.addEventListener('click',handler);return e;};
 
+const LOCKED='Not saved: the stored Food Diary changed and cannot be read. Nothing was overwritten. Keep website data intact.';
+
 export function initFoodDiary(storage=localStorage){
   const status=$('fd-status'),form=$('fd-form'),date=$('fd-date');
-  let diary,undo=null,pendingCsv=null,csvRead=0;
-  try{const saved=storage.getItem(FOOD_KEY);diary=saved?validateDiary(JSON.parse(saved)):EMPTY_DIARY();}
+  // known: the exact text this page last read or wrote. Anything else in storage came from another window.
+  let diary,known=null,locked=false,undo=null,pendingCsv=null,csvRead=0;
+  try{const saved=storage.getItem(FOOD_KEY);known=saved;diary=saved?validateDiary(JSON.parse(saved)):EMPTY_DIARY();}
   catch(error){
     status.textContent='Saved Food Diary could not be read: '+error.message+'. Nothing was overwritten. Keep website data intact.';
     for(const id of ['fd-save','fd-import','fd-date','fd-export','fd-csv-file','fd-csv-template'])$(id).disabled=true;
@@ -118,9 +121,36 @@ export function initFoodDiary(storage=localStorage){
     host.append(button('Cancel CSV preview',()=>{pendingCsv=null;renderCsvPreview();inform('CSV import canceled.');}));
   }
 
+  // Reads foods another window saved, so this page never works from, or saves over, an older copy.
+  // Missing data is not a newer version: the copy in memory may be the only one left.
+  function syncStored(){
+    let saved;
+    try{saved=storage.getItem(FOOD_KEY);}catch{return false;}
+    if(saved===null)locked=false;
+    if(saved===null||saved===known)return false;
+    known=saved;
+    try{diary=validateDiary(JSON.parse(saved));locked=false;}
+    catch{
+      locked=true; // The readable copy stays on screen.
+      inform(LOCKED,true);
+      return true;
+    }
+    pendingCsv=null;renderCsvPreview();
+    if(undo&&diary.entries.some(entry=>entry.id===undo.id))undo=null;
+    const removed=$('fd-id').value&&!diary.entries.some(entry=>entry.id===$('fd-id').value);
+    if(removed){$('fd-id').value='';$('fd-save').textContent='Save food';}
+    render();
+    inform('Updated with changes from another window.'+(removed?' The food you were editing was deleted in another window. Saving adds it again.':''));
+    return true;
+  }
   function persist(next){
     const valid=validateDiary(next);
-    try{storage.setItem(FOOD_KEY,JSON.stringify(valid));}
+    if(syncStored()||locked){
+      status.scrollIntoView({block:'center',behavior:'instant'});
+      throw Error(locked?LOCKED:'Not saved yet: your Food Diary changed in another window. This page is now up to date. Check your entry, then try again.');
+    }
+    const text=JSON.stringify(valid);
+    try{storage.setItem(FOOD_KEY,text);known=text;}
     catch(error){throw Error('Cannot save Food Diary ('+(error.name||'storage error')+'). Existing data was not replaced.');}
     diary=valid;pendingCsv=null;renderCsvPreview();
   }
@@ -217,6 +247,7 @@ export function initFoodDiary(storage=localStorage){
     const files=Array.from(event.target.files||[]);event.target.value='';
     if(!files.length)return;
     const read=++csvRead;
+    syncStored();
     pendingCsv=null;renderCsvPreview();
     try{
       const snapshot=storage.getItem(FOOD_KEY),input=await readCsvBatch(files,'food');
@@ -234,11 +265,12 @@ export function initFoodDiary(storage=localStorage){
     }catch(error){if(read===csvRead)inform(error.message,true);}
   });
   $('fd-export').addEventListener('click',()=>{
-    try{exportFoodBackup();inform('Food Diary backup prepared. Save the file to Files.');}
+    try{syncStored();exportFoodBackup();inform('Food Diary backup prepared. Save the file to Files.');}
     catch(error){inform(error.message,true);}
   });
   $('fd-import').addEventListener('change',async event=>{
     const file=event.target.files?.[0];event.target.value='';if(!file)return;
+    syncStored();
     try{
       if(file.size>1000000)throw Error('Food Diary backup must be under 1 MB.');
       const imported=emptyOnlyRestore(diary,JSON.parse(await file.text()));
@@ -258,5 +290,9 @@ export function initFoodDiary(storage=localStorage){
   $('fd-staple-six').addEventListener('click',()=>prefillStaple(6));
   $('fd-staple-three').addEventListener('click',()=>prefillStaple(3));
   reset();render();renderCsvPreview();initSgFoodLookup();inform('Food Diary is saved only in this preview browser. Export a backup regularly.');
+  // Another window saved, or this one was frozen or in the background while it did.
+  window.addEventListener('storage',syncStored);
+  window.addEventListener('pageshow',event=>{if(event.persisted)syncStored();});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncStored();});
 }
 if(typeof document!=='undefined'&&document.getElementById('fd-form'))initFoodDiary();
