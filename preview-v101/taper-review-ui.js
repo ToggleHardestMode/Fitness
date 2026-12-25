@@ -1,10 +1,9 @@
 import { esc } from './html.js';
-import { mappedMoves, regions, taperMoves, volume } from './v-taper.js';
+import { mappedMoves, priorities as priorityRegions, regions, taperMoves, volume } from './v-taper.js';
 import { volumeCell } from './v-taper-plan.js';
 import { weeklyGrade, weeklyReview } from './taper-review.js';
 
 const start = volume(taperMoves.map(move => ({move, count:move.sets})));
-const priorityRegions = regions.slice(0,3);
 const labels = {
   flat:'Possible plateau', decline:'Rep total fell', progress:'Reps or effort improved',
   top:'At the rep ceiling', different:'Check sets, load, rest, form or effort',

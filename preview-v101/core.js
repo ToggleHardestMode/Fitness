@@ -263,6 +263,10 @@ export function saveMetrics(state, date, values) {
   dateFromKey(date);
   const parseOptional = (raw, label, min, max, whole = false) => raw === "" || raw == null ? null : (whole ? intRange(raw, label, min, max) : numRange(raw, label, min, max));
   const metric = { date, weight: parseOptional(values.weight, "Body weight", 1, 400), calories: parseOptional(values.calories, "Calories", 0, 15000, true), protein: parseOptional(values.protein, "Protein", 0, 600, true), sleep: parseOptional(values.sleep, "Sleep", 0, 24), recovery: parseOptional(values.recovery, "Recovery", 1, 5, true) };
+  // Optional since V15.26.66. Written only when entered, so earlier records and backups keep their shape.
+  const saved = state.metrics.find(m => m.date === date);
+  const waist = values.waist === undefined ? saved?.waist ?? null : parseOptional(values.waist, "Waist (cm)", 40, 250);
+  if (waist !== null) metric.waist = waist;
   if (Object.values(metric).slice(1).every(v => v === null)) fail("Enter at least one daily measurement.");
   const next = structuredClone(state);
   const index = next.metrics.findIndex(m => m.date === date);
@@ -337,7 +341,7 @@ export function validateBackup(value) {
   }
   const metricDays=new Set();
   for(const m of value.metrics) { dateFromKey(m.date);if(metricDays.has(m.date))fail("Backup contains duplicate check-in dates.");metricDays.add(m.date);
-    for(const [key,min,max,whole] of [["weight",1,400,false],["calories",0,15000,true],["protein",0,600,true],["sleep",0,24,false],["recovery",1,5,true]])if(m[key] != null)(whole?intRange(m[key],key,min,max):numRange(m[key],key,min,max));
+    for(const [key,min,max,whole] of [["weight",1,400,false],["calories",0,15000,true],["protein",0,600,true],["sleep",0,24,false],["recovery",1,5,true],["waist",40,250,false]])if(m[key] != null)(whole?intRange(m[key],key,min,max):numRange(m[key],key,min,max));
   }
   if (value.strengthJourneyStartDate !== undefined) dateFromKey(value.strengthJourneyStartDate);
   if (value.progressionStepKg !== undefined && ![0.5,1,2,2.5,4].includes(value.progressionStepKg))

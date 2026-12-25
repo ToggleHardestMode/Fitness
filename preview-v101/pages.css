@@ -2673,3 +2673,67 @@ html:has(#sets-form) {
 .upload-description { flex: 1; min-width: 140px; }
 .calendar-export-hint { margin-top: 14px; }
 .metrics-hint { margin-top: 10px; }
+
+.st-title { margin: 14px 0 10px; }
+.st-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; padding: 4px; border: 1px solid var(--line); border-radius: 14px; }
+.st-tabs button { min-height: 44px; padding: 0 2px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; font-size: 14px; font-weight: 650; }
+.st-tabs button[aria-pressed="true"], .st-sort button[aria-pressed="true"] { background: #e6c587; color: #241e24; }
+.st-tabs button:focus-visible { outline: 3px solid var(--fp39-focus); outline-offset: 2px; }
+.st-week { display: flex; align-items: center; justify-content: space-between; margin: 12px 0; }
+.st-week .btn { min-width: 48px; }
+.st-week .btn, .st-sort .btn, .st-week + .btn, .st-card > .btn { min-height: 44px; }
+.st-card { margin-top: 12px; }
+.st-card .hint { font-size: 12px; }
+.st-card h2 { font-size: 18px; }
+.st-card summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+.st-card details + details { border-top: 1px solid var(--line); }
+.st-card summary { padding: 8px 0; }
+.st-card summary small { display: block; margin-top: 3px; font-size: 12px; color: var(--muted); }
+.st-tally { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; }
+.st-tally strong { display: block; font-size: 26px; }
+.st-tally span { font-size: 13px; }
+.st-sort { display: flex; gap: 8px; margin: 12px 0; }
+.st-key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; }
+.st-key span::before { content: ''; display: inline-block; width: 12px; height: 10px; margin-right: 6px; border-radius: 3px; background: currentColor; }
+.st-key .st-direct { color: #e6c587; }
+.st-key .st-assist { color: #8fb4ea; }
+.st-list { list-style: none; margin: 0; padding: 0; }
+.st-row { padding: 11px 0; border-top: 1px solid var(--line); }
+.st-row p { margin: 5px 0 0; font-size: 13px; }
+.st-line { display: flex; align-items: baseline; gap: 10px; font-size: 14px; }
+.st-line > strong { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.st-status { font-size: 13px; color: #ffe1a0; }
+.st-line .st-status { min-width: 66px; text-align: right; }
+.st-status.covered, .st-status.up { color: #9be1c1; }
+.st-status.none, .st-status.missed, .st-status.down { color: #ffb59e; }
+.st-status.off, .st-status.same { color: var(--muted); }
+.st-bar { display: flex; height: 9px; margin-top: 7px; overflow: hidden; border-radius: 5px; background: #34364b; }
+.st-bar .st-direct { background: #e6c587; }
+.st-bar .st-assist { background: #5d8fd6; }
+.st-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.st-table th, .st-table td { padding: 9px 0; border-bottom: 1px solid var(--line); text-align: right; }
+.st-table th:first-child { text-align: left; }
+.st-big { margin: 6px 0 0; font-size: 26px; font-weight: 750; }
+.st-chart { display: block; width: 100%; max-width: 440px; }
+.st-chart polyline { fill: none; stroke: #e6c587; stroke-width: 2.5; }
+.st-chart circle { fill: #e6c587; }
+.st-chart text { fill: var(--text); font-size: 12px; text-anchor: middle; }
+.st-chart .st-axis { fill: var(--muted); font-size: 11px; }
+@media(max-width:360px) { .bottom-tabs .tab { flex: 1; min-width: 0; padding-inline: 2px; } }
+.st-report { width: 100%; margin-top: 16px; }
+.hm-today h2 { margin: 2px 0; font-size: 23px; }
+.hm-today p { margin: 4px 0; }
+.hm-today .btn { min-height: 44px; }
+.hm-today .hm-start { width: 100%; min-height: 54px; margin-top: 12px; font-size: 17px; }
+.hm-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.hm-actions .btn { flex: 1 1 auto; min-height: 48px; }
+.hm-back { min-height: 44px; }
+.hm-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hm-head .btn { min-height: 44px; padding-inline: 8px; }
+#hm-muscles p { margin: 6px 0 0; font-size: 13px; }
+.hm-focus strong { font-size: 18px; }
+.hm-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 12px 0; }
+.hm-tile { min-height: 96px; padding: 13px 14px; text-align: left; font: inherit; color: var(--text); cursor: pointer; }
+.hm-tile span, .hm-tile small { display: block; font-size: 12px; color: var(--muted); }
+.hm-tile strong { display: block; margin: 4px 0; font-size: 20px; }
+.hm-tile:focus-visible { outline: 3px solid var(--fp39-focus); outline-offset: 2px; }

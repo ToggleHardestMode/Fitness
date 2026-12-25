@@ -83,6 +83,7 @@ export function createActions({ render, today, isPTReview }) {
     pendingReturnStage = null,
     pendingV103 = null;
   let strengthJourneyIndex = 0;
+  let statsTab = 'muscles', statsSort = 'az'; // UI-only.
   let selectedWeekStart = null; // UI-only; null always follows the current week.
   let strengthViewMetric = 'load',
     strengthHistoryFilter = 'all';
@@ -276,7 +277,8 @@ export function createActions({ render, today, isPTReview }) {
   }
 
   function viewOptions() {
-    if (page === 'dashboard') {
+    if (page === 'dashboard') return {};
+    if (page === 'report') {
       return {
         selectedWeekStart,
         strengthJourneyIndex,
@@ -285,6 +287,7 @@ export function createActions({ render, today, isPTReview }) {
         walkerDataUrl
       };
     }
+    if (page === 'stats') return { selectedWeekStart, statsTab, statsSort };
     if (page === 'train') return trainOptions();
     if (page === 'plan') return { pendingWorkouts, pendingReturnStage, pendingV103, customizing };
     return { pendingBackup, resetBackupReady, storagePersistenceStatusLabel, walkerDataUrl, slimeHitEnabled };
@@ -470,20 +473,50 @@ export function createActions({ render, today, isPTReview }) {
     const act = button.dataset.action;
     tryAction(() => {
       if (act === 'open-scheduled-workout' || act === 'open-today-workout') {
-        if (page !== 'dashboard' || !mayLeaveSet()) return;
+        if (!['dashboard', 'report'].includes(page) || !mayLeaveSet()) return;
         const scheduled = act === 'open-scheduled-workout';
         const date = scheduled ? button.dataset.workoutDate : today();
         dateFromKey(date);
         const id = scheduled ? button.dataset.workoutId : state.assignments[weekdayOf(date)] || '';
         if (scheduled && (date < today() || state.assignments[weekdayOf(date)] !== id ||
-          !state.templates.some(t => t.id === id))) throw Error('Workout assignment changed. Open Dashboard again.');
+          !state.templates.some(t => t.id === id))) throw Error('Workout assignment changed. Open Home again.');
         activeDate = date;
         chosenTemplate = id || null;
         chosenExercise = 0;
         focusSet = 0;
+        if (button.dataset.focus) focusMode = button.dataset.focus === 'true';
         if (chosenTemplate) resumeFocus();
         goto('train');
         if (!scheduled) $('#active-workout')?.focus();
+        return;
+      }
+      if (act === 'open-checkin') {
+        // Always today's check-in, never the date Train last showed.
+        if (activeDate !== today()) {
+          activeDate = today();
+          chosenTemplate = state.assignments[weekdayOf(activeDate)] || null;
+          chosenExercise = 0;
+          focusSet = 0;
+          if (chosenTemplate) resumeFocus();
+        }
+        goto('train');
+        const field = $(`#metrics-form [name="${button.dataset.field}"]`);
+        field?.scrollIntoView({ block: 'center' });
+        field?.focus({ preventScroll: true });
+        return;
+      }
+      if (act === 'open-stats') {
+        statsTab = button.dataset.value;
+        selectedWeekStart = null; // Home always describes the current week.
+        goto('stats');
+        return;
+      }
+      if (act === 'stats-tab' || act === 'stats-sort') {
+        const value = button.dataset.value;
+        if (act === 'stats-tab') statsTab = value;
+        else statsSort = value;
+        render();
+        $(`[data-action="${act}"][data-value="${value}"]`)?.focus();
         return;
       }
       if (['week-prev', 'week-next', 'week-current', 'week-latest'].includes(act)) {
@@ -1392,7 +1425,7 @@ export function createActions({ render, today, isPTReview }) {
       }
       if (form.id === 'metrics-form') {
         const data = Object.fromEntries(
-          ['weight', 'calories', 'protein', 'sleep', 'recovery'].map((k) => [k, form.elements[k].value])
+          ['weight', 'waist', 'calories', 'protein', 'sleep', 'recovery'].map((k) => [k, form.elements[k].value])
         );
         commit(saveMetrics(state, activeDate, data), 'Daily check-in saved.');
       }
