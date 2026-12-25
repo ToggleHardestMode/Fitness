@@ -1578,6 +1578,7 @@ def smoke(repo, chromium_binary=None, headed=False):
                     check_food_card(effort, base, errors)
                     check_two_windows(effort, base, errors)
                     check_two_food_windows(effort, base, errors)
+                    check_rescue_export(effort, base, errors)
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as awake:
                     check_keep_awake(awake, base, errors)
                     findings.append("Keep screen on is off by default and follows today's open workout only.")
@@ -1991,6 +1992,73 @@ def check_two_food_windows(context, base, errors):
     assert sorted(foods()) == [("Eggs", 150), ("Milk", 95), ("Rice", 200), ("Tofu", 80)], foods()
     old.close()
     new.close()
+
+
+def check_rescue_export(context, base, errors):
+    """The rescue page downloads exact records with every app script missing."""
+    page = context.new_page()
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    fixtures = create_fixtures()
+    page.goto(base + "/export.html", wait_until="domcontentloaded")
+    page.evaluate("localStorage.clear()")
+    page.reload(wait_until="domcontentloaded")
+    assert page.locator("button:enabled").count() == 0 and "Home Screen" in page.locator("#export-status").inner_text()
+    set_seed(page, fixtures)
+    page.route("**/*.js", lambda route: route.continue_() if route.request.url.endswith("/export.js") else route.abort())
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    page.get_by_role("link", name="Download my records").click()
+    page.wait_for_url(base + "/export.html")
+    stored = lambda: page.evaluate("JSON.stringify(Object.entries(localStorage).sort())")
+    raw = lambda key: page.evaluate("key => localStorage.getItem(key)", key)
+    before = stored()
+
+    def fetch(button):
+        with page.expect_download() as event:
+            page.locator(button).click()
+        return event.value.suggested_filename, Path(event.value.path()).read_bytes().decode("utf-8")
+
+    name, text = fetch("#export-both")
+    both = json.loads(text)
+    assert name.startswith("fitnesspilot-rescue-20") and both["format"] == "fitnesspilot-raw-v1", name
+    assert (both["workout"], both["food"]) == (raw(WORKOUT_KEY), raw(FOOD_KEY))
+    workouts = fetch("#export-workout")[1]
+    assert workouts == raw(WORKOUT_KEY)
+    foods = fetch("#export-food")[1]
+    assert foods == raw(FOOD_KEY)
+    count = len(fixtures[WORKOUT_KEY]["logs"])
+    assert f"Workouts: {count} saved set" in page.locator("#found-workout").inner_text()
+    assert stored() == before
+    for width in (320, 390, 428):
+        page.set_viewport_size({"width": width, "height": 844})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+        assert all(box["height"] >= 44 for box in (item.bounding_box() for item in page.locator("button").all()))
+
+    # Damaged records leave exactly as stored, emoji and all, and the app's own warning links here.
+    broken = '{"logs":[{"kg":20,"note":"caf\u00e9 \U0001f986"'
+    page.evaluate("([key, text]) => localStorage.setItem(key, text)", [WORKOUT_KEY, broken])
+    page.reload(wait_until="domcontentloaded")
+    assert "damaged" in page.locator("#found-workout").inner_text() and page.locator("#export-workout").is_disabled()
+    assert json.loads(fetch("#export-both")[1])["workout"] == broken
+    page.unroute("**/*.js")
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    page.locator(".error-strip").get_by_role("link", name="Download the stored records").click()
+    page.wait_for_url(base + "/export.html")
+    assert raw(WORKOUT_KEY) == broken
+
+    # A rescued file goes back in through the app's own restore screens.
+    page.on("dialog", lambda dialog: dialog.accept())
+    page.evaluate("localStorage.clear()")
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    go(page, "tools")
+    upload_bytes(page, "#backup-file", "workouts.json", workouts.encode(), "application/json")
+    page.locator("#restore-word").fill("REPLACE")
+    page.locator('[data-action="restore-confirm"]').click()
+    assert get_store(page, WORKOUT_KEY)["logs"] == fixtures[WORKOUT_KEY]["logs"]
+    page.goto(base + "/food-diary.html", wait_until="domcontentloaded")
+    upload_bytes(page, "#fd-import", "food.json", foods.encode(), "application/json")
+    page.wait_for_function("key => localStorage.getItem(key)", arg=FOOD_KEY)
+    assert get_store(page, FOOD_KEY) == fixtures[FOOD_KEY]
+    page.close()
 
 
 def main():

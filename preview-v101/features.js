@@ -21,6 +21,7 @@ export const FEATURES = [
     { id: 'import', label: 'Import a workout', page: 'plan', target: '#plan-import' }] },
   { group: 'Tools', items: [
     { id: 'backup', label: 'Backup and restore', page: 'tools', target: '#tools-backup' },
+    { label: 'Rescue export', href: './export.html' },
     { id: 'logbook', label: 'Workout logbook', page: 'tools', target: '#tools-logbook' },
     { id: 'duck', label: 'Duck themes', page: 'tools', target: '#tools-duck' },
     { id: 'sound', label: 'Button sound', page: 'tools', target: '#tools-sound' },

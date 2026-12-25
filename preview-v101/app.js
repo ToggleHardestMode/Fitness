@@ -88,7 +88,7 @@ function render() {
   const markup = navMarkup(page);
   $('.bottom-tabs').innerHTML = markup;
   $('.desktop-tabs').innerHTML = markup;
-  const error = storageError ? `<div class="error-strip" role="alert">${esc(storageError)}</div>` : '';
+  const error = storageError ? `<div class="error-strip" role="alert">${esc(storageError)} <a href="./export.html">Download the stored records</a></div>` : '';
   const view = views.get(page) ?? toolsView;
   const options = actions.viewOptions();
   const storage = view === trainView || view === planView || view === statsView ? undefined : localStorage;
