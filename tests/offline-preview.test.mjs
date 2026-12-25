@@ -6,26 +6,28 @@ import {cacheName, cacheVersionToken, previewVersion} from './preview-version.mj
 
 const sw=readFileSync(new URL('../preview-v101/sw.js', import.meta.url),'utf8');
 const scope='https://example.test/Fitness/preview-v101/';
-function mockWorker(cacheKeys = []) {
+function mockWorker(cacheKeys = [], saved = {}) {
   const handlers={};
   const shell=new Response('<html>cached FitnessPilot preview</html>',{status:200,headers:{'content-type':'text/html'}});
   const matchCalls=[];
   const installs=[];
   const deleted=[];
+  let skipped=0;
   const caches={
-    match:async request=>{
+    match:async (request,options)=>{
       const url=String(typeof request==='string'?request:request.url);
+      if (options?.cacheName) return saved[url.split('?')[0]];
       matchCalls.push(url);
       return url===scope+'index.html'?shell:undefined;
     },
-    open:async name=>({addAll:async assets=>{installs.push({name,assets:Array.from(assets)});},put:async()=>{}}),
+    open:async name=>({addAll:async assets=>{installs.push({name,assets:Array.from(assets,a=>a.url),modes:Array.from(assets,a=>a.cache)});},put:async()=>{}}),
     keys:async()=>cacheKeys,
     delete:async name=>{deleted.push(name);}
   };
   const self={location:{origin:'https://example.test'},registration:{scope},
-    addEventListener:(name,cb)=>{handlers[name]=cb;},skipWaiting:async()=>{},clients:{claim:async()=>{}}};
-  runInNewContext(sw,{self,caches,fetch:async()=>{throw Error('Offline');},Response,URL,Promise});
-  return {handlers,matchCalls,shell,installs,deleted};
+    addEventListener:(name,cb)=>{handlers[name]=cb;},skipWaiting:async()=>{skipped++;},clients:{claim:async()=>{}}};
+  runInNewContext(sw,{self,caches,fetch:async()=>{throw Error('Offline');},Response,URL,Promise,Request:class{constructor(url,options){this.url=url;this.cache=options.cache;}}});
+  return {handlers,matchCalls,shell,installs,deleted,skipped:()=>skipped};
 }
 function request(url,mode='navigate'){
   return {url,mode,method:'GET'};
@@ -71,6 +73,18 @@ test('install caches recovery checks and activation only deletes obsolete previe
   assert.match(w.installs[0].name,/^fitnesspilot-preview-v\d+-[a-z0-9-]+$/);
   assert.ok(w.installs[0].name.includes(cacheVersionToken(previewVersion())));
   assert.ok(w.installs[0].assets.includes('./recovery-check.js'));
+  assert.ok(w.installs[0].modes.every(mode=>mode==='reload'),'an old browser copy must never enter a new version');
+  assert.equal(w.skipped(),0,'a new version waits');
+  w.handlers.message({data:'other'});
+  assert.equal(w.skipped(),0);
+  w.handlers.message({data:'activate'});
+  assert.equal(w.skipped(),1);
   await waitForLifecycle(w.handlers.activate);
   assert.deepEqual(w.deleted,[oldPreview]);
+});
+test('app files open from the saved version without waiting for the network',async()=>{
+  const app=new Response('app'),page=new Response('page');
+  const w=mockWorker([],{[scope+'app.js']:app,[scope]:page});
+  assert.equal(await send(w,request(scope+'app.js','cors')),app);
+  assert.equal(await send(w,request(scope+'?v=24')),page);
 });

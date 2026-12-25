@@ -3,6 +3,8 @@
 Imported by integrated.py. No standalone runner, no filesystem mutation.
 """
 import re
+import threading
+import time
 from pathlib import Path
 
 from fixture import WORKOUT_KEY, FOOD_KEY
@@ -15,8 +17,23 @@ UPGRADE_SUFFIX = "-b098-upgrade"
 class UpgradeHandler(QuietHandler):
     """Serve a test-only new SW cache name from memory, without changing source."""
     use_upgrade = False
+    silent = None  # An Event while testing a connection that opens but sends nothing.
 
     def do_GET(self):
+        if self.silent is not None:
+            self.silent.wait(30)
+            self.close_connection = True
+            return
+        if self.use_upgrade and self.path.split("?", 1)[0] in ("/preview-v101/", "/preview-v101/index.html"):
+            page = (Path(self.directory) / "preview-v101/index.html").read_bytes()
+            data = page.replace(b'role="status">FITNESSPILOT V', b'role="status">NEXT V', 1)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         if self.use_upgrade and self.path.split("?", 1)[0] == "/preview-v101/sw.js":
             source = (Path(self.directory) / "preview-v101/sw.js").read_text("utf-8")
             pattern = r"(?m)^(const CACHE = ')([^']+)(';)"
@@ -68,26 +85,53 @@ def check_offline_upgrade(browser, base, fixtures, errors):
                 context.set_offline(False)
             findings.append("Real service worker reopens cached app while offline and preserves two stores.")
 
-            # The test server changes only the served SW script's cache literal.
+            # Weak signal: the network accepts connections and never answers.
+            UpgradeHandler.silent = threading.Event()
+            started = time.monotonic()
+            try:
+                page.reload(wait_until="domcontentloaded")
+                page.locator("nav.bottom-tabs button[data-page='train']").wait_for(timeout=8000)
+                seconds = time.monotonic() - started
+                page.goto(base + "/food-diary.html", wait_until="domcontentloaded", timeout=8000)
+                page.locator("#fd-name").wait_for(timeout=8000)
+                page.goto(base + "/index.html?v=24", wait_until="domcontentloaded", timeout=8000)
+                page.locator("nav.bottom-tabs button[data-page='train']").wait_for(timeout=8000)
+            finally:
+                UpgradeHandler.silent.set()
+                UpgradeHandler.silent = None
+            assert seconds < 5, seconds
+            findings.append(f"Opens from the saved copy in {seconds:.1f}s when the network never answers.")
+
+            # The test server changes the served SW cache name and one banner word.
             old_cache = original[0]
             new_cache = old_cache + UPGRADE_SUFFIX
-            old_controller = page.evaluate_handle("() => navigator.serviceWorker.controller")
             UpgradeHandler.use_upgrade = True
             page.evaluate("""async () => {
                 const registration = await navigator.serviceWorker.getRegistration();
                 if (!registration) throw Error('No service-worker registration');
                 await registration.update();
             }""")
+            button = page.locator("#update-ready")
+            button.wait_for()
+            page.reload(wait_until="domcontentloaded")
+            button.wait_for()
+            assert page.locator(".preview-banner").inner_text().startswith("FITNESSPILOT V"), "Old version changed early."
+            for width in (320, 390):
+                page.set_viewport_size({"width": width, "height": 844})
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            button.click()
+            page.locator(".preview-banner", has_text="NEXT V").wait_for()
+            assert button.count() == 0
             page.wait_for_function(
-                """async ({oldController, oldCache, newCache}) => {
+                """async ({oldCache, newCache}) => {
                     const controller = navigator.serviceWorker.controller;
-                    if (!controller || controller === oldController || controller.state !== 'activated') {
+                    if (!controller || controller.state !== 'activated') {
                         return false;
                     }
                     const names = await caches.keys();
                     return names.includes(newCache) && !names.includes(oldCache);
                 }""",
-                arg={"oldController": old_controller, "oldCache": old_cache, "newCache": new_cache},
+                arg={"oldCache": old_cache, "newCache": new_cache},
             )
             assert get_store(page, WORKOUT_KEY) == fixtures[WORKOUT_KEY]
             assert get_store(page, FOOD_KEY) == fixtures[FOOD_KEY]

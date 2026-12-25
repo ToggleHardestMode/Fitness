@@ -876,3 +876,5 @@ p {
 
 /* iPhone zooms the page when a focused field is smaller than 16px. */
 input:not([type="checkbox"], [type="radio"]), select, textarea { font-size: 16px; }
+
+.update-ready { display: block; width: 100%; min-height: 48px; padding: 10px 16px; border: 0; background: #f0d59a; color: #171c24; font: inherit; font-weight: 700; cursor: pointer; }
