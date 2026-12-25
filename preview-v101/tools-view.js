@@ -1,4 +1,5 @@
 import { workoutBackupStatus } from './backup-reminder.js';
+import { duckPicker, duckStage } from './finish-duck.js';
 import { esc } from './html.js';
 import { isRoSoundEnabled } from './ro-feedback.js';
 import { resetTrackingData } from './tracking-reset.js';
@@ -85,7 +86,7 @@ function calendarPanel(reminder) {
 }
 
 export function toolsView(state, options, { shellHeading, heading, today, timerRemaining }, storage) {
-  const { pendingBackup, resetBackupReady, storagePersistenceStatusLabel, walkerDataUrl, slimeHitEnabled } = options;
+  const { pendingBackup, resetBackupReady, storagePersistenceStatusLabel, walkerDataUrl, slimeHitEnabled, duck = 'off' } = options;
   const resetCounts = resetTrackingData(state).counts;
   const backupStatus = workoutBackupStatus(storage, today());
   const avatarStatus = walkerDataUrl
@@ -127,6 +128,9 @@ export function toolsView(state, options, { shellHeading, heading, today, timerR
     `<input id="slime-hit-enabled" type="checkbox" ${slimeHitEnabled ? 'checked' : ''}> Show slime reaction after new saved sets</label>` +
     '<p class="hint">Silent and optional. No hits for edits or failed saves, and no XP or loot. ' +
     `This cosmetic preview preference is separate from workout JSON backups.</p></section>
+  <div class="section-label"><h2>Finish screen duck</h2></div><section class="card stack">
+    <p class="hint">Shown when you finish a workout. It grows with your planned sets each week. This preview is at Full power. ` +
+    `Your choice stays on this device and is not in backups.</p>${duck === 'off' ? '' : duckStage}${duckPicker(duck)}</section>
   <div class="section-label"><h2>Rest clock</h2><span>Runs while app is open</span></div>` +
     `<section class="card codex-timer"><div id="timer-display" class="rest-timer">${timerRemaining()}</div>` +
     '<p class="subtle small">An optional countdown for time between sets. iPhone may pause it in the background. ' +

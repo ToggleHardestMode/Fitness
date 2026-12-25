@@ -1,0 +1,7 @@
+Duck artwork and effects. Each licence was read on its source page on 2026-12-25. All are CC0; no credit is required.
+
+baby, babyIdle   Ducky by CazBee            CC0 1.0  https://caz-bee.itch.io/ducky
+big, bigIdle     Ducky 2 by CazBee          CC0 1.0  https://caz-bee.itch.io/ducky-2
+All other files  PVFX Foundry sprite sheets CC0 1.0  https://github.com/wsk-builds/pvfx-foundry
+
+Frames were joined into one-row strips. regen.png is recoloured from regen0.png.

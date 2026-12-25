@@ -46,7 +46,8 @@ function workoutCard(state, next, { today, nice, isPTReview }) {
     <div class="hm-actions">${choose.replace('another workout', 'a workout for today')}${button(false, 'ghost', 'Open next workout')}</div></section>`;
   const finished = p.done === p.expected;
   return open + `<p class="hint">Today</p><h2>${esc(t.name)}</h2><p>${finished ? 'Finished · ' : ''}${p.done ? `${p.done} of ${p.expected} sets saved` : size}</p>${caution}
-    ${button(true, 'hm-start', finished ? 'Open in Focus Mode' : p.done ? 'Continue in Focus Mode' : 'Start in Focus Mode')}
+    ${finished ? `<button type="button" class="btn hm-start" data-action="open-finish" data-workout-id="${esc(t.id)}" data-workout-date="${esc(date)}">See results</button>` : ''}
+    ${button(true, finished ? 'ghost' : 'hm-start', finished ? 'Open in Focus Mode' : p.done ? 'Continue in Focus Mode' : 'Start in Focus Mode')}
     <div class="hm-actions">${button(false, 'ghost', 'Standard logging')}${choose}</div></section>`;
 }
 

@@ -11,7 +11,7 @@ const isValid = row => isWorking(row) && DATE.test(row.date) &&
   Number.isInteger(row.reps) && row.reps >= 1 && row.reps <= 100;
 const ptReview = (template, exercise) =>
   Boolean(template.requiresClinicalReview || template.name.includes("[PT Review]") || /\[PT\]/i.test(exercise.name));
-const concern = row => row.severity !== 0 || row.tingling !== false ||
+export const isConcern = row => row.severity !== 0 || row.tingling !== false ||
   row.numbness !== false || row.location !== "none" || row.functionChange !== "none";
 
 // General entries apply to every exercise; workout and exercise entries only to their own.
@@ -23,7 +23,7 @@ export const MAX_BREAK_DAYS = 21;
 
 function responseDetails(state, date, templateId, exerciseIndex) {
   const rows = (state.symptomLogs || []).filter(row => row.date === date && inScope(row, templateId, exerciseIndex));
-  if (rows.some(concern)) return {status:"concerning", reason:"Concerning symptoms were recorded."};
+  if (rows.some(isConcern)) return {status:"concerning", reason:"Concerning symptoms were recorded."};
   const missing = ["before", "after", "next_day"].filter(timepoint =>
     !rows.some(row => row.timepoint === timepoint));
   if (!missing.length) return {status:"complete"};
@@ -125,7 +125,7 @@ export function recommendNextExercise(state, {templateId, exerciseIndex, date}) 
   if (response.status === "concerning")
     return {...base, status:"symptom-review", reason:"Concerning symptoms were recorded. No target is suggested."};
   const since = (state.symptomLogs || []).filter(row => row.date > latest.date && row.date <= date &&
-    inScope(row, templateId, exerciseIndex) && concern(row)).map(row => row.date).sort().at(-1);
+    inScope(row, templateId, exerciseIndex) && isConcern(row)).map(row => row.date).sort().at(-1);
   if (since) return {...base, status:"symptom-review",
     reason:"Concerning symptoms were recorded " + (since === date ? "on this workout date" : "on " + since) +
       ", after your last session of this exercise. No target is suggested."};

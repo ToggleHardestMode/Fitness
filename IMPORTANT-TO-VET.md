@@ -1,6 +1,6 @@
 # Important to vet before selling this app
 
-Noted 2026-12-25. **Nothing here has been changed yet.** These are open checks, not findings of wrongdoing, and this is not legal advice.
+Noted 2026-12-25. **The open checks below have not been acted on yet.** These are open checks, not findings of wrongdoing, and this is not legal advice.
 
 ## Must be settled before charging money
 
@@ -17,14 +17,14 @@ Noted 2026-12-25. **Nothing here has been changed yet.** These are open checks, 
 
 ## Assets that look safe to use
 
-Each licence was read on its own page on 2026-12-25. None of these is in the app yet.
+Each licence was read on its own page on 2026-12-25. File-by-file sources are in `preview-v101/duck/LICENSES.txt`.
 
-| Asset | Licence as stated | Source |
-|---|---|---|
-| Ducky, Ducky 2 by CazBee | CC0 1.0 | [Ducky](https://caz-bee.itch.io/ducky), [Ducky 2](https://caz-bee.itch.io/ducky-2) |
-| Elemental Spheres, Pixel Flame by zonked | CC0 | [Spheres](https://opengameart.org/content/animated-pixel-elemental-spheres), [Flame](https://opengameart.org/content/pixel-flame-vfx) |
-| PVFX Foundry sprite sheets | CC0 1.0 for the sheets and their data files only | [GitHub](https://github.com/wsk-builds/pvfx-foundry) |
-| Kenney game assets | CC0 | [Kenney](https://kenney.nl/support) |
+| Asset | Licence as stated | Source | In the app |
+|---|---|---|---|
+| Ducky, Ducky 2 by CazBee | CC0 1.0 | [Ducky](https://caz-bee.itch.io/ducky), [Ducky 2](https://caz-bee.itch.io/ducky-2) | Yes, finish screen |
+| Elemental Spheres, Pixel Flame by zonked | CC0 | [Spheres](https://opengameart.org/content/animated-pixel-elemental-spheres), [Flame](https://opengameart.org/content/pixel-flame-vfx) | No |
+| PVFX Foundry sprite sheets | CC0 1.0 for the sheets and their data files only | [GitHub](https://github.com/wsk-builds/pvfx-foundry) | Yes, finish screen |
+| Kenney game assets | CC0 | [Kenney](https://kenney.nl/support) | No |
 
 ## Rules for new assets
 
