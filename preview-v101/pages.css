@@ -2777,3 +2777,17 @@ html:has(#sets-form) {
 @keyframes duck-frames { from { background-position-x: 0; } to { background-position-x: var(--end); } }
 .duck-picker { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; }
 @media (prefers-reduced-motion: reduce) { .duck-sprite { animation-play-state: paused !important; } }
+
+/* Home food card, one-line backup reminder and the All features list. */
+.hm-food-totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0 4px; }
+.hm-food-totals strong { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+.hm-food-totals span { font-size: 13px; color: var(--muted); }
+.hm-food .hm-log-food { flex: 1 1 100%; }
+.hm-backup { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 12px 0; padding: 0 4px; font-size: 13px; color: var(--muted); }
+.hm-backup.due strong { color: #ffe1a0; }
+.hm-backup .btn { flex: none; min-height: 44px; }
+.feature-list { margin-bottom: 14px; }
+.feature-list h3 { margin: 10px 0 5px; font-size: 13px; color: var(--muted); }
+.feature-list div { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; }
+.feature-list .btn { min-height: 44px; padding: 4px 6px; font-size: 13px; line-height: 1.2; }
+[id^="tools-"], #plan-import, #schedule-form, #vt-plan, #metrics-form, #symptom-form { scroll-margin-top: 12px; }

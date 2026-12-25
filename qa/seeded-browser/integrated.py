@@ -150,7 +150,7 @@ def check_nutrition_navigation(context, base, errors):
         page.wait_for_url(base + "/nutrition.html")
         expect(page.locator(".preview-banner")).to_contain_text("PREVIEW")
         page.go_back(wait_until="domcontentloaded")
-        shortcuts.get_by_role("link", name="Food Diary", exact=True).click()
+        shortcuts.get_by_role("link", name="Log food", exact=True).click()
         page.wait_for_url(base + "/food-diary.html")
         expect(page.locator("#fd-date")).to_be_visible()
         expect(page.locator(".preview-banner")).to_contain_text("DAILY FOOD DIARY")
@@ -1571,6 +1571,7 @@ def smoke(repo, chromium_binary=None, headed=False):
                     check_undo_set(effort, base, errors)
                     check_two_tap(effort, base, errors)
                     check_finish(effort, base, errors)
+                    check_food_card(effort, base, errors)
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as awake:
                     check_keep_awake(awake, base, errors)
                     findings.append("Keep screen on is off by default and follows today's open workout only.")
@@ -1721,6 +1722,59 @@ def check_finish(context, base, errors):
     page.locator(".train-finish").click()
     text = page.locator("#main").inner_text()
     assert "Recovery first" in text and "Any symptoms right now?" not in text and page.locator("#fn-next").count() == 0
+    page.close()
+
+
+def check_food_card(context, base, errors):
+    page = context.new_page()
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    fixtures = create_fixtures()
+    day = "2026-10-29"
+    page.clock.set_fixed_time(day + "T12:00:00")
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    page.locator("nav.bottom-tabs").wait_for()
+    entry = lambda n, date, kcal, protein, servings=1: dict(id=f"synthetic-{n}", date=date, name="Synthetic", occasion="meal",
+                                                          servings=servings, kcal=kcal, protein=protein, carbs=None, fat=None)
+    card = lambda: " ".join(page.locator(".hm-food").inner_text().split())
+
+    def seed(entries):
+        fixtures[FOOD_KEY] = {"version": 1, "entries": entries}
+        set_seed(page, fixtures)
+
+    seed([entry(1, "2026-10-28", 900, 90)])
+    page.reload(wait_until="domcontentloaded")
+    assert "Nothing logged yet." in card(), card()
+    # Returning to a frozen copy of Home reads the diary again.
+    seed([entry(1, "2026-10-28", 900, 90), entry(2, day, 250.4, 20.5, 2), entry(3, day, 99, None)])
+    page.evaluate("window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))")
+    assert "600 calories" in card() and "At least 41 g protein · 1 blank" in card(), card()
+    before = page.evaluate("JSON.stringify(localStorage)")
+    page.evaluate("key => localStorage.setItem(key, '{broken')", FOOD_KEY)
+    page.reload(wait_until="domcontentloaded")
+    assert "could not be read" in card() and page.evaluate("key => localStorage.getItem(key)", FOOD_KEY) == "{broken"
+    page.evaluate("text => Object.entries(JSON.parse(text)).forEach(([k, v]) => localStorage.setItem(k, v))", before)
+
+    # Every listed feature lands on its own part of the right screen.
+    page.reload(wait_until="domcontentloaded")
+    page.locator('.hm-backup [data-value="backup"]').click()
+    assert page.evaluate("document.activeElement.id") == "tools-backup"
+    go(page, "train")
+    page.locator("#active-date").fill("2026-10-20")
+    page.locator("#active-date").dispatch_event("change")
+    ids = page.evaluate("import('./features.js').then(m => m.FEATURES.flatMap(g => g.items).filter(i => i.id))")
+    assert len(ids) == 18, len(ids)
+    for item in ids:
+        go(page, "tools")
+        page.locator(f'.feature-list [data-value="{item["id"]}"]').click()
+        if item.get("target"):
+            assert page.evaluate("s => document.activeElement === document.querySelector(s)", item["target"]), item
+            box = page.locator(item["target"]).bounding_box()
+            assert -1 <= box["y"] < 800, (item, box)
+        if item.get("tab"):
+            assert page.locator(f'[data-action="stats-tab"][data-value="{item["tab"]}"]').get_attribute("aria-pressed") == "true", item
+        if item["page"] == "train":
+            assert page.locator("#active-date").input_value() == day
+    assert page.evaluate("JSON.stringify(localStorage)") == before, "opening features changes nothing"
     page.close()
 
 

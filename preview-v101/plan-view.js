@@ -174,7 +174,7 @@ export function planView(state, { pendingWorkouts, pendingReturnStage, pendingV1
     '<p class="hint">Adding these templates does not change your current workout days. ' +
     `Choose the new Unified workouts in the schedule above, then save.</p></section>
 </div></details>
-  <div class="section-label"><h2>Import a custom workout</h2><span>CSV file</span></div><section class="card stack">` +
+  <div class="section-label" id="plan-import"><h2>Import a custom workout</h2><span>CSV file</span></div><section class="card stack">` +
     '<p class="subtle small">In Excel, choose <strong>Save As → CSV UTF-8</strong>. Then select that file here. ' +
     'The original .xlsx file is not imported directly.</p>' +
     '<div class="upload-card"><div class="file-ico">↓</div><div class="upload-description"><strong>Excel-exported CSV</strong>' +

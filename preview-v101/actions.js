@@ -7,6 +7,7 @@ import { V101_CSV, V101_VERSION, V101_EQUIPMENT } from './v101-data.js';
 import { V102_CSV, V102_VERSION, V102_EQUIPMENT } from './v102-data.js';
 import { V103_CSV, v103Templates } from './v103-data.js';
 import { focusEntries, nextFocusStep, nextPendingExercise, nextPendingSet, restAfterSave, resumeFocusStep } from './focus-mode.js';
+import { findFeature } from './features.js';
 import { mountDuck, readDuck, saveDuck } from './finish-duck.js';
 import { finishFacts } from './finish-view.js';
 import { workoutProgress } from './home-view.js';
@@ -212,6 +213,29 @@ export function createActions({ render, today, isPTReview }) {
       levelUp: finishIsNew && now.level > before.level });
     if (finishIsNew) duck.run();
     finishIsNew = false;
+  }
+  // Shortcuts into Train always mean today, never the date Train last showed.
+  function showToday() {
+    if (activeDate === today()) return;
+    activeDate = today();
+    chosenTemplate = state.assignments[weekdayOf(activeDate)] || null;
+    chosenExercise = 0;
+    focusSet = 0;
+    if (chosenTemplate) resumeFocus();
+  }
+  function openFeature(id) {
+    const feature = findFeature(id);
+    if (!feature) throw Error('Feature not found.');
+    if (feature.page === 'train') showToday();
+    if (feature.page === 'stats') selectedWeekStart = null;
+    if (feature.tab) statsTab = feature.tab;
+    goto(feature.page);
+    const target = feature.target && $(feature.target);
+    if (!target) return;
+    if (target.tagName === 'DETAILS') target.open = true;
+    target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'start', behavior: 'instant' });
   }
   function startWalkerApply() {
     if (!pendingWalkerFile) throw Error('Choose a WebP file first.');
@@ -581,6 +605,10 @@ export function createActions({ render, today, isPTReview }) {
         if (!scheduled) $('#active-workout')?.focus();
         return;
       }
+      if (act === 'open-feature') {
+        openFeature(button.dataset.value);
+        return;
+      }
       if (act === 'duck-run') {
         duck?.run();
         return;
@@ -617,14 +645,7 @@ export function createActions({ render, today, isPTReview }) {
         return;
       }
       if (act === 'open-checkin') {
-        // Always today's check-in, never the date Train last showed.
-        if (activeDate !== today()) {
-          activeDate = today();
-          chosenTemplate = state.assignments[weekdayOf(activeDate)] || null;
-          chosenExercise = 0;
-          focusSet = 0;
-          if (chosenTemplate) resumeFocus();
-        }
+        showToday();
         goto('train');
         const field = $(`#metrics-form [name="${button.dataset.field}"]`);
         field?.scrollIntoView({ block: 'center' });

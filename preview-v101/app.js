@@ -108,6 +108,10 @@ function render() {
 
 render();
 actions.restoreDraft();
+// Going back from the Food Diary can show a frozen copy of Home, so read the totals again.
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted && actions.page === 'dashboard') render();
+});
 if ('serviceWorker' in navigator && location.protocol !== 'file:')
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 initRoFeedback();

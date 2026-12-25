@@ -1,7 +1,9 @@
 // Home answers two questions: what do I log now, and how is this week going? Details live in Stats.
 import { expectedSetCount } from './active-sets.js';
 import { DAY_NAMES, addDays, weekdayOf } from './core.js';
-import { backupReminderCard } from './dashboard-view.js';
+import { workoutBackupStatus } from './backup-reminder.js';
+import { readFoodDiaryInput } from './food-diary-chart.js';
+import { totalsForDate } from './food-diary-core.js';
 import { esc } from './html.js';
 import { STATUS, bodyTrend, changeText, lifetimeLifts, longDate, muscleWeek } from './muscle-stats.js';
 import { movesFor } from './taper-review.js';
@@ -97,13 +99,34 @@ function lifetimeCard(state, { today, fmt }) {
     ${lifts.compared ? cell(`${lifts.up} of ${lifts.compared}`, 'lifts up') : cell('–', 'lifts up · needs 2 sessions')}</span></button>`;
 }
 
+// Today's saved entries only. A blank nutrient stays unknown, so its total is a minimum.
+export function foodCard(storage, { today, fmt }) {
+  const { diary } = readFoodDiaryInput(storage);
+  let body = '<p>Your Food Diary could not be read. Nothing was changed. Open it for details.</p>';
+  if (diary) {
+    const { count, nutrients } = totalsForDate(diary, today());
+    const cell = (key, label, unit) => {
+      const { value, unknown } = nutrients[key];
+      const text = unknown === count ? 'Unknown' : (unknown ? 'At least ' : '') + fmt(key === 'kcal' ? Math.round(value) : value) + unit;
+      return `<div><strong>${text}</strong><span>${label}${unknown ? ` · ${unknown} blank` : ''}</span></div>`;
+    };
+    body = count ? `<div class="hm-food-totals">${cell('kcal', 'calories', '')}${cell('protein', 'protein', ' g')}</div>` : '<p>Nothing logged yet.</p>';
+  }
+  return `<section class="card st-card hm-food"><h2>Food today</h2>${body}
+    <nav class="hm-actions" aria-label="Nutrition quick links"><a class="btn hm-log-food" href="./food-diary.html">Log food</a>
+    <a class="btn ghost" href="./nutrition.html">Nutrition</a><a class="btn ghost" href="./nutrition-cheatsheet.html">Cheatsheet</a></nav></section>`;
+}
+
+function backupLine(storage, today) {
+  const backup = workoutBackupStatus(storage, today());
+  return `<div class="hm-backup${backup.due ? ' due' : ''}" role="group" aria-label="Workout backup status"><span>${backup.due ? '<strong>Backup due.</strong> ' : ''}${esc(backup.label)}</span>
+    <button type="button" class="btn ghost" data-action="open-feature" data-value="backup">Back up</button></div>`;
+}
+
 export function homeView(state, _options, helpers, storage) {
   const next = nextWorkout(state, helpers.today());
-  return `${helpers.shellHeading()}${workoutCard(state, next, helpers)}${muscleCard(state, next, helpers)}
+  return `${helpers.shellHeading()}${workoutCard(state, next, helpers)}${foodCard(storage, helpers)}${muscleCard(state, next, helpers)}
     <div class="hm-tiles">${bodyTile(state, 'weight', 'Body weight', 'kg', 2, helpers)}${bodyTile(state, 'waist', 'Waist', 'cm', 1, helpers)}</div>
     ${lifetimeCard(state, helpers)}
-    ${backupReminderCard(storage, helpers.today)}
-    <nav class="hm-actions" aria-label="Nutrition quick links"><a class="btn secondary" href="./nutrition.html">Nutrition</a>
-    <a class="btn secondary" href="./food-diary.html">Food Diary</a>
-    <a class="btn secondary" href="./nutrition-cheatsheet.html">Cheatsheet</a></nav>`;
+    ${backupLine(storage, helpers.today)}`;
 }

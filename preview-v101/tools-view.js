@@ -1,5 +1,6 @@
 import { workoutBackupStatus } from './backup-reminder.js';
 import { duckPicker, duckStage } from './finish-duck.js';
+import { featureList } from './features.js';
 import { esc } from './html.js';
 import { isRoSoundEnabled } from './ro-feedback.js';
 import { resetTrackingData } from './tracking-reset.js';
@@ -96,9 +97,10 @@ export function toolsView(state, options, { shellHeading, heading, today, timerR
   const intro = heading("ADVENTURER'S KIT", 'Tools & data',
     'Back up your progress first, then customize sounds, rest times and calendar reminders.');
   return `${shellHeading()}${intro}
+  ${featureList()}
   <div class="codex-utility-intro"><strong>Keep your journey safe</strong>` +
     `<span>Your logs stay on this device. Download a backup before testing restores or changing devices.</span></div>
-  <div class="section-label"><h2>Data vault</h2><span>Local to this browser</span></div>` +
+  <div class="section-label" id="tools-backup"><h2>Data vault</h2><span>Local to this browser</span></div>` +
     `${dataVault(backupStatus, pendingBackup, storagePersistenceStatusLabel)}
   <div class="section-label"><h2>Reset tracking records</h2><span>Keep uploaded workouts</span></div>
   ${resetPanel(resetCounts, resetBackupReady)}
@@ -107,18 +109,18 @@ export function toolsView(state, options, { shellHeading, heading, today, timerR
     '<p class="hint">Open the manual acceptance checklist in another tab. Mark Pass, Fail, Blocked or Not run, ' +
     'then download a JSON report. The checklist does not inspect or change your saved workouts.</p>' +
     `<p><a class="btn secondary" href="./qa.html" target="_blank" rel="noopener noreferrer">Open iPhone QA checklist</a></p></section>
-  <div class="section-label"><h2>Workout logbook</h2><span>Saved set history</span></div>
+  <div class="section-label" id="tools-logbook"><h2>Workout logbook</h2><span>Saved set history</span></div>
   <section class="card stack v158-logbook"><div class="card-head"><div><h2>Your training archive</h2>` +
     '<p>Past workout versions and their actual logged sets</p></div>' +
     `<button type="button" class="btn secondary small-btn" data-action="logbook-export">Download full history (.csv)</button></div>
     <p class="hint">All records stay on this device. Downloading CSV creates a local file containing your workout details and notes. ` +
     `It does not change your saved workouts.</p>
     ${workoutLogbookHtml(state)}</section>
-  <div class="section-label"><h2>Button sound</h2></div><section class="card codex-sound"><label class="ro-sound-switch">` +
+  <div class="section-label" id="tools-sound"><h2>Button sound</h2></div><section class="card codex-sound"><label class="ro-sound-switch">` +
     `<input type="checkbox" id="ro-click-sound" ${isRoSoundEnabled() ? 'checked' : ''}> Slime squish sound</label>` +
     '<p id="ro-sound-status" role="status" class="hint">Switch on to test the sound immediately, then tap any button. ' +
     `Check iPhone volume if it stays silent.</p></section>
-  <div class="section-label"><h2>Walking avatar</h2></div><section class="card stack">` +
+  <div class="section-label" id="tools-avatar"><h2>Walking avatar</h2></div><section class="card stack">` +
     '<p class="hint">Local WebP only (max 600 KB). Walks in place over a translucent stage on Dashboard.</p>' +
     '<div class="form-actions"><button class="btn secondary" data-action="walker-pick">Choose WebP</button>' +
     '<button class="btn" data-action="walker-apply">Apply selected avatar</button>' +
@@ -128,17 +130,17 @@ export function toolsView(state, options, { shellHeading, heading, today, timerR
     `<input id="slime-hit-enabled" type="checkbox" ${slimeHitEnabled ? 'checked' : ''}> Show slime reaction after new saved sets</label>` +
     '<p class="hint">Silent and optional. No hits for edits or failed saves, and no XP or loot. ' +
     `This cosmetic preview preference is separate from workout JSON backups.</p></section>
-  <div class="section-label"><h2>Finish screen duck</h2></div><section class="card stack">
+  <div class="section-label" id="tools-duck"><h2>Finish screen duck</h2></div><section class="card stack">
     <p class="hint">Shown when you finish a workout. It grows with your planned sets each week. This preview is at Full power. ` +
     `Your choice stays on this device and is not in backups.</p>${duck === 'off' ? '' : duckStage}${duckPicker(duck)}</section>
-  <div class="section-label"><h2>Rest clock</h2><span>Runs while app is open</span></div>` +
+  <div class="section-label" id="tools-rest"><h2>Rest clock</h2><span>Runs while app is open</span></div>` +
     `<section class="card codex-timer"><div id="timer-display" class="rest-timer">${timerRemaining()}</div>` +
     '<p class="subtle small">An optional countdown for time between sets. iPhone may pause it in the background. ' +
     'To start it by itself, open the floating timer and turn on Start after each saved set.</p>' +
     '<div class="form-actions"><button class="btn secondary" data-rest="60">1 minute</button>' +
     '<button class="btn secondary" data-rest="90">90 seconds</button><button class="btn secondary" data-rest="120">2 minutes</button>' +
     `<button class="btn ghost" data-action="stop-timer">Stop</button></div></section>
-  <div class="section-label"><h2>Calendar reminders</h2><span>Optional</span></div>
+  <div class="section-label" id="tools-reminders"><h2>Calendar reminders</h2><span>Optional</span></div>
   ${calendarPanel(state.reminder)}
   <p class="app-footer">FitnessPilot Web v1 · No accounts · No analytics · No advertisements</p>`;
 }
