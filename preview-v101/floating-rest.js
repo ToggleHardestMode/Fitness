@@ -13,6 +13,9 @@ export function effortQuickLabel(value) {
   return ({6:'Easy (6)',7:'Moderate (7)',8:'Hard (8)',9:'Very hard (9)'})[value] || String(value);
 }
 
+// The running rest, kept so a reload or a closed app does not lose it. Never a workout record or part of a backup.
+export const REST_END_KEY = 'fitnesspilot.preview.v101.ui.rest-end.v1';
+
 export function createFloatingRestTimer({doc = document, win = window, now = Date.now} = {}) {
   const KEY = 'fitnesspilot.preview.v101.ui.rest-sound.v1';
   let soundEnabled = true;
@@ -96,6 +99,33 @@ export function createFloatingRestTimer({doc = document, win = window, now = Dat
       return true;
     } catch { return false; }
   }
+  let stored = null; // Only this window's own rest is ever removed.
+  function remember() {
+    try {
+      if (end !== null) win.localStorage.setItem(REST_END_KEY, stored = JSON.stringify({ end, startedBySave }));
+      else if (stored !== null) {
+        if (win.localStorage.getItem(REST_END_KEY) === stored) win.localStorage.removeItem(REST_END_KEY);
+        stored = null;
+      }
+    } catch { /* The countdown still works; it just cannot survive a reload. */ }
+  }
+  function resume() {
+    try {
+      const text = win.localStorage.getItem(REST_END_KEY), saved = JSON.parse(text), left = saved.end - now();
+      if (!Number.isFinite(saved.end) || left > 600000) return; // Unusable, or the phone's clock was changed.
+      stored = text;
+      if (left <= 0) {
+        finished = left > -60000; // It ended moments ago, while the app was reloading.
+        remember();
+        return;
+      }
+      end = saved.end;
+      startedBySave = saved.startedBySave === true;
+      handle = win.setInterval(tick, 200);
+      // Sound needs a tap after every load.
+      if (soundEnabled) doc.addEventListener('click', getContext, { once: true });
+    } catch { /* Nothing stored, or it cannot be read. */ }
+  }
   function stopInterval() {
     if (handle != null) win.clearInterval(handle);
     handle = null;
@@ -115,6 +145,7 @@ export function createFloatingRestTimer({doc = document, win = window, now = Dat
   function tick() {
     if (end != null && timeLeftSeconds(end, now()) === 0) {
       end = null;
+      remember();
       stopInterval();
       finished = true;
       open = false;
@@ -130,13 +161,14 @@ export function createFloatingRestTimer({doc = document, win = window, now = Dat
     if (soundEnabled) getContext();
     end = now() + seconds * 1000;
     finished = false; open = false; startedBySave = auto;
+    remember();
     stopInterval();
     handle = win.setInterval(tick, 200);
     sync();
   }
   function stop() {
     end = null; finished = false; open = false; startedBySave = false;
-    stopInterval(); sync();
+    remember(); stopInterval(); sync();
   }
   // Called after a set is safely saved. 0 seconds ends the previous automatic rest and starts nothing.
   function afterSave(seconds) {
@@ -177,6 +209,7 @@ export function createFloatingRestTimer({doc = document, win = window, now = Dat
     if (seconds) start(Number(seconds));
   });
   doc.addEventListener('visibilitychange', () => { if (!doc.hidden) tick(); });
+  resume();
   sync();
   return { start, stop, afterSave, tick, updatePage, getRemaining: () => end == null ? 0 : timeLeftSeconds(end, now()) };
 }
