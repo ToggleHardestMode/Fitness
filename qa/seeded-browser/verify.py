@@ -14,6 +14,9 @@ from fixture import FOOD_KEY, WORKOUT_KEY, LAST_DAY, create_fixtures, expected_l
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
+    # Reuse connections. One per file exhausts the ports on Windows, and random files then fail to load.
+    protocol_version = "HTTP/1.1"
+
     def log_message(self, *_args):
         pass
 

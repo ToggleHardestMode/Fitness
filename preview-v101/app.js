@@ -9,6 +9,7 @@ import { initRoFeedback } from './ro-feedback.js';
 import { statsView } from './stats-view.js';
 import { toolsView } from './tools-view.js';
 import { trainView } from './train-view.js';
+import { watchForUpdates } from './update-ready.js';
 
 const $ = (selector) => document.querySelector(selector);
 const fmt = (n) => Number(n).toLocaleString('en-SG', { maximumFractionDigits: 1 });
@@ -116,5 +117,5 @@ window.addEventListener('pageshow', (event) => {
 window.addEventListener('storage', () => { actions.syncStored(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) actions.syncStored(); });
 if ('serviceWorker' in navigator && location.protocol !== 'file:')
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
+  void watchForUpdates();
 initRoFeedback();
