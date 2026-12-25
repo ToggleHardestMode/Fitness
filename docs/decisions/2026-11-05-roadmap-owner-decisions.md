@@ -112,6 +112,8 @@ themes stay available.
 and pecks at the cards and buttons on every tab and food page. It leaves in Focus Mode, never blocks a tap, stops only
 where it covers no words or controls, holds still while the owner types and when symptoms are logged, and does not move
 with Reduce Motion. One display setting, `fitnesspilot.preview.v101.ui.duck-roam.v1`, turns it off in Tools.
+The owner then asked for more ducks. The same setting now holds a number from none to 30. The first duck grows with the week
+and the rest stay ducklings.
 
 The finish screen shows next targets only from `recommendNextExercise`, assuming a clear
 next-morning check and recovery of 4, and says so. The assumption is never saved.

@@ -2196,8 +2196,22 @@ def check_roaming_duck(context, base, errors):
         until(lambda: page.locator(".roam-mover").count() and page.evaluate("document.querySelector('.roam-mover').getAnimations().length > 0"), 15, name)
     page.goto(base + "/index.html", wait_until="domcontentloaded")
     go(page, "tools")
-    page.locator("#duck-roam").uncheck()
-    assert layer.get_attribute("hidden") is not None
+    # A full flock is all in view, passes taps through, shrinks again, and leaves together.
+    page.locator("#duck-roam").select_option("30")
+    go(page, "dashboard")
+    seen = '''() => [...document.querySelectorAll('.roam:not([hidden]) .roam-mover:not(.away)')].filter(m => {
+        const r = m.getBoundingClientRect(); return r.top > 0 && r.top < innerHeight && r.left > 0 && r.left < innerWidth; }).length'''
+    until(lambda: page.evaluate(seen) >= 28, 25, "the flock did not arrive")
+    assert layer.count() == 30 and page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.locator('nav.bottom-tabs button[data-page="tools"]').click()
+    page.locator("#duck-roam").select_option("3")
+    assert page.locator(".roam:not([hidden])").count() == 3
+    page.reload(wait_until="domcontentloaded")
+    page.locator("nav.bottom-tabs").wait_for()
+    assert layer.count() == 3
+    go(page, "tools")
+    page.locator("#duck-roam").select_option("0")
+    assert page.locator(".roam:not([hidden])").count() == 0
     page.reload(wait_until="domcontentloaded")
     page.locator("nav.bottom-tabs").wait_for()
     assert layer.count() == 0

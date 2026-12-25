@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { SPRITES } from '../preview-v101/duck-sprites.js';
-import { readRoam, roamAllowed, saveRoam } from '../preview-v101/roaming-duck.js';
+import { MAX_DUCKS, readRoam, roamAllowed, saveRoam } from '../preview-v101/roaming-duck.js';
 import { DUCK_CHOICES, lapSeconds, readDuck, saveDuck } from '../preview-v101/finish-duck.js';
 import { conditionalTargets, duckMood, liftResults, nextDate, weekPower } from '../preview-v101/finish-summary.js';
 import { finishView } from '../preview-v101/finish-view.js';
@@ -144,15 +144,21 @@ test('duck choice is separate from records and every picture exists', () => {
 });
 
 test('the wandering duck is on by default, leaves in Focus Mode and can be turned off', () => {
-  assert.equal(readRoam({getItem:() => null}), true);
-  assert.equal(readRoam({getItem:() => 'off'}), false);
-  assert.equal(readRoam({getItem() { throw Error('blocked'); }}), true);
-  assert.throws(() => saveRoam({setItem() { throw Error('full'); }}, false), /Nothing changed/);
-  const on = {enabled:true, page:'train', focusMode:false};
+  for (const [saved, count] of [[null, 1], ['on', 1], ['off', 0], ['7', 7], ['99', MAX_DUCKS], ['0', 1], ['-3', 1], ['junk', 1], ['1e9', 1]])
+    assert.equal(readRoam({getItem:() => saved}), count, String(saved));
+  assert.equal(readRoam({getItem() { throw Error('blocked'); }}), 1);
+  for (let n = 0; n <= MAX_DUCKS; n++) {
+    let kept;
+    saveRoam({setItem:(_, value) => { kept = value; }}, n);
+    assert.equal(readRoam({getItem:() => kept}), n);
+  }
+  for (const bad of [-1, 1.5, MAX_DUCKS + 1, NaN]) assert.throws(() => saveRoam({setItem() {}}, bad), /listed number/);
+  assert.throws(() => saveRoam({setItem() { throw Error('full'); }}, 0), /Nothing changed/);
+  const on = {count:1, page:'train', focusMode:false};
   assert.equal(roamAllowed(on), true);
   assert.equal(roamAllowed({...on, focusMode:true}), false);
   assert.equal(roamAllowed({...on, page:'stats', focusMode:true}), true);
-  assert.equal(roamAllowed({...on, enabled:false}), false);
+  assert.equal(roamAllowed({...on, count:0}), false);
 });
 
 test('the wandering duck rests after symptoms in any workout today, scheduled or not', () => {
