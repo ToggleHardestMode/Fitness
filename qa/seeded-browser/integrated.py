@@ -1580,6 +1580,7 @@ def smoke(repo, chromium_binary=None, headed=False):
                     check_two_windows(effort, base, errors)
                     check_two_food_windows(effort, base, errors)
                     check_rescue_export(effort, base, errors)
+                    check_iphone_fixes(effort, base, errors)
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as awake:
                     check_keep_awake(awake, base, errors)
                     findings.append("Keep screen on is off by default and follows today's open workout only.")
@@ -2059,6 +2060,63 @@ def check_rescue_export(context, base, errors):
     upload_bytes(page, "#fd-import", "food.json", foods.encode(), "application/json")
     page.wait_for_function("key => localStorage.getItem(key)", arg=FOOD_KEY)
     assert get_store(page, FOOD_KEY) == fixtures[FOOD_KEY]
+    page.close()
+
+
+def check_iphone_fixes(context, base, errors):
+    """No field small enough to make an iPhone zoom, a real Home Screen icon, and a rest that survives a reload."""
+    page = context.new_page()
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    set_seed(page, create_fixtures())
+    page.reload(wait_until="domcontentloaded")
+    size = page.evaluate("""async () => {
+        const image = new Image();
+        image.src = document.querySelector('link[rel="apple-touch-icon"]').href;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 180;
+        const draw = canvas.getContext('2d');
+        draw.drawImage(image, 0, 0);
+        return [image.src.split('.').pop(), image.naturalWidth, image.naturalHeight, draw.getImageData(0, 0, 1, 1).data[3]];
+    }""")
+    assert size == ["png", 180, 180, 255], size
+
+    def fields(where):
+        small = page.evaluate("""() => [...document.querySelectorAll('input,select,textarea')]
+            .filter(e => !['checkbox', 'radio', 'file', 'hidden'].includes(e.type) && parseFloat(getComputedStyle(e).fontSize) < 16)
+            .map(e => e.id || e.name)""")
+        assert small == [], (where, small)
+        for width in (320, 390):
+            page.set_viewport_size({"width": width, "height": 844})
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (where, width)
+
+    go(page, "train")
+    page.locator("#active-workout").select_option(index=1)
+    fields("train")
+    page.locator("[data-action='focus-toggle']").first.click()
+    fields("focus")
+    for name in ("plan", "stats", "tools"):
+        go(page, name)
+        fields(name)
+    page.locator('.feature-list [data-value="report"]').click()
+    fields("report")
+
+    go(page, "train")
+    page.locator("#fp-rest-toggle").click()
+    page.locator('[data-rest-seconds="90"]').click()
+    page.reload(wait_until="domcontentloaded")
+    clock = page.locator("#fp-rest-fab-clock")
+    clock.wait_for()
+    assert clock.inner_text() in ("01:30", "01:29", "01:28", "01:27", "01:26"), clock.inner_text()
+    go(page, "train")
+    page.locator("#fp-rest-toggle").click()
+    page.locator("#fp-rest-stop").click()
+    page.reload(wait_until="domcontentloaded")
+    assert not clock.is_visible() and page.locator("#fp-rest-done").is_hidden()
+    for name in ("food-diary", "nutrition", "nutrition-cheatsheet", "encrypted-backup", "export", "qa"):
+        page.goto(base + f"/{name}.html", wait_until="domcontentloaded")
+        fields(name)
     page.close()
 
 

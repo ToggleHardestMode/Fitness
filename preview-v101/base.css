@@ -478,7 +478,7 @@ p {
   padding: 8px 6px;
   text-align: center;
   min-height: 39px;
-  font-size: 13px;
+  font-size: 16px;
 }
 .log-grid>div {
   min-width: 0;
@@ -873,3 +873,6 @@ p {
 .boot-help h1 { margin: 0 0 8px; font-size: 22px; }
 .boot-help .btn { display: inline-flex; align-items: center; min-height: 48px; margin-top: 8px; }
 @keyframes boot-help { from { visibility: hidden; } }
+
+/* iPhone zooms the page when a focused field is smaller than 16px. */
+input:not([type="checkbox"], [type="radio"]), select, textarea { font-size: 16px; }
