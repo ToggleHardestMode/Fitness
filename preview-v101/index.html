@@ -16,10 +16,10 @@
   <link rel="stylesheet" href="./components.css">
   <link rel="stylesheet" href="./pages.css">
   <meta name="robots" content="noindex,nofollow">
-  <title>FitnessPilot V15.26.69 Preview — V10.3 Workouts</title>
+  <title>FitnessPilot V15.26.70 Preview — V10.3 Workouts</title>
 </head>
 <body>
-  <div class="preview-banner" role="status">FITNESSPILOT V15.26.69 PREVIEW · LOCAL WORKOUT LOGS · NO DEVICE SYNC</div>
+  <div class="preview-banner" role="status">FITNESSPILOT V15.26.70 PREVIEW · LOCAL WORKOUT LOGS · NO DEVICE SYNC</div>
   <div class="shell">
     <aside class="side-head">
       <div class="brand"><img src="./assets/icon.svg" alt="" width="38" height="38"><div><strong>FitnessPilot</strong><small>YOUR TRAINING SYSTEM</small></div></div>
@@ -27,7 +27,15 @@
       <nav class="desktop-tabs" aria-label="Primary desktop navigation"></nav>
       <div class="side-bottom">Built for repeatable progress.<br>Not perfect workouts.</div>
     </aside>
-    <main id="main" tabindex="-1" aria-live="off"></main>
+    <main id="main" tabindex="-1" aria-live="off">
+      <!-- Plain HTML, replaced as soon as the app opens. It still shows if every script fails. -->
+      <section class="card boot-help">
+        <h1>FitnessPilot hasn’t opened yet</h1>
+        <p>Part of the app may not have downloaded. Check your connection, then try again.</p>
+        <p>This does not delete your saved workouts. Don’t clear your browser’s website data.</p>
+        <a class="btn" href="./">Try again</a>
+      </section>
+    </main>
     <nav class="bottom-tabs" aria-label="Primary navigation"></nav>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>

@@ -867,3 +867,9 @@ p {
   letter-spacing: .045em;
   box-shadow: 0 2px 8px rgba(0,0,0,.24);
 }
+
+/* Stays hidden for five seconds so a normal start never flashes it. */
+.boot-help { animation: boot-help 0s 5s backwards; }
+.boot-help h1 { margin: 0 0 8px; font-size: 22px; }
+.boot-help .btn { display: inline-flex; align-items: center; min-height: 48px; margin-top: 8px; }
+@keyframes boot-help { from { visibility: hidden; } }

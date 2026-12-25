@@ -626,6 +626,34 @@ def check_stats(context, base, errors):
     page.close()
 
 
+def check_load_help(context, base, errors):
+    """One missing file must leave help on screen, not a blank page, and never touch saved data."""
+    page = context.new_page()
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    page.locator("nav.bottom-tabs button").first.wait_for()
+    assert page.locator(".boot-help").count() == 0
+    before = page.evaluate("() => JSON.stringify({...localStorage})")
+    context.route("**/muscle-stats.js", lambda route: route.abort())
+    page.close()
+    page = context.new_page()
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    help_card = page.locator(".boot-help")
+    assert not help_card.is_visible()
+    help_card.wait_for(state="visible", timeout=8000)
+    assert "does not delete your saved workouts" in help_card.inner_text()
+    for width in (320, 390):
+        page.set_viewport_size({"width": width, "height": 844})
+        assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth")
+    assert help_card.locator("a").bounding_box()["height"] >= 44
+    context.unroute("**/muscle-stats.js")
+    help_card.get_by_role("link", name="Try again").click()
+    page.locator(".hm-today").wait_for()
+    assert page.locator(".boot-help").count() == 0
+    assert page.evaluate("() => JSON.stringify({...localStorage})") == before
+    page.close()
+
+
 def check_two_tap(context, base, errors):
     page = context.new_page()
     page.on("pageerror", lambda exc: errors.append(str(exc)))
@@ -1370,6 +1398,9 @@ def smoke(repo, chromium_binary=None, headed=False):
                     check_effort(effort, base, errors)
                     check_undo_set(effort, base, errors)
                     check_two_tap(effort, base, errors)
+                with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as load_help:
+                    check_load_help(load_help, base, errors)
+                    findings.append("A missing app file shows load help, and Try again opens the app with data unchanged.")
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as stats:
                     check_stats(stats, base, errors)
                     findings.append("Stats totals match a hand-checked V-taper week at three phone widths without changing storage.")
