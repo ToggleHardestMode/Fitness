@@ -818,7 +818,8 @@ def check_load_help(context, base, errors):
     for width in (320, 390):
         page.set_viewport_size({"width": width, "height": 844})
         assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth")
-    assert help_card.locator("a").bounding_box()["height"] >= 44
+    assert [link.inner_text() for link in help_card.locator("a").all()] == ["Try again", "Download my records"]
+    assert all(link.bounding_box()["height"] >= 44 for link in help_card.locator("a").all())
     context.unroute("**/muscle-stats.js")
     help_card.get_by_role("link", name="Try again").click()
     page.locator(".hm-today").wait_for()
