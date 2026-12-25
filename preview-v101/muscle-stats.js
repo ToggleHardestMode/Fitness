@@ -69,6 +69,9 @@ export function compareSets(now, before) {
   return kg <= 0 && reps <= 0 ? 'Down' : 'Mixed';
 }
 
+export const changeText = (change, unit) =>
+  change ? (change > 0 ? 'Up ' : 'Down ') + Math.abs(change) + ' ' + unit : 'No change';
+
 const daysBetween = (a, b) => (Date.parse(b) - Date.parse(a)) / 86400000;
 // The heaviest set, then most reps, on the same saved exercise about four weeks (21 to 35 days) apart.
 export function liftTrends(state, today) {

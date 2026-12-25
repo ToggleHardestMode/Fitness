@@ -2720,3 +2720,20 @@ html:has(#sets-form) {
 .st-chart text { fill: var(--text); font-size: 12px; text-anchor: middle; }
 .st-chart .st-axis { fill: var(--muted); font-size: 11px; }
 @media(max-width:360px) { .bottom-tabs .tab { flex: 1; min-width: 0; padding-inline: 2px; } }
+.st-report { width: 100%; margin-top: 16px; }
+.hm-today h2 { margin: 2px 0; font-size: 23px; }
+.hm-today p { margin: 4px 0; }
+.hm-today .btn { min-height: 44px; }
+.hm-today .hm-start { width: 100%; min-height: 54px; margin-top: 12px; font-size: 17px; }
+.hm-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.hm-actions .btn { flex: 1 1 auto; min-height: 48px; }
+.hm-back { min-height: 44px; }
+.hm-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hm-head .btn { min-height: 44px; padding-inline: 8px; }
+#hm-muscles p { margin: 6px 0 0; font-size: 13px; }
+.hm-focus strong { font-size: 18px; }
+.hm-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 12px 0; }
+.hm-tile { min-height: 96px; padding: 13px 14px; text-align: left; font: inherit; color: var(--text); cursor: pointer; }
+.hm-tile span, .hm-tile small { display: block; font-size: 12px; color: var(--muted); }
+.hm-tile strong { display: block; margin: 4px 0; font-size: 20px; }
+.hm-tile:focus-visible { outline: 3px solid var(--fp39-focus); outline-offset: 2px; }

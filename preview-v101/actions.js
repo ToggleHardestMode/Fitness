@@ -277,7 +277,8 @@ export function createActions({ render, today, isPTReview }) {
   }
 
   function viewOptions() {
-    if (page === 'dashboard') {
+    if (page === 'dashboard') return {};
+    if (page === 'report') {
       return {
         selectedWeekStart,
         strengthJourneyIndex,
@@ -472,17 +473,18 @@ export function createActions({ render, today, isPTReview }) {
     const act = button.dataset.action;
     tryAction(() => {
       if (act === 'open-scheduled-workout' || act === 'open-today-workout') {
-        if (page !== 'dashboard' || !mayLeaveSet()) return;
+        if (!['dashboard', 'report'].includes(page) || !mayLeaveSet()) return;
         const scheduled = act === 'open-scheduled-workout';
         const date = scheduled ? button.dataset.workoutDate : today();
         dateFromKey(date);
         const id = scheduled ? button.dataset.workoutId : state.assignments[weekdayOf(date)] || '';
         if (scheduled && (date < today() || state.assignments[weekdayOf(date)] !== id ||
-          !state.templates.some(t => t.id === id))) throw Error('Workout assignment changed. Open Dashboard again.');
+          !state.templates.some(t => t.id === id))) throw Error('Workout assignment changed. Open Home again.');
         activeDate = date;
         chosenTemplate = id || null;
         chosenExercise = 0;
         focusSet = 0;
+        if (button.dataset.focus) focusMode = button.dataset.focus === 'true';
         if (chosenTemplate) resumeFocus();
         goto('train');
         if (!scheduled) $('#active-workout')?.focus();
@@ -501,6 +503,12 @@ export function createActions({ render, today, isPTReview }) {
         const field = $(`#metrics-form [name="${button.dataset.field}"]`);
         field?.scrollIntoView({ block: 'center' });
         field?.focus({ preventScroll: true });
+        return;
+      }
+      if (act === 'open-stats') {
+        statsTab = button.dataset.value;
+        selectedWeekStart = null; // Home always describes the current week.
+        goto('stats');
         return;
       }
       if (act === 'stats-tab' || act === 'stats-sort') {

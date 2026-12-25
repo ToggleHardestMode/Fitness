@@ -82,7 +82,7 @@ function dailyAverageRows(s, metrics, { nice, fmt }) {
     `</p>${dates}</details>`;
 }
 
-function backupReminderCard(storage, today) {
+export function backupReminderCard(storage, today) {
   const backup = workoutBackupStatus(storage, today());
   const hint = backup.due
     ? '<p class="hint">A checked workout backup is due. Export and verify the downloaded JSON in Tools.</p>'

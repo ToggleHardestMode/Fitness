@@ -30,6 +30,12 @@ def go(page, section):
     page.locator('nav.bottom-tabs button[data-page="' + section + '"]').click()
 
 
+def go_report(page):
+    """The former Dashboard opens from Stats as the full weekly report."""
+    go(page, "stats")
+    page.locator("#main [data-page='report']").click()
+
+
 def upload_bytes(page, selector, filename, payload, mime="application/json"):
     page.locator(selector).set_input_files({
         "name": filename, "mimeType": mime, "buffer": payload
@@ -90,6 +96,7 @@ def check_avatar(context, base, errors):
     page.on("pageerror", lambda exc: errors.append(str(exc)))
     try:
         page.goto(base + "/index.html", wait_until="domcontentloaded")
+        go_report(page)
         banner = page.locator(".fp-walker-banner")
         stage = page.locator(".fp-walker-stage")
         avatar = banner.locator("img")
@@ -109,6 +116,7 @@ def check_avatar(context, base, errors):
             page.emulate_media(reduced_motion=reduced_motion)
             page.evaluate("([key, value]) => localStorage.setItem(key, value)", [WALKER_KEY, data_url])
             page.reload(wait_until="domcontentloaded")
+            go_report(page)
             expect(status).to_contain_text(text)
             expect(avatar).to_have_count(1)
             expect(avatar).to_be_visible()
@@ -213,6 +221,7 @@ def check_taper(context, base, errors):
                                  "rpe": 8, "technique": "controlled"})
     set_seed(page, {WORKOUT_KEY: demo})
     page.reload(wait_until="domcontentloaded")
+    go_report(page)
     page.locator("[data-action=week-latest]").click()
     review = page.locator("#vt-week")
     review.locator(":scope > summary").click()
@@ -262,6 +271,7 @@ def check_weekly_grades(page, saved):
     food = get_store(page, FOOD_KEY)
     set_seed(page, {WORKOUT_KEY: state})
     page.reload(wait_until="domcontentloaded")
+    go_report(page)
     page.locator("[data-action=week-latest]").click()
     review = page.locator("#vt-week")
     review.locator(":scope > summary").click()
@@ -290,6 +300,7 @@ def check_preview_audit(page, saved):
     page.emulate_media(reduced_motion="reduce")
     set_seed(page, {WORKOUT_KEY: seed})
     page.reload(wait_until="domcontentloaded")
+    go_report(page)
     assert_fill(".v151-milestone-fill", 0)
     # The fixture has diary entries on three of the seven selected days and no weigh-ins.
     assert_fill('.fp-evidence-row:has-text("Food diary dates") .fp-evidence-track > span', 43)
@@ -351,7 +362,7 @@ def check_preview_audit(page, saved):
     page.locator('#sets-form [name="done0"]').check()
     page.get_by_role("button", name="Save checked sets").click()
     assert_fill(".codex-session .progress-fill", round(100 / sum(ex["sets"] for ex in upper_b["exercises"])))
-    go(page, "dashboard")
+    go_report(page)
     assert_fill(".v151-milestone-fill", 4)
 
 
@@ -553,7 +564,28 @@ def check_stats(context, base, errors):
     }""", WORKOUT_KEY)
     page.reload(wait_until="domcontentloaded")
     before = page.evaluate("() => JSON.stringify({...localStorage})")
-    go(page, "stats")
+    # Home: the workout first, this week's gaps, and one tap into the right logging mode.
+    home = " ".join(page.locator("#main").inner_text().split())
+    for text in ("Lower B", "5 exercises · 9 sets", "PT review required", "8 Covered 4 Started 1 Not yet",
+                 "Not yet: Hamstrings", "Today’s workout trains all of these", "8 of 8 Lats"):
+        assert text in home, (text, home)
+    for width in (320, 390, 428):
+        page.set_viewport_size({"width": width, "height": 844})
+        layout = page.evaluate("""() => ({wide: document.documentElement.scrollWidth > innerWidth,
+          small: [...document.querySelectorAll('#main button, #main a')].filter(b => b.offsetHeight < 44).map(b => b.textContent),
+          start: document.querySelector('.hm-start').getBoundingClientRect().bottom < 480})""")
+        assert layout == {"wide": False, "small": [], "start": True}, (width, layout)
+    page.get_by_role("button", name="Start in Focus Mode").click()
+    assert page.locator('[data-action="save-controlled"]').count() == 1
+    assert page.locator("#active-date").input_value() == "2026-10-30"
+    go(page, "dashboard")
+    page.get_by_role("button", name="Standard logging").click()
+    assert page.locator('[data-action="save-controlled"]').count() == 0
+    assert page.locator("#active-workout option:checked").inner_text().endswith("Lower B [PT Review]")
+    go(page, "dashboard")
+    page.locator(".hm-tile").filter(has_text="Waist").click()
+    assert page.locator("[data-body='waist']").is_visible()
+    page.locator("[data-action='stats-tab'][data-value='muscles']").click()
     for muscle, total, status in (("Biceps", "8 of 8 sets", "Covered"), ("Quads", "4 of 6 sets", "Started"),
                                   ("Hamstrings", "0 of 2 sets", "Not yet"), ("Side Delts", "5 of 5 sets", "Covered")):
         text = " ".join(page.locator(f"[data-muscle='{muscle}']").inner_text().split())
@@ -903,6 +935,8 @@ def smoke(repo, chromium_binary=None, headed=False):
 
                     # Dashboard controls rerender the selected week without changing either store.
                     walker = page.locator("#main .fp-walker-banner")
+                    assert walker.count() == 0
+                    go_report(page)
                     assert walker.count() == 1
                     week_heading = page.locator(".section-label").filter(has_text="Selected training week")
                     current_week = week_heading.inner_text()
@@ -915,9 +949,9 @@ def smoke(repo, chromium_binary=None, headed=False):
                     for section in ("train", "plan", "tools"):
                         go(page, section)
                         assert walker.count() == 0
-                    go(page, "dashboard")
+                    go_report(page)
                     assert walker.count() == 1
-                    findings.append("Dashboard week controls preserve both stores and the avatar stays on Dashboard.")
+                    findings.append("Dashboard week controls preserve both stores and the avatar stays in the full weekly report.")
 
                     check_dashboard_layout(page)
                     blocked = page.evaluate("window.blockedStyles")
@@ -928,8 +962,9 @@ def smoke(repo, chromium_binary=None, headed=False):
                     assert get_store(page, FOOD_KEY) == fixtures[FOOD_KEY]
                     findings.append("Dashboard bars, responsive Nutrition links, converter and avatar display/fallback passed.")
 
-                    # Dashboard workout shortcut must replace stale Train date/selection without saving.
-                    scheduled = page.locator("[data-action='open-scheduled-workout']")
+                    go(page, "dashboard")
+                    # Home workout shortcut must replace stale Train date/selection without saving.
+                    scheduled = page.locator("[data-action='open-scheduled-workout']").first
                     expected_date = scheduled.get_attribute("data-workout-date")
                     expected_id = scheduled.get_attribute("data-workout-id")
                     go(page, "train")
@@ -1034,7 +1069,7 @@ def smoke(repo, chromium_binary=None, headed=False):
                     schedule.locator("#day0").select_option(upper_a["id"])
                     schedule.locator("button[type=submit]").click()
                     scheduled = get_store(page, WORKOUT_KEY)
-                    go(page, "dashboard")
+                    go_report(page)
                     overlap = page.locator("section.v102-overlap").filter(
                         has=page.get_by_role("heading", name="V10.3 muscle overlap", exact=True))
                     assert "17 physical sets planned · 0 distinct sets logged" in overlap.inner_text()

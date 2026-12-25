@@ -1,6 +1,6 @@
 import { esc } from './html.js';
 import { mondayOf } from './week-window.js';
-import { STATUS, bodyTrend, liftTrends, muscleWeek, overlapSummary } from './muscle-stats.js';
+import { STATUS, bodyTrend, changeText, liftTrends, muscleWeek, overlapSummary } from './muscle-stats.js';
 
 export const STATS_TABS = [['muscles','Muscles'], ['overlap','Overlap'], ['body','Body'], ['lifts','Lifts']];
 const exact = n => Number(n).toLocaleString('en-SG', {maximumFractionDigits:3});
@@ -93,10 +93,9 @@ function trendChart(windows, label, unit, nice) {
 
 function bodyCard(state, field, label, unit, minimum, {nice, today}) {
   const t = bodyTrend(state, field, today(), minimum), change = t.change;
-  const direction = change > 0 ? 'Up' : change < 0 ? 'Down' : 'No change';
   const summary = change === null ? `The 4-week change needs ${plural(minimum, 'reading')} in the last 7 days and ${minimum} in the 7 days ending ${nice(t.before.end)}.
       You have ${t.now.count} and ${t.before.count}.` :
-    `<strong>${direction}${change ? ' ' + Math.abs(change) + ' ' + unit : ''}</strong> in 4 weeks`;
+    `<strong>${changeText(change, unit)}</strong> in 4 weeks`;
   return `<section class="card st-card" data-body="${field}"><h2>${label}</h2>
     ${t.now.count ? `<p class="st-big">${t.now.average} ${unit}</p><p class="hint">Average of ${plural(t.now.count, 'reading')}, last 7 days</p>` :
       t.latest ? `<p class="st-big">${exact(t.latest.value)} ${unit}</p><p class="hint">Last reading, ${nice(t.latest.date)}. None in the last 7 days.</p>` :
@@ -134,5 +133,7 @@ export function statsView(state, options, helpers) {
   const tab = TABS[options.statsTab] ? options.statsTab : 'muscles';
   return `${helpers.shellHeading()}<h1 class="st-title">Stats</h1><div class="st-tabs" role="group" aria-label="Stats sections">${STATS_TABS.map(([id, label]) =>
     `<button type="button" data-action="stats-tab" data-value="${id}" aria-pressed="${id === tab}">${label}</button>`).join('')}</div>
-    ${TABS[tab](state, options, helpers)}`;
+    ${TABS[tab](state, options, helpers)}
+    <button type="button" class="btn secondary st-report" data-page="report">Full weekly report</button>
+    <p class="hint">V-taper review, strength charts, symptom review, food and calculations.</p>`;
 }

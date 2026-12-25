@@ -2,6 +2,7 @@ import { createActions } from './actions.js';
 import { dateKey } from './core.js';
 import { dashboardView } from './dashboard-view.js';
 import { esc } from './html.js';
+import { homeView } from './home-view.js';
 import { planView } from './plan-view.js';
 import { initRoFeedback } from './ro-feedback.js';
 import { statsView } from './stats-view.js';
@@ -15,8 +16,7 @@ const nice = (date) =>
   new Date(`${date}T12:00:00`).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' });
 const icons = {
   dashboard:
-    '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>' +
-    '<rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+    '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',
   train: '<path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/>',
   plan: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
   stats: '<path d="M5 20v-6M12 20V9M19 20V4"/>',
@@ -26,14 +26,15 @@ const icons = {
 };
 const svg = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[name]}</svg>`;
 const navItems = [
-  ['dashboard', 'Dashboard'],
+  ['dashboard', 'Home'],
   ['train', 'Train'],
   ['plan', 'Plan'],
   ['stats', 'Stats'],
   ['tools', 'Tools']
 ];
 
-function navMarkup(page) {
+function navMarkup(current) {
+  const page = current === 'report' ? 'stats' : current; // The report opens from Stats.
   return navItems
     .map(
       ([id, label]) =>
@@ -61,7 +62,8 @@ function isPTReview(t) {
 }
 
 const views = new Map([
-  ['dashboard', dashboardView],
+  ['dashboard', homeView],
+  ['report', (...args) => '<button type="button" class="btn ghost hm-back" data-page="stats">← Stats</button>' + dashboardView(...args)],
   ['train', trainView],
   ['plan', planView],
   ['stats', statsView],
