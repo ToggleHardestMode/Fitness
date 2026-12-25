@@ -2744,3 +2744,8 @@ html:has(#sets-form) {
 .hm-life-row strong { display: block; font-size: 20px; }
 .hm-life-row span span { font-size: 12px; color: var(--muted); }
 .hm-life:focus-visible { outline: 3px solid var(--fp39-focus); outline-offset: 2px; }
+
+/* Unsaved entries brought back after a reload. */
+#draft-note {
+  margin: 10px 0;
+}

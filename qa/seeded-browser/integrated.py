@@ -672,6 +672,77 @@ def check_keep_awake(context, base, errors):
     page.close()
 
 
+def check_set_draft(context, base, errors):
+    """Typing survives a reload, is never saved by itself, and ends when saved or discarded."""
+    page = context.new_page()
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    fixtures = create_fixtures()
+    set_seed(page, fixtures)
+    page.reload(wait_until="domcontentloaded")
+    form, note = page.locator("#sets-form"), page.locator("#draft-note")
+    draft = lambda: page.evaluate("() => localStorage.getItem('fitnesspilot.preview.v101.ui.set-draft.v1')")
+
+    def reload():
+        page.reload(wait_until="domcontentloaded")
+        page.locator("nav.bottom-tabs button").first.wait_for()
+
+    go(page, "train")
+    page.locator("#active-workout").select_option(index=1)
+    assert draft() is None, "looking at a set is not a draft"
+    reload()
+    assert page.locator(".hm-today").count() == 1 and note.count() == 0
+
+    # Focus Mode: weight, a shortcut button, reps left and technique all come back, on the same set.
+    go(page, "train")
+    page.locator("#active-workout").select_option(index=1)
+    page.locator('[data-action="focus-toggle"]').click()
+    page.locator('[data-focus-set="1"]').last.click()
+    before = get_store(page, WORKOUT_KEY)
+    form.locator('[name="kg1"]').fill("17.5")
+    form.locator('[name="reps1"]').fill("9")
+    page.locator('[data-action="quick-reps-plus"]').click()
+    form.locator('label:has(input[name="rir1"][value="2"])').click()
+    form.locator('[name="technique"]').select_option("unstable")
+    for _ in range(2):
+        reload()
+        assert note.is_visible() and note.inner_text().startswith("Not saved yet")
+        got = [form.locator(f'[name="{name}"]').input_value() for name in ("kg1", "reps1", "rpe1", "technique")]
+        assert got == ["17.5", "10", "8", "unstable"], got
+        assert form.locator('input[name="rir1"][value="2"]').is_checked()
+        assert "17.5 kg × 10" in page.locator('[data-action="save-controlled"]').inner_text()
+        assert get_store(page, WORKOUT_KEY) == before, "restoring must not save a set"
+    for width in (320, 390):
+        page.set_viewport_size({"width": width, "height": 844})
+        assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth")
+
+    # Leaving still asks. Staying keeps the draft; discarding removes it for good.
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    page.locator("nav.bottom-tabs button[data-page='stats']").click()
+    assert form.count() == 1 and draft()
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.locator('[data-action="draft-discard"]').click()
+    assert draft() is None and note.count() == 0
+    reload()
+    assert note.count() == 0 and get_store(page, WORKOUT_KEY) == before
+
+    # Standard logging: ticks come back too, and one save records the set once and ends the draft.
+    go(page, "train")
+    page.locator("#active-workout").select_option(index=1)
+    form.locator('[name="kg0"]').fill("12.5")
+    form.locator('[name="done0"]').check()
+    reload()
+    assert form.locator('[name="done0"]').is_checked() and form.locator('[name="kg0"]').input_value() == "12.5"
+    form.locator('button[type="submit"]').click()
+    after = get_store(page, WORKOUT_KEY)
+    assert len(after["logs"]) == len(before["logs"]) + 1 and after["logs"][-1]["kg"] == 12.5
+    assert draft() is None
+    reload()
+    assert note.count() == 0 and get_store(page, WORKOUT_KEY) == after
+    assert get_store(page, FOOD_KEY) == fixtures[FOOD_KEY]
+    page.close()
+
+
 def check_load_help(context, base, errors):
     """One missing file must leave help on screen, not a blank page, and never touch saved data."""
     page = context.new_page()
@@ -1447,6 +1518,9 @@ def smoke(repo, chromium_binary=None, headed=False):
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as awake:
                     check_keep_awake(awake, base, errors)
                     findings.append("Keep screen on is off by default and follows today's open workout only.")
+                with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as drafts:
+                    check_set_draft(drafts, base, errors)
+                    findings.append("Unsaved set entries return after a reload, are never saved by themselves, and end when saved or discarded.")
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as load_help:
                     check_load_help(load_help, base, errors)
                     findings.append("A missing app file shows load help, and Try again opens the app with data unchanged.")
