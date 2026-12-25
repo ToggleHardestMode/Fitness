@@ -73,18 +73,32 @@ export const changeText = (change, unit) =>
   change ? (change > 0 ? 'Up ' : 'Down ') + Math.abs(change) + ' ' + unit : 'No change';
 
 const daysBetween = (a, b) => (Date.parse(b) - Date.parse(a)) / 86400000;
+export const longDate = date => new Date(date + 'T12:00:00Z')
+  .toLocaleDateString('en-SG', {day:'numeric', month:'short', year:'numeric', timeZone:'UTC'});
+
+// Latest session against the first one ever saved, whatever start date Strength Journey uses.
+function sinceFirst(state, templateId, index, today) {
+  const sessions = getExerciseJourney({...state, strengthJourneyStartDate:null}, templateId, index).sessions.filter(s => s.date <= today);
+  return sessions.length < 2 ? null : {first:sessions[0], result:compareSets(sessions.at(-1), sessions[0])};
+}
+export function lifetimeLifts(state, today) {
+  const results = state.templates.flatMap(t => t.exercises.map((_, index) => sinceFirst(state, t.id, index, today))).filter(Boolean);
+  return {compared:results.length, up:results.filter(r => r.result === 'Up').length};
+}
+
 // The heaviest set, then most reps, on the same saved exercise about four weeks (21 to 35 days) apart.
 export function liftTrends(state, today) {
   const rows = [];
   for (const template of state.templates) template.exercises.forEach((exercise, index) => {
-    const sessions = getExerciseJourney(state, template.id, index).sessions.filter(s => s.date <= today);
+    // Every lift stays listed; a Strength Journey start date only limits the four-week comparison.
+    const sessions = getExerciseJourney({...state, strengthJourneyStartDate:null}, template.id, index).sessions.filter(s => s.date <= today);
     const now = sessions.at(-1);
     if (!now) return;
     const distance = s => Math.abs(daysBetween(s.date, now.date) - 28);
-    const before = sessions.filter(s => distance(s) <= 7)
+    const before = sessions.filter(s => distance(s) <= 7 && s.date >= (state.strengthJourneyStartDate || ''))
       .reduce((best, s) => !best || distance(s) < distance(best) ? s : best, null);
     rows.push({name:exercise.name, workout:template.name, workoutId:template.id, timed:exercise.repUnit === 'seconds_per_side',
-      now, before, result:before ? compareSets(now, before) : null});
+      now, before, result:before ? compareSets(now, before) : null, start:sinceFirst(state, template.id, index, today)});
   });
   return rows.sort((a,b) => a.name.localeCompare(b.name) || a.workout.localeCompare(b.workout));
 }

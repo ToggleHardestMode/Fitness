@@ -26,16 +26,23 @@ function addDays(key, n) {
 
 const working = log => log.isWarmup !== true && log.kind !== 'warmup';
 // Read-only lifetime progress: unique saved working sets, not scheduled work.
-export function lifetimeTrainingSets(state) {
+function lifetimeRows(state) {
   const templates = new Map((state.templates ?? []).map(t => [t.id, t]));
-  const seen = new Set();
+  const seen = new Map();
   for (const log of state.logs ?? []) {
     if (!working(log) || typeof log.date !== 'string' || !DATE_KEY.test(log.date)) continue;
     const exercise = templates.get(log.templateId)?.exercises?.[log.exerciseIndex];
     if (!exercise || !Number.isInteger(log.set) || log.set < 1 || log.set > exercise.sets) continue;
-    seen.add(`${log.date}|${log.templateId}|${log.exerciseIndex}|${log.set}`);
+    seen.set(`${log.date}|${log.templateId}|${log.exerciseIndex}|${log.set}`, log.date);
   }
-  return seen.size;
+  return seen;
+}
+export const lifetimeTrainingSets = state => lifetimeRows(state).size;
+
+// Totals up to today. A training day is a date with at least one saved working set.
+export function lifetimeTotals(state, today) {
+  const dates = [...lifetimeRows(state).values()].filter(date => date <= today).sort();
+  return {sets:dates.length, days:new Set(dates).size, since:dates[0] ?? null};
 }
 
 // Milestones celebrate accumulated logged work; they do not prescribe workout volume.

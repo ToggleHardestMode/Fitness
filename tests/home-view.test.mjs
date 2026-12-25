@@ -13,7 +13,7 @@ const build = () => {
 const row = (t, exerciseIndex, set, date, extra={}) => ({id:[t.id,exerciseIndex,set,date].join(), date, templateId:t.id, exerciseIndex, set,
   kg:20, reps:10, rpe:8, rest:90, ...extra});
 const session = (t, date) => t.exercises.flatMap((e,i) => Array.from({length:e.sets}, (_,s) => row(t,i,s+1,date)));
-const home = (state, today=friday) => homeView(state, {}, {today:() => today, nice:d => d, shellHeading:() => '',
+const home = (state, today=friday) => homeView(state, {}, {today:() => today, nice:d => d, fmt:n => String(n), shellHeading:() => '',
   isPTReview:t => !!t.requiresClinicalReview}, {getItem:() => null});
 
 test('progress respects active sets, repeats, warm-ups and skipped exercises', () => {
