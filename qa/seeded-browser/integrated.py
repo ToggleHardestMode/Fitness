@@ -626,6 +626,52 @@ def check_stats(context, base, errors):
     page.close()
 
 
+def check_keep_awake(context, base, errors):
+    """The screen lock follows today's open workout and never touches either record store."""
+    page = context.new_page()
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.add_init_script("""
+        window.locks = [];
+        Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => {
+            const lock = new EventTarget();
+            lock.released = false;
+            lock.release = async () => { lock.released = true; lock.dispatchEvent(new Event('release')); };
+            window.locks.push(lock);
+            return lock;
+        } } });
+    """)
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    set_seed(page, create_fixtures())
+    page.reload(wait_until="domcontentloaded")
+    before = page.evaluate("key => localStorage.getItem(key)", WORKOUT_KEY)
+
+    def held(count):
+        page.wait_for_function("n => window.locks.filter(lock => !lock.released).length === n", arg=count, timeout=5000)
+
+    go(page, "train")
+    page.locator("#active-workout").select_option(index=1)
+    held(0)
+    page.locator("#fp-rest-toggle").click()
+    assert not page.locator("#fp-awake").is_checked()
+    page.locator("#fp-awake").check()
+    held(1)
+    assert page.locator("#fp-awake-note").inner_text().startswith("On now")
+    for width in (320, 390):
+        page.set_viewport_size({"width": width, "height": 844})
+        box = page.locator("#fp-rest-panel").bounding_box()
+        assert box["x"] >= 0 and box["x"] + box["width"] <= width and box["y"] >= 0, box
+    page.locator("#fp-rest-hide").click()
+    go(page, "stats")
+    held(0)
+    go(page, "train")
+    held(1)
+    page.locator("#active-date").fill("2026-01-05")
+    page.locator("#active-date").dispatch_event("change")
+    held(0)
+    assert page.evaluate("key => localStorage.getItem(key)", WORKOUT_KEY) == before
+    page.close()
+
+
 def check_load_help(context, base, errors):
     """One missing file must leave help on screen, not a blank page, and never touch saved data."""
     page = context.new_page()
@@ -1398,6 +1444,9 @@ def smoke(repo, chromium_binary=None, headed=False):
                     check_effort(effort, base, errors)
                     check_undo_set(effort, base, errors)
                     check_two_tap(effort, base, errors)
+                with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as awake:
+                    check_keep_awake(awake, base, errors)
+                    findings.append("Keep screen on is off by default and follows today's open workout only.")
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as load_help:
                     check_load_help(load_help, base, errors)
                     findings.append("A missing app file shows load help, and Try again opens the app with data unchanged.")
