@@ -2507,6 +2507,10 @@ Keep chart labels readable and preserve real controls / saved-set behavior. */
   padding: 6px 10px;
   font-size: 13px;
 }
+.train-progress .undo-set {
+  width: 100%;
+  margin-top: 8px;
+}
 .train-progress .progress-track {
   margin-top: 6px;
   background: #41394b;
