@@ -10,7 +10,7 @@ import { focusEntries, nextFocusStep, nextPendingExercise, nextPendingSet, restA
 import { findFeature } from './features.js';
 import { mountDuck, readDuck, saveDuck } from './finish-duck.js';
 import { mountRoam, readRoam, roamAllowed, saveRoam } from './roaming-duck.js';
-import { concerningSymptoms, weekPower } from './finish-summary.js';
+import { duckMood } from './finish-summary.js';
 import { finishFacts } from './finish-view.js';
 import { workoutProgress } from './home-view.js';
 import { newlyRecordedSets } from './slime-hit.js';
@@ -253,8 +253,7 @@ export function createActions({ render, today, isPTReview }) {
     const on = !storageError && roamAllowed({ enabled: roamOn, page, focusMode });
     if (!roam && !on) return;
     roam ??= mountRoam($('#main'));
-    const now = today(), workout = state.assignments[weekdayOf(now)];
-    roam.set({ on, big: weekPower(state, now, now).level > 1, resting: !!workout && concerningSymptoms(state, workout, now) });
+    roam.set({ on, ...duckMood(state, today()) });
   }
   // Runs after every render, because render replaces the stage.
   function refreshDuck() {

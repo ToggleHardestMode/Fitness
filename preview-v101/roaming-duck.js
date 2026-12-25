@@ -158,7 +158,21 @@ export function mountRoam(main) {
   }
   window.addEventListener('scroll', () => { clearTimeout(scrollTimer); scrollTimer = setTimeout(check, 260); }, { passive: true });
   window.addEventListener('resize', check);
-  document.addEventListener('focusin', () => { if (on && typing() && !moving) wait(0); });
+  // Typing stops a walk or a peck at once. If that leaves it in the way or in the air, step() hides it.
+  document.addEventListener('focusin', () => {
+    if (!on || !typing()) return;
+    if (moving) {
+      const now = new DOMMatrix(getComputedStyle(mover).transform);
+      moving.cancel();
+      moving = null;
+      x = now.e;
+      y = now.f;
+      put();
+    }
+    body.getAnimations().forEach(a => a.cancel());
+    dress(false);
+    wait(0);
+  });
 
   return {
     set(next) {

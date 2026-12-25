@@ -2137,7 +2137,6 @@ def check_roaming_duck(context, base, errors):
     layer, body = page.locator(".roam"), "document.querySelector('.roam-body')"
     peck = body + ".getAnimations().length > 0"
     spot = "() => { const r = document.querySelector('.roam-mover').getBoundingClientRect(); return [r.left, r.top]; }"
-    settled = "document.querySelector('.roam-mover').getAnimations().every(a => a.playState !== 'running')"
 
     def until(test, seconds, why):
         # The page's security policy blocks wait_for_function, so poll.
@@ -2170,11 +2169,19 @@ def check_roaming_duck(context, base, errors):
     assert layer.get_attribute("hidden") is None
     field = page.locator('#sets-form [name="reps0"]')
     field.focus()
-    page.wait_for_timeout(2600)
-    until(lambda: page.evaluate(settled), 8, "the duck kept moving")
+    page.wait_for_timeout(150)
     held = page.evaluate(spot)
     page.wait_for_timeout(2500)
     assert page.evaluate(spot) == held and not page.evaluate(peck), "it must hold still while typing"
+    walking = "document.querySelector('.roam-mover').getAnimations().some(a => a.playState === 'running')"
+    for busy in (walking, peck):
+        field.blur()
+        until(lambda: page.evaluate(busy), 40, "the duck did not start again")
+        field.focus()
+        page.wait_for_timeout(150)
+        held = page.evaluate(spot)
+        page.wait_for_timeout(900)
+        assert page.evaluate(spot) == held and not page.evaluate(peck) and not page.evaluate(walking), "typing stops it at once"
     field.blur()
     toggle.click()
     assert toggle.get_attribute("aria-pressed") == "true" and layer.get_attribute("hidden") is not None
