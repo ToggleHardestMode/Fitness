@@ -471,9 +471,10 @@ function run(){
  const n=bounded($('sets').value),l=lev(n),box=$('stage').getBoundingClientRect();
  const home={x:box.left+box.width/2,y:box.top+box.height*.55};
  const route=track(innerWidth,innerHeight,home);
- const runner=$('runner'),render=makeRig(l,coverage(n));
+ const runner=$('runner');
+ runner.style.width=route.w+'px'; // the sprite is sized from this
+ const render=makeRig(l);
  const state=lap={frame:0,last:null,time:0,width:innerWidth,height:innerHeight};
- runner.style.width=route.w+'px';
  function place(){
    const p=route.at(state.time);
    runner.style.transform='translate3d('+fmt(p.x)+'px,'+fmt(p.y)+'px,0) scale('+fmt(p.dir*p.scale)+','+fmt(p.scale)+')';
