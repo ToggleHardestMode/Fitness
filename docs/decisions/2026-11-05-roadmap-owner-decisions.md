@@ -115,5 +115,11 @@ with Reduce Motion. One display setting, `fitnesspilot.preview.v101.ui.duck-roam
 The owner then asked for more ducks. The same setting now holds a number from none to 30. The first duck grows with the week
 and the rest stay ducklings.
 
+**Duck emotions, asked for by the owner on 2026-12-25 and approved with an off choice:** ducks bump into each other and
+each rolls a reaction: angry 40%, shocked 25%, scared 20%, unbothered 15%. Two angry ducks may fight, one fight at a time.
+A second display setting, `fitnesspilot.preview.v101.ui.duck-emotions.v1`, holds `fights`, `faces` or `off`, and is changed in
+Tools. With emotions on, at most 12 ducks come out. Focus Mode, typing, logged symptoms and Reduce Motion stop them.
+No workout or food record is read or written by them. The faces were drawn for this app.
+
 The finish screen shows next targets only from `recommendNextExercise`, assuming a clear
 next-morning check and recovery of 4, and says so. The assumption is never saved.

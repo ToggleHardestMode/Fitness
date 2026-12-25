@@ -1,5 +1,6 @@
 import { workoutBackupStatus } from './backup-reminder.js';
 import { duckPicker, duckStage } from './finish-duck.js';
+import { emotionPicker } from './duck-emotions.js';
 import { roamPicker } from './roaming-duck.js';
 import { featureList } from './features.js';
 import { esc } from './html.js';
@@ -88,7 +89,7 @@ function calendarPanel(reminder) {
 }
 
 export function toolsView(state, options, { shellHeading, heading, today, timerRemaining }, storage) {
-  const { pendingBackup, resetBackupReady, storagePersistenceStatusLabel, walkerDataUrl, slimeHitEnabled, duck = 'off', ducks = 0 } = options;
+  const { pendingBackup, resetBackupReady, storagePersistenceStatusLabel, walkerDataUrl, slimeHitEnabled, duck = 'off', ducks = 0, emotions = 'off' } = options;
   const resetCounts = resetTrackingData(state).counts;
   const backupStatus = workoutBackupStatus(storage, today());
   const avatarStatus = walkerDataUrl
@@ -134,8 +135,8 @@ export function toolsView(state, options, { shellHeading, heading, today, timerR
   <div class="section-label" id="tools-duck"><h2>Finish screen character</h2></div><section class="card stack">
     <p class="hint">Shown when you finish a workout. Its aura grows with your planned sets each week. This preview is at Full power. ` +
     `Your choice stays on this device and is not in backups.</p>${duck === 'off' ? '' : duckStage}${duckPicker(duck)}</section>
-  <div class="section-label" id="tools-roam"><h2>Wandering ducks</h2></div><section class="card stack">${roamPicker(ducks)}
-    <p class="hint">The first duck grows with your week. The rest stay ducklings. They leave in Focus Mode and never block a tap. This setting stays on this device and is not in backups.</p></section>
+  <div class="section-label" id="tools-roam"><h2>Wandering ducks</h2></div><section class="card stack">${roamPicker(ducks)}${emotionPicker(emotions)}
+    <p class="hint">The first duck grows with your week. The rest stay ducklings. With emotions on, up to 12 come out, and two or more can bump, react and fight. They leave in Focus Mode and never block a tap. This setting stays on this device and is not in backups.</p></section>
   <div class="section-label" id="tools-rest"><h2>Rest clock</h2><span>Runs while app is open</span></div>` +
     `<section class="card codex-timer"><div id="timer-display" class="rest-timer">${timerRemaining()}</div>` +
     '<p class="subtle small">An optional countdown for time between sets. iPhone may pause it in the background. ' +

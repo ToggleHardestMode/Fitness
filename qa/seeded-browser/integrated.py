@@ -1585,6 +1585,9 @@ def smoke(repo, chromium_binary=None, headed=False):
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as roaming:
                     check_roaming_duck(roaming, base, errors)
                     findings.append("The wandering duck moves and pecks, passes taps through, leaves in Focus Mode and changes no record.")
+                with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as feelings:
+                    check_duck_emotions(feelings, base, errors)
+                    findings.append("Ducks bump, react and fight; faces only and off work; typing and Focus Mode end a fight; no record changes.")
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as awake:
                     check_keep_awake(awake, base, errors)
                     findings.append("Keep screen on is off by default and follows today's open workout only.")
@@ -2197,6 +2200,7 @@ def check_roaming_duck(context, base, errors):
     page.goto(base + "/index.html", wait_until="domcontentloaded")
     go(page, "tools")
     # A full flock is all in view, passes taps through, shrinks again, and leaves together.
+    page.locator("#duck-emotions").select_option("off")
     page.locator("#duck-roam").select_option("30")
     go(page, "dashboard")
     seen = '''() => [...document.querySelectorAll('.roam:not([hidden]) .roam-mover:not(.away)')].filter(m => {
@@ -2226,6 +2230,72 @@ def check_roaming_duck(context, base, errors):
     held = page.evaluate(spot)
     page.wait_for_timeout(4000)
     assert page.evaluate(spot) == held and not page.evaluate(peck)
+    assert page.evaluate("key => localStorage.getItem(key)", WORKOUT_KEY) == before
+
+
+def check_duck_emotions(context, base, errors):
+    """Ducks bump, react and fight; each setting does what it says; typing and Focus Mode end a fight; records stay untouched."""
+    page = context.new_page()
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    set_seed(page, create_fixtures())
+    page.evaluate("localStorage.setItem('fitnesspilot.preview.v101.ui.duck-roam.v1', '30')")
+    page.reload(wait_until="domcontentloaded")
+    page.locator("nav.bottom-tabs").wait_for()
+    before = page.evaluate("key => localStorage.getItem(key)", WORKOUT_KEY)
+    # Every bump makes both angry, so a fight does not depend on luck.
+    page.evaluate("async () => { const m = await import('./duck-emotions.js'); m.ODDS.splice(0, 4, ['Angry', 100]); }")
+    faces, cloud, gone = (page.locator(s) for s in (".roam-head .duck-sprite", ".roam-top .duck-sprite", ".roam-mover.gone"))
+
+    def until(test, seconds, why):
+        for _ in range(int(seconds * 12.5)):
+            if test():
+                return
+            page.wait_for_timeout(80)
+        raise AssertionError(why)
+
+    assert page.locator(".roam:not([hidden])").count() == 12, "emotions limit the flock"
+    until(lambda: cloud.count() == 1, 45, "no fight")
+    assert gone.count() == 2 and page.locator(".roam-top").get_attribute("aria-hidden") == "true"
+    assert page.locator(".roam-top").evaluate("el => [el, ...el.querySelectorAll('*')].every(n => getComputedStyle(n).pointerEvents === 'none')")
+    until(lambda: cloud.count() == 0 and gone.count() == 0, 6, "the fight did not end")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+    # Typing ends a fight at once and clears every face.
+    go(page, "train")
+    if page.locator("#sets-form").count() == 0:
+        page.locator("main select").first.select_option(index=1)
+    page.locator("#sets-form").wait_for()
+    toggle = page.locator('[data-action="focus-toggle"]')
+    if toggle.get_attribute("aria-pressed") == "true":
+        toggle.click()
+    until(lambda: cloud.count() == 1, 60, "no fight in Train")
+    page.locator('#sets-form [name="reps0"]').focus()
+    page.wait_for_timeout(150)
+    assert (cloud.count(), gone.count(), faces.count()) == (0, 0, 0), "typing clears a fight"
+    page.locator('#sets-form [name="reps0"]').blur()
+    until(lambda: faces.count() > 0, 45, "no bump after typing")
+    toggle.click()
+    assert page.locator(".roam:not([hidden])").count() == 0 and page.locator(".roam-top").count() == 0 and faces.count() == 0
+
+    # Faces without fights, then off. Both are remembered.
+    go(page, "tools")
+    page.locator("#duck-emotions").select_option("faces")
+    go(page, "dashboard")
+    until(lambda: faces.count() > 0, 45, "no faces")
+    for _ in range(50):
+        assert cloud.count() == 0 and page.locator('[style*="faceFurious"]').count() == 0
+        page.wait_for_timeout(100)
+    go(page, "tools")
+    page.locator("#duck-emotions").select_option("off")
+    page.reload(wait_until="domcontentloaded")
+    page.locator("nav.bottom-tabs").wait_for()
+    assert page.locator(".roam:not([hidden])").count() == 30 and page.locator(".roam-top").count() == 0
+    for _ in range(60):
+        assert faces.count() == 0
+        page.wait_for_timeout(100)
+    go(page, "tools")
+    assert page.locator("#duck-emotions").input_value() == "off"
     assert page.evaluate("key => localStorage.getItem(key)", WORKOUT_KEY) == before
 
 
