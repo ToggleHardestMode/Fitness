@@ -5,8 +5,9 @@ import { duckMood } from './finish-summary.js';
 import { dateKey } from './core.js';
 
 const main = document.querySelector('main');
-if (main && readRoam(localStorage)) {
+const count = readRoam(localStorage);
+if (main && count) {
   let mood = { big: false, resting: false };
   try { mood = duckMood(loadWorkoutState().state, dateKey(new Date())); } catch { /* The small duck is fine. */ }
-  mountRoam(main).set({ on: true, ...mood });
+  mountRoam(main).set({ count, ...mood });
 }

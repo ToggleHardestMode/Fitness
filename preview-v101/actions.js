@@ -106,7 +106,7 @@ export function createActions({ render, today, isPTReview }) {
     focusSet = reopened.focusSet;
   }
   let finishId = null, finishDate = null, finishOpenedAt = -Infinity, finishIsNew = false;
-  let duck = null, duckChoice = readDuck(localStorage), roam = null, roamOn = readRoam(localStorage);
+  let duck = null, duckChoice = readDuck(localStorage), roam = null, ducks = readRoam(localStorage);
   let strengthJourneyIndex = 0;
   let statsTab = 'muscles', statsSort = 'az'; // UI-only.
   let selectedWeekStart = null; // UI-only; null always follows the current week.
@@ -250,10 +250,10 @@ export function createActions({ render, today, isPTReview }) {
     goto('finish');
   }
   function refreshRoam() {
-    const on = !storageError && roamAllowed({ enabled: roamOn, page, focusMode });
+    const on = !storageError && roamAllowed({ count: ducks, page, focusMode });
     if (!roam && !on) return;
     roam ??= mountRoam($('#main'));
-    roam.set({ on, ...duckMood(state, today()) });
+    roam.set({ count: on ? ducks : 0, ...duckMood(state, today()) });
   }
   // Runs after every render, because render replaces the stage.
   function refreshDuck() {
@@ -461,7 +461,7 @@ export function createActions({ render, today, isPTReview }) {
     if (page === 'train') return trainOptions();
     if (page === 'finish') return { finishId, finishDate, duck: duckChoice };
     if (page === 'plan') return { pendingWorkouts, pendingReturnStage, pendingV103, customizing };
-    return { pendingBackup, resetBackupReady, storagePersistenceStatusLabel, walkerDataUrl, slimeHitEnabled, duck: duckChoice, roamOn };
+    return { pendingBackup, resetBackupReady, storagePersistenceStatusLabel, walkerDataUrl, slimeHitEnabled, duck: duckChoice, ducks };
   }
 
   function timerRemaining() {
@@ -1342,10 +1342,10 @@ export function createActions({ render, today, isPTReview }) {
     if (target.id === 'duck-roam') {
       tryAction(() => {
         try {
-          saveRoam(localStorage, target.checked);
-          roamOn = target.checked;
+          saveRoam(localStorage, Number(target.value));
+          ducks = Number(target.value);
         } finally {
-          target.checked = roamOn;
+          target.value = String(ducks);
           refreshRoam();
         }
       });

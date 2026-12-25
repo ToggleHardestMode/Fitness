@@ -2,22 +2,42 @@
 import { sprite } from './finish-duck.js';
 
 export const ROAM_KEY = 'fitnesspilot.preview.v101.ui.duck-roam.v1';
+// Measured on 2026-12-25 with the processor slowed four times: 30 stay smooth, 50 stutter, 100 freeze.
+export const MAX_DUCKS = 30;
+// How many ducks. The first version saved 'on' or 'off', so those still mean one and none.
 export function readRoam(storage) {
-  try { return storage.getItem(ROAM_KEY) !== 'off'; } catch { return true; }
+  try {
+    const saved = storage.getItem(ROAM_KEY);
+    return saved === 'off' ? 0 : /^[1-9]\d?$/.test(saved) ? Math.min(MAX_DUCKS, Number(saved)) : 1;
+  } catch { return 1; }
 }
-export function saveRoam(storage, on) {
-  try { storage.setItem(ROAM_KEY, on ? 'on' : 'off'); }
+export function saveRoam(storage, count) {
+  if (!Number.isInteger(count) || count < 0 || count > MAX_DUCKS) throw Error('Choose a listed number of ducks.');
+  try { storage.setItem(ROAM_KEY, ['off', 'on'][count] || String(count)); }
   catch { throw Error('Could not save the wandering duck setting. Nothing changed.'); }
 }
+export const roamPicker = count => `<label class="duck-picker"><span class="form-label">Ducks</span><select class="field" id="duck-roam">${
+  Array.from({ length: MAX_DUCKS + 1 }, (_, n) => `<option value="${n}" ${n === count ? 'selected' : ''}>${n || 'None'}</option>`).join('')}</select></label>`;
 // It leaves for Focus Mode, where nothing should compete with the current set.
-export const roamAllowed = ({ enabled, page, focusMode }) => enabled && !(page === 'train' && focusMode);
+export const roamAllowed = ({ count, page, focusMode }) => count > 0 && !(page === 'train' && focusMode);
 
 const SIZE = 5 / 3, HALF = 20, TALL = 44, SPEED = 34; // px, px, px, px per second
 const CONTROLS = 'button,a,input,select,textarea,label,summary,img,svg,canvas';
 const between = (low, high) => low + Math.random() * (high - low);
 const pick = list => list[Math.floor(Math.random() * list.length)];
 
+// The first duck grows with the week. The others stay ducklings.
 export function mountRoam(main) {
+  const flock = [];
+  return {
+    set({ count, big, resting }) {
+      while (flock.length < count) flock.push(addDuck(main, flock));
+      flock.forEach((duck, i) => duck.set({ on: i < count, big: big && i === 0, resting, delay: 300 + Math.min(i * 450, 4000) + (i % 9) * 60 }));
+    }
+  };
+}
+
+function addDuck(main, flock) {
   const make = name => Object.assign(document.createElement('div'), { className: name });
   const layer = make('roam'), mover = make('roam-mover'), flip = make('roam-flip'), body = make('roam-body');
   layer.setAttribute('aria-hidden', 'true');
@@ -67,17 +87,27 @@ export function mountRoam(main) {
     }
     return true;
   }
-  function spots(el) {
+  function scan(el, edges) {
     const r = el.getBoundingClientRect(), found = [], left = Math.max(r.left, 0) + HALF + 2, right = Math.min(r.right, innerWidth) - HALF - 2;
-    if (right < left || !inBand(r.top)) return found;
-    for (let cx = left; cx <= right; cx += 22) if (clear(cx, r.top, el)) found.push(cx);
+    if (r.width < 80 || r.height < 20 || !inBand(r.top, edges)) return found;
+    for (let cx = left; cx <= right; cx += 11) if (clear(cx, r.top, el)) found.push(cx);
     return found;
   }
+  // Searching the page is the costly part, so the whole flock shares one search for a few seconds.
   function places() {
-    const edges = band();
-    return [...main.querySelectorAll('section, .card, .btn, article, details')]
-      .filter(el => { const r = el.getBoundingClientRect(); return r.width >= 80 && r.height >= 20 && inBand(r.top, edges); })
-      .map(el => [el, spots(el)]).filter(([, list]) => list.length);
+    const now = performance.now(), old = flock.found;
+    if (!old || now - old.at > 3000 || old.scroll !== scrollY || old.list.some(([el, , top]) => !el.isConnected || Math.abs(el.getBoundingClientRect().top - top) > 2)) {
+      const edges = band();
+      flock.found = { at: now, scroll: scrollY, list: [...main.querySelectorAll('section, .card, .btn, article, details')]
+        .map(el => [el, scan(el, edges), el.getBoundingClientRect().top]).filter(([, list]) => list.length) };
+    }
+    // Keep apart while there is room, then huddle, so that no duck goes missing.
+    for (const gap of [34, 20, 10, 0]) {
+      const free = flock.found.list.map(([el, list, top]) => [el, list.filter(cx => !flock.some(other => other !== self && other.near(cx, top, gap)))])
+        .filter(([, list]) => list.length);
+      if (free.length) return free;
+    }
+    return [];
   }
   const here = () => x + origin().left;
   const settled = () => {
@@ -142,7 +172,7 @@ export function mountRoam(main) {
     const roll = Math.random();
     if (roll < 0.4) { peck(Math.round(between(2, 4))); return; }
     if (roll < 0.76) {
-      const list = spots(perch).filter(cx => Math.abs(cx - here()) > 15 && Math.abs(cx - here()) < 170);
+      const list = (places().find(([el]) => el === perch)?.[1] || []).filter(cx => Math.abs(cx - here()) > 15 && Math.abs(cx - here()) < 170);
       if (list.length) { travel(pick(list) - origin().left, y, false, () => wait(between(300, 1200))); return; }
     } else if (roll < 0.88) { face(-facing); wait(between(600, 1500)); return; }
     relocate();
@@ -154,7 +184,7 @@ export function mountRoam(main) {
     if (!moving && settled()) return;
     moving?.cancel();
     moving = null;
-    wait(120);
+    wait(120 + flock.indexOf(self) * 30); // One at a time, so a tab change stays smooth.
   }
   window.addEventListener('scroll', () => { clearTimeout(scrollTimer); scrollTimer = setTimeout(check, 260); }, { passive: true });
   window.addEventListener('resize', check);
@@ -174,7 +204,8 @@ export function mountRoam(main) {
     wait(0);
   });
 
-  return {
+  const self = {
+    near: (cx, top, gap) => on && !!perch && Math.abs(here() - cx) < gap && Math.abs(y + origin().top - top) < TALL,
     set(next) {
       if (big !== next.big) { big = next.big; look = ''; dress(false); }
       resting = next.resting;
@@ -185,7 +216,8 @@ export function mountRoam(main) {
       moving?.cancel();
       moving = null;
       perch = null;
-      if (on) { dress(false); wait(300); }
+      if (on) { dress(false); wait(next.delay); }
     }
   };
+  return self;
 }

@@ -24,7 +24,7 @@ export const FEATURES = [
     { label: 'Rescue export', href: './export.html' },
     { id: 'logbook', label: 'Workout logbook', page: 'tools', target: '#tools-logbook' },
     { id: 'duck', label: 'Character themes', page: 'tools', target: '#tools-duck' },
-    { id: 'roam', label: 'Wandering duck', page: 'tools', target: '#tools-roam' },
+    { id: 'roam', label: 'Wandering ducks', page: 'tools', target: '#tools-roam' },
     { id: 'sound', label: 'Button sound', page: 'tools', target: '#tools-sound' },
     { id: 'avatar', label: 'Walking avatar', page: 'tools', target: '#tools-avatar' },
     { id: 'rest', label: 'Rest clock', page: 'tools', target: '#tools-rest' },
