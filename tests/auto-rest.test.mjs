@@ -51,17 +51,18 @@ test('automatic rest is off until chosen, and the choice is stored separately', 
   assert.equal(full.timer.getRemaining(), 0);
 });
 
-test('an automatic rest ends quietly and restarts from the next set', () => {
+test('an automatic rest keeps the persistent alert and restarts from the next set', () => {
   const h = harness('on');
   h.timer.afterSave(90); h.advance(30);
   h.timer.afterSave(60);
   assert.equal(h.timer.getRemaining(), 60);
   h.advance(60);
-  assert.equal(h.at('#fp-rest-done').hidden, true, 'no pop-up to dismiss');
-  assert.equal(h.at('.fp-rest-fab-text').textContent, 'Rest done');
+  assert.equal(h.at('#fp-rest-done').hidden, false, 'owner decision 3: the on-screen alert is the alarm');
+  h.advance(600);
+  assert.equal(h.at('#fp-rest-done').hidden, false);
   assert.equal(h.vibrates(), 1);
   h.timer.afterSave(90);
-  assert.equal(h.at('.fp-rest-fab-text').textContent, 'Rest timer');
+  assert.equal(h.at('#fp-rest-done').hidden, true);
   h.timer.afterSave(0);
   assert.equal(h.timer.getRemaining(), 0);
 });
