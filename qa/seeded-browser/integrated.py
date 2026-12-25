@@ -2274,6 +2274,15 @@ def check_duck_emotions(context, base, errors):
     page.evaluate("document.querySelector('#typing-test').remove()")
     until(lambda: page.evaluate("document.querySelector('#loser').getAnimations({subtree: true}).some(a => a.playState === 'running' && !(a instanceof CSSAnimation))"), 15, "the loser stayed stuck")
 
+    # Turning the phone must not leave a duck hanging off the page and widen it.
+    size = page.viewport_size
+    for _ in range(4):
+        page.set_viewport_size({"width": 428, "height": 844})
+        page.wait_for_timeout(2000)
+        page.set_viewport_size({"width": 320, "height": 844})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "a duck widened the page"
+    page.set_viewport_size(size)
+
     # Typing ends a fight at once and clears every face.
     go(page, "train")
     if page.locator("#sets-form").count() == 0:
