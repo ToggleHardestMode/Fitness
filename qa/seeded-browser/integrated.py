@@ -2261,6 +2261,19 @@ def check_duck_emotions(context, base, errors):
     until(lambda: cloud.count() == 0 and gone.count() == 0, 6, "the fight did not end")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
+    # Typing while the loser is in the air must not leave it stuck there.
+    page.evaluate("document.body.append(Object.assign(document.createElement('input'), {id: 'typing-test', style: 'position:fixed;top:0;left:0;width:20px'}))")
+    until(lambda: page.evaluate('''() => {
+        const face = document.querySelector('.roam-head [style*="faceDizzy"]');
+        if (!face) return false;
+        face.closest('.roam-mover').id = 'loser';
+        document.querySelector('#typing-test').focus({preventScroll: true});
+        return true;
+    }'''), 60, "no loser was thrown")
+    page.wait_for_timeout(1000)
+    page.evaluate("document.querySelector('#typing-test').remove()")
+    until(lambda: page.evaluate("document.querySelector('#loser').getAnimations({subtree: true}).some(a => a.playState === 'running' && !(a instanceof CSSAnimation))"), 15, "the loser stayed stuck")
+
     # Typing ends a fight at once and clears every face.
     go(page, "train")
     if page.locator("#sets-form").count() == 0:

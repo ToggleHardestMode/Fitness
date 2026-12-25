@@ -310,10 +310,11 @@ function addDuck(main, flock) {
       const others = places().filter(([el]) => el !== perch), landing = others.length ? pick(others) : null;
       if (!landing) { self.release('Cry', 3600); return; }
       const o = origin();
+      // Free from here on: if typing or a page change stops the flight, step() finds it a new place.
+      busy = false;
       perch = landing[0];
       feel('Dizzy', 1300);
       travel(pick(landing[1]) - o.left, perch.getBoundingClientRect().top - o.top, true, () => {
-        busy = false;
         cool = performance.now() + 2500;
         feel('Cry', 3600, () => feel('Sulk', 2200));
         wait(5900);
