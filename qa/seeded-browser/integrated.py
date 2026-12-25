@@ -669,6 +669,20 @@ def check_keep_awake(context, base, errors):
     page.locator("#active-date").dispatch_event("change")
     held(0)
     assert page.evaluate("key => localStorage.getItem(key)", WORKOUT_KEY) == before
+
+    # Finishing: still held after the first set, released by the last one.
+    page.reload(wait_until="domcontentloaded")
+    go(page, "train")
+    page.locator("#active-workout").select_option(index=1)
+    held(1)
+    form = page.locator("#sets-form")
+    for index, count in ((0, 1), (1, 0)):
+        form.locator(f'[name="kg{index}"]').fill("10")
+        form.locator(f'[name="reps{index}"]').fill("8")
+        form.locator(f'[name="done{index}"]').check()
+        form.locator('button[type="submit"]').click()
+        held(count)
+    assert "2 / 2 sets logged" in page.locator(".train-progress").inner_text()
     page.close()
 
 
