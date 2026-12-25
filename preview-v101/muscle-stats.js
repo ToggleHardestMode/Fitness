@@ -90,11 +90,12 @@ export function lifetimeLifts(state, today) {
 export function liftTrends(state, today) {
   const rows = [];
   for (const template of state.templates) template.exercises.forEach((exercise, index) => {
-    const sessions = getExerciseJourney(state, template.id, index).sessions.filter(s => s.date <= today);
+    // Every lift stays listed; a Strength Journey start date only limits the four-week comparison.
+    const sessions = getExerciseJourney({...state, strengthJourneyStartDate:null}, template.id, index).sessions.filter(s => s.date <= today);
     const now = sessions.at(-1);
     if (!now) return;
     const distance = s => Math.abs(daysBetween(s.date, now.date) - 28);
-    const before = sessions.filter(s => distance(s) <= 7)
+    const before = sessions.filter(s => distance(s) <= 7 && s.date >= (state.strengthJourneyStartDate || ''))
       .reduce((best, s) => !best || distance(s) < distance(best) ? s : best, null);
     rows.push({name:exercise.name, workout:template.name, workoutId:template.id, timed:exercise.repUnit === 'seconds_per_side',
       now, before, result:before ? compareSets(now, before) : null, start:sinceFirst(state, template.id, index, today)});

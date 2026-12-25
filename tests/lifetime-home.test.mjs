@@ -51,6 +51,12 @@ test('a Strength Journey start date never shortens lifetime results', () => {
   assert.deepEqual(lifetimeLifts(s, today), {compared:1, up:1});
   assert.equal(liftTrends(s, today)[0].start.first.date, '2025-01-06');
   assert.equal(lifetimeTotals(s, today).since, '2025-01-06');
+  // Even when every session predates it, Stats lists each lift Home counts.
+  s.logs = [row(t,0,1,'2025-01-06',{kg:10}), row(t,0,1,'2025-02-03',{kg:20})];
+  assert.deepEqual(lifetimeLifts(s, today), {compared:1, up:1});
+  const [lift] = liftTrends(s, today);
+  assert.deepEqual([lift.start.result, lift.before], ['Up', null]);
+  assert.match(statsView(s, {statsTab:'lifts'}, helpers), /All time: 1 of 1 lifts up[\s\S]*First, 6 Jan 2025: 10 kg × 10 · Up since/);
 });
 
 test('Home and Stats show the same all-time result with the year, and nothing before the first set', () => {
