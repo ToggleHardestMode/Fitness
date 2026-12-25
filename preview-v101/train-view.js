@@ -171,7 +171,15 @@ function logForm(ex, current, fields, focus) {
     `${focus ? focus.navigation : standardHint}</form>`;
 }
 
-function exerciseMarkup(state, selection, { rangeSummary, isPTReview, today }) {
+// Only the latest earlier session counts, so an old remark never looks current. Its sets can hold different notes.
+export function lastSessionNote(earlier, exerciseName) {
+  const date = earlier.reduce((latest, log) => (log.date > latest ? log.date : latest), '');
+  const sets = earlier.filter(log => log.date === date && (log.exerciseName ?? exerciseName) === exerciseName).sort((a, b) => a.set - b.set);
+  const notes = [...new Set(sets.map(log => (log.notes ?? '').trim()).filter(Boolean))];
+  return notes.length ? { date, notes } : null;
+}
+
+function exerciseMarkup(state, selection, { rangeSummary, isPTReview, today, nice }) {
   const { workout, activeDate, selected, chosenExercise, focusMode, focusSet } = selection;
   const ex = workout.exercises[chosenExercise];
   const matchingExercise = l => l.templateId === selected && l.exerciseIndex === chosenExercise;
@@ -202,6 +210,7 @@ function exerciseMarkup(state, selection, { rangeSummary, isPTReview, today }) {
   const caution = ['pt-review', 'symptom-review', 'hold'].includes(plan.status)
     ? `<p class="notice warn">${esc(plan.reason)}</p>` : '';
   const active = activeSetsLabel(state, selected, chosenExercise);
+  const last = lastSessionNote(previous, ex.name);
   return '<div class="exercise-layout"><div class="stack codex-exercises" aria-label="Choose exercise">' +
     `${picker}</div><div class="card codex-log-panel"><div class="card-head"><div>` +
     `<h2>${esc(ex.name)}</h2><p>${ex.sets} sets · ${esc(rangeSummary(ex))} ${displayUnit} · ${ex.rest}s rest</p>` +
@@ -212,6 +221,7 @@ function exerciseMarkup(state, selection, { rangeSummary, isPTReview, today }) {
     ${active ? `<p class="notice">${esc(active)}</p>` : ''}
     ${workout.equipmentNote ? `<p class="train-equipment">${esc(workout.equipmentNote)}</p>` : ''}
     ${ex.sourceNote ? `<p class="train-cue">${esc(ex.sourceNote)}</p>` : ''}
+    ${last ? `<p class="last-note"><strong>Last session’s note · ${esc(nice(last.date))}</strong>${last.notes.map(esc).join('<br>')}</p>` : ''}
     ${logForm(ex, current, fields, focus)}
     ${activeSetsPanel(state, exerciseSelection)}
     ${strengthNextSession(state, choice, plan)}

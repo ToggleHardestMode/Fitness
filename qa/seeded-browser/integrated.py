@@ -1581,6 +1581,7 @@ def smoke(repo, chromium_binary=None, headed=False):
                     check_two_food_windows(effort, base, errors)
                     check_rescue_export(effort, base, errors)
                     check_iphone_fixes(effort, base, errors)
+                    check_last_note(effort, base, errors)
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as awake:
                     check_keep_awake(awake, base, errors)
                     findings.append("Keep screen on is off by default and follows today's open workout only.")
@@ -2117,6 +2118,35 @@ def check_iphone_fixes(context, base, errors):
     for name in ("food-diary", "nutrition", "nutrition-cheatsheet", "encrypted-backup", "export", "qa"):
         page.goto(base + f"/{name}.html", wait_until="domcontentloaded")
         fields(name)
+    page.close()
+
+
+def check_last_note(context, base, errors):
+    """Last session's note is shown above the sets in both modes, as text, and is never copied into today's note."""
+    page = context.new_page()
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    fixtures = create_fixtures()
+    note = "Left shoulder tight <b>& slow</b> " + "x" * 90
+    for log in fixtures[WORKOUT_KEY]["logs"]:
+        log["notes"] = note
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    set_seed(page, fixtures)
+    page.reload(wait_until="domcontentloaded")
+    before = get_store(page, WORKOUT_KEY)
+    go(page, "train")
+    page.locator("#active-workout").select_option(index=1)
+    shown = page.locator(".last-note")
+    for _mode in range(2):
+        text = shown.inner_text()
+        assert note in text and "26 Oct" in text, text
+        assert shown.locator("b").count() == 0
+        assert page.locator('#sets-form [name="notes"]').input_value() == ""
+        assert shown.bounding_box()["y"] < page.locator("#sets-form").bounding_box()["y"]
+        for width in (320, 390):
+            page.set_viewport_size({"width": width, "height": 844})
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+        page.locator("[data-action='focus-toggle']").first.click()
+    assert get_store(page, WORKOUT_KEY) == before
     page.close()
 
 
