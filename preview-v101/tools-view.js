@@ -32,7 +32,8 @@ function dataVault(backupStatus, pendingBackup, persistenceLabel) {
     'matches current records.</p><div class="quick-actions">' +
     '<button class="btn secondary" data-action="storage-persist">Request persistent storage</button>' +
     '<a class="btn secondary" href="./food-diary.html">Open Food Diary backup →</a>' +
-    '<a class="btn secondary" href="./encrypted-backup.html">Encrypted backup (both stores) →</a></div>' +
+    '<a class="btn secondary" href="./encrypted-backup.html">Encrypted backup (both stores) →</a>' +
+    '<a class="btn secondary" href="./compare-exports.html">Compare two backups →</a></div>' +
     `<p class="hint" id="storage-persistence-status" role="status">${esc(persistenceLabel)}</p>` +
     '<p class="hint">Storage persistence is browser-controlled and can be unavailable or denied; it never replaces backups. ' +
     'The workout JSON does not include Food Diary entries: export the Food Diary JSON separately on that page.</p>' +
