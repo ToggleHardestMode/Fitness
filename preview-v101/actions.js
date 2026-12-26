@@ -1,4 +1,6 @@
-import { addTaper, restoreTaper, taperCsv } from './v-taper.js';
+import { addTaper, notInstalled, restoreTaper, taperCsv } from './v-taper.js';
+import { addOneSet, checkAddSet } from './add-set.js';
+import { muscleWeek } from './muscle-stats.js';
 import { impactTable } from './v-taper-plan.js';
 import { esc } from './html.js';
 import { resetTrackingData } from './tracking-reset.js';
@@ -1005,6 +1007,15 @@ export function createActions({ render, today, isPTReview }) {
         $('#vt-plan').open = true;
         return;
       }
+      if (act === 'add-set') {
+        const { key } = button.dataset, { week } = muscleWeek(state, mondayOf(today()), today());
+        const { lift } = checkAddSet(state, week, today(), key);
+        if (!lift) throw Error('That set can no longer be added. Check the answer again.');
+        if (!confirm(`Do ${lift.now + 1} sets of "${lift.name}" from now on? Your saved sets stay exactly as they are.`)) return;
+        commit(addOneSet(state, week, today(), key, { confirmed: true }), `Set ${lift.now + 1} added to Train.`);
+        $('#st-add-lift')?.focus({ preventScroll: true });
+        return;
+      }
       if (act === 'vt-csv') {
         download('V10.4_V-taper_FitnessPilot_Import.csv', taperCsv(), 'text/csv;charset=utf-8');
         return;
@@ -1169,7 +1180,7 @@ export function createActions({ render, today, isPTReview }) {
       }
       if (act === 'confirm-csv') {
         if (!pendingWorkouts) throw Error('Choose a CSV first.');
-        const out = addWorkouts(state, pendingWorkouts);
+        const out = addWorkouts(state, notInstalled(state, pendingWorkouts));
         pendingWorkouts = null;
         commit(out.state, `Imported ${out.added}; skipped ${out.skipped} identical template(s).`);
       }
