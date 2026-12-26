@@ -127,5 +127,12 @@ and Stats → Overlap offers other drawings of the same counts. Bars stays the d
 standing still, as a marker for sets done. One display setting, `fitnesspilot.preview.v101.ui.stats-views.v1`, holds the
 chosen view for each tab. It is not in backups. No workout or food record is read differently or written.
 
+**V10.4 is the current plan, asked for by the owner on 2026-12-26, approved when this change is merged:** this replaces V10.3
+in decision 2. V10.4 here means the V-taper plan in `v-taper.js`, not draft pull request #95. V10.3 and older stay
+unedited and can still be added, from a closed Archive at the bottom of Plan. Saved copies of them leave the workout lists
+unless they are on the weekly schedule, open, or used on the chosen date. The owner's own workouts are archived only by hand.
+One display setting, `fitnesspilot.preview.v101.ui.plan-archive.v1`, holds the choices. It is not in backups, and no
+workout, set, schedule or food record is changed by it.
+
 The finish screen shows next targets only from `recommendNextExercise`, assuming a clear
 next-morning check and recovery of 4, and says so. The assumption is never saved.

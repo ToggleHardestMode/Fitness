@@ -263,14 +263,15 @@ function metricsForm(metrics) {
 }
 
 export function trainView(state, selection, helpers) {
-  const { workout, activeDate, selected, day, pendingCompletedCsv } = selection;
+  const { workout, activeDate, selected, day, pendingCompletedCsv, listed = state.templates } = selection;
   const { fmt, nice } = helpers;
-  const options = '<option value="">Select a workout</option>' + state.templates.map(t =>
+  const options = '<option value="">Select a workout</option>' + listed.map(t =>
     `<option value="${esc(t.id)}" ${t.id === selected ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
   const metrics = state.metrics.find(m => m.date === activeDate) || {};
   const exercises = workout ? exerciseMarkup(state, selection, helpers)
     : `<div class="card empty"><strong>${state.templates.length ? 'No workout selected' : 'No templates yet'}</strong>
-      <p>${state.templates.length ? 'Choose a workout above or assign a day in Plan.' :
+      <p>${listed.length ? 'Choose a workout above or assign a day in Plan.' : state.templates.length ?
+        'Your saved workouts are in the Archive, at the bottom of Plan.' :
         'Add a workout in Plan, then return here to log your first set.'}</p>
       <button class="btn" type="button" data-page="plan">Open Plan →</button></div>`;
   const daySets = state.logs.filter(l => l.date === activeDate).length;
@@ -284,5 +285,5 @@ export function trainView(state, selection, helpers) {
     ${workout ? strengthWorkoutDay(state, { templateId: selected, date: activeDate }) : ''}
     ${completedCsvPanel(pendingCompletedCsv, selected, fmt)}
     <div class="section-label"><h2>Daily check-in</h2><span>${nice(activeDate)}</span></div>
-    ${metricsForm(metrics)}${symptomPanel(activeDate, state, selected)}`;
+    ${metricsForm(metrics)}${symptomPanel(activeDate, state, selected, listed)}`;
 }
