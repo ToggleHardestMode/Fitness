@@ -1,4 +1,5 @@
 import { esc } from './html.js';
+import { taperLabel } from './v-taper.js';
 import { MUSCLE_VIEWS, OVERLAP_VIEWS, viewOf, viewPicker } from './stats-charts.js';
 import { mondayOf } from './week-window.js';
 import { STATUS, bodyTrend, changeText, lifetimeLifts, liftTrends, longDate, muscleWeek, overlapSummary } from './muscle-stats.js';
@@ -69,8 +70,8 @@ function overlapTab(state, options, {today}) {
   const o = overlapSummary(state, week), limited = o.priorities.every(p => p.limit !== null);
   const scale = Math.max(...o.shared.map(r => r.total), 1), view = viewOf('overlap', options.statsViews);
   const estimate = '<p class="hint">Assists are estimates. Research does not settle on one best number of weekly sets.</p>';
-  const taper = `<section class="card st-card"><h2>V-taper muscles</h2><p class="hint">Weekly sets in your current plan.
-      ${limited ? 'Keep the starting volume while progressing.' : 'Set limits show only when every assigned workout is an unedited V-taper workout.'}</p>
+  const taper = `<section class="card st-card"><h2>${taperLabel(state)} muscles</h2><p class="hint">Weekly sets in your current plan.
+      ${limited ? 'Keep the starting volume while progressing.' : 'Set limits show only when every assigned workout is an unedited V10.4 workout.'}</p>
     <table class="st-table"><thead><tr><th>Muscle</th><th>Sets</th>${limited ? '<th>Limit</th>' : ''}</tr></thead><tbody>${o.priorities.map(p =>
       `<tr><th scope="row">${p.region}</th><td>${p.planned}</td>${limited ? `<td>${p.limit}</td>` : ''}</tr>`).join('')}</tbody></table></section>`;
   const chart = view !== 'bars' ? `<section class="card st-card">${OVERLAP_VIEWS[view](week, options.statsMuscle)}${estimate}</section>` :
@@ -144,5 +145,5 @@ export function statsView(state, options, helpers) {
     `<button type="button" data-action="stats-tab" data-value="${id}" aria-pressed="${id === tab}">${label}</button>`).join('')}</div>
     ${TABS[tab](state, options, helpers)}
     <button type="button" class="btn secondary st-report" data-page="report">Full weekly report</button>
-    <p class="hint">V-taper review, strength charts, symptom review, food and calculations.</p>`;
+    <p class="hint">V10.4 review, strength charts, symptom review, food and calculations.</p>`;
 }

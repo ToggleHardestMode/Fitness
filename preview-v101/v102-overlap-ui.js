@@ -6,6 +6,8 @@ const value = number => Number(number.toFixed(1)).toLocaleString('en-SG', {maxim
 function overlapPanel(state, monday, matchesTemplate, label, summarize) {
   if (!(state.templates || []).some(matchesTemplate)) return '';
   const report = summarize(state, monday);
+  // An older version shows only while it is scheduled or has sets logged that week.
+  if (!report.physicalPlanned && !report.physicalLogged && !report.unmapped) return '';
   const rows = V102_REGIONS.map(region => {
     const p = report.planned[region], l = report.logged[region];
     return `<tr><th scope="row">${region}</th><td>${value(p.direct)}</td><td>${value(p.indirect)}</td><td>${value(p.equivalents)}</td><td>${value(l.direct)}</td><td>${value(l.indirect)}</td><td>${value(l.equivalents)}</td></tr>`;

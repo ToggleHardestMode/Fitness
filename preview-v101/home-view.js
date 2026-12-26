@@ -8,7 +8,7 @@ import { esc } from './html.js';
 import { STATUS, bodyTrend, changeText, lifetimeLifts, longDate, muscleWeek } from './muscle-stats.js';
 import { movesFor } from './taper-review.js';
 import { lifetimeTotals } from './training-analytics.js';
-import { musclesOf, priorities } from './v-taper.js';
+import { musclesOf, priorities, taperLabel } from './v-taper.js';
 import { mondayOf } from './week-window.js';
 
 export function nextWorkout(state, date) {
@@ -75,7 +75,7 @@ function muscleCard(state, next, { today }) {
       `<div><strong class="st-status ${key}">${names(key).length}</strong><span>${STATUS[key]}</span></div>`).join('')}</div>
     ${line('none')}${line('started')}${help}
     ${week.excludedPlan || week.excludedLogs ? '<p class="notice warn">Some sets have no muscle details, so this is incomplete. See Stats.</p>' : ''}</section>
-  ${focus.some(r => r.planned.total) ? `<section class="card st-card"><div class="hm-head"><h2>V-taper muscles</h2>${statsLink('overlap', 'Overlap')}</div>
+  ${focus.some(r => r.planned.total) ? `<section class="card st-card"><div class="hm-head"><h2>${taperLabel(state)} muscles</h2>${statsLink('overlap', 'Overlap')}</div>
     <div class="st-tally hm-focus">${focus.map(r => `<div><strong>${r.actual.total} of ${r.planned.total}</strong><span>${r.region}</span></div>`).join('')}</div>
     </section>` : ''}`;
 }

@@ -187,6 +187,9 @@ def check_taper(context, base, errors):
     assert "Lats 8 → 9" in page.locator("#vt-impact").inner_text()
     assert page.locator("#vt-impact .v102-overlap-scroll").evaluate("el => el.scrollWidth <= el.clientWidth + 2")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2")
+    with page.expect_download() as plan_file:
+        page.get_by_role("button", name="Download V10.4 CSV").click()
+    assert plan_file.value.suggested_filename == "V10.4_V-taper_FitnessPilot_Import.csv"
     add = page.locator('[data-action="vt-add"]')
     page.once("dialog", lambda dialog: dialog.dismiss())
     add.click()

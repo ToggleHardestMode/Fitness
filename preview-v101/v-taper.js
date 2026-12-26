@@ -1,5 +1,5 @@
 // Optional starter. Planning metadata stays outside stored exercises and backups.
-import { addWorkouts } from './core.js';
+import { DAYS, addWorkouts } from './core.js';
 
 const version = 'V10.4 V-taper';
 const move = (name, muscle, sets, ceiling, min, max, rest, assists = []) =>
@@ -80,6 +80,16 @@ const signature = t => JSON.stringify([t.name, t.day, t.sourceVersion, t.require
   t.exercises.map(e => [e.name, e.muscle, e.sets, e.min, e.max, e.rest, e.repUnit, e.setTargets, e.sourceNote])]);
 const originals = new Map(starters.map((t, i) => [signature(t), taperDays[i].moves.filter(m => m.sets)]));
 export const mappedMoves = t => t?.sourceVersion === version ? originals.get(signature(t)) : undefined;
+
+// Names the version only while the weekly schedule uses it.
+export const taperLabel = state =>
+  state.templates.some(t => mappedMoves(t) && Object.values(state.assignments).includes(t.id)) ? version : 'V-taper';
+
+// The same plan as a spreadsheet. The import reads units from the exercise name, so timed holds carry them there.
+export const taperCsv = () => [['day','workout','exercise','muscle','sets','rep_min','rep_max','rest_seconds','equipment','source_note'],
+  ...starters.flatMap(t => t.exercises.map(e => [DAYS[t.day], t.name, e.name + (e.repUnit ? ' (seconds/side)' : ''), e.muscle, e.sets, e.min, e.max,
+    e.rest, t.equipmentNote, e.sourceNote]))
+].map(row => row.map(value => /[",\n]/.test(value) ? '"' + String(value).replaceAll('"', '""') + '"' : value).join(',')).join('\r\n') + '\r\n';
 
 export function addTaper(state, makeId) {
   const result = addWorkouts(state, starters, false, makeId);
