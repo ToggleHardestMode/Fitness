@@ -35,9 +35,15 @@ test('every shape is drawn to the counted sets, with halves, extra work and 25-s
         near(sum(p('groups'), new RegExp(`class="${name}"[^>]*? height="([\\d.]+)"`, 'g')) / unit, value, 'columns ' + region);
         near(sum(p('rings'), new RegExp(`class="${name}"[^>]*?dasharray="([\\d.]+)`, 'g')) / 100 * scale, value, 'ring ' + region);
       }
+      near(sum(p('ducks'), /class="st-duck" x="([\d.]+)"/g) / 120 * scale, actual.total, 'duck ' + region);
+      const flag = p('ducks').match(/st-flag" transform="translate\(([\d.]+)/);
+      assert.equal(Boolean(flag), planned.total > 0);
+      if (flag) near((flag[1] - 20) / 120 * scale, planned.total, 'flag ' + region);
+      assert.deepEqual([...drawn.body.matchAll(/st-part (\w+)" data-part="([^"]+)"/g)].filter(m => m[2] === region).map(m => m[1]), [status]);
+      assert.ok(drawn.body.includes(`${region} ${STATUS[status].toLowerCase()}`), 'the figure says ' + region);
       assert.equal((p('blocks').match(/st-empty/g) || []).length, Math.ceil(scale));
       const total = actual.total + (planned.total ? ' of ' + planned.total : '');
-      for (const id of ['blocks','rings','groups']) assert.ok(text(p(id)).includes(total), id + ' ' + text(p(id)));
+      for (const id of ['blocks','rings','groups','body','ducks']) assert.ok(text(p(id)).includes(total), id + ' ' + text(p(id)));
       assert.ok(text(p('table')).startsWith([region, actual.direct, actual.indirect, actual.total, planned.total || '–'].join(' ')));
       for (const id of Object.keys(MUSCLE_VIEWS)) assert.ok(p(id).includes(`st-status ${status}`) && p(id).includes(STATUS[status]), id + ' names the status');
     }
