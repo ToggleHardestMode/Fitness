@@ -14,6 +14,7 @@ import threading
 from fixture import FOOD_KEY, WORKOUT_KEY, LAST_DAY, create_fixtures, validate_fixture
 from verify import check_repo, get_store, select_day, set_seed
 from offline import UpgradeHandler, check_offline_upgrade
+from sync_server import EMAIL, PASSWORD as SYNC_PASSWORD, MadeUpSyncServer
 from train_ui_30 import reference_fixture, run_mode
 
 
@@ -1758,6 +1759,9 @@ def smoke(repo, chromium_binary=None, headed=False):
                     check_iphone_fixes(effort, base, errors)
                     check_last_note(effort, base, errors)
                     check_sync_engine(effort, base, errors)
+                with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as syncing:
+                    check_sync_screens(syncing, base, errors)
+                    findings.append("Sync signs in, asks about conflicts, stops for missing records and lets go before a restore or reset.")
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as roaming:
                     check_roaming_duck(roaming, base, errors)
                     findings.append("The wandering duck moves and pecks, passes taps through, leaves in Focus Mode and changes no record.")
@@ -2559,6 +2563,136 @@ def check_sync_engine(context, base, errors):
     page.goto(base + "/index.html", wait_until="domcontentloaded")
     result = page.evaluate("async () => (await import('/qa/seeded-browser/sync-engine-check.js')).default()")
     assert result.startswith("ok"), result
+    page.close()
+
+
+def check_sync_screens(context, base, errors):
+    """Sync with a made-up server on the same address. The real app ships with no server, so this swaps in its settings."""
+    from urllib.parse import parse_qsl, urlsplit
+
+    server, fixtures = MadeUpSyncServer(), create_fixtures()
+    page = context.new_page()
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    set_seed(page, fixtures)
+    page.reload(wait_until="networkidle")
+    go(page, "tools")
+    assert page.locator("#tools-sync, #sync-panel, [data-sync]").count() == 0
+    assert "NO DEVICE SYNC" in page.locator(".preview-banner").inner_text()
+    assert page.evaluate("async () => (await indexedDB.databases()).length") == 0
+
+    def answer(route):
+        request, url = route.request, urlsplit(route.request.url)
+        if not server.online:
+            return route.abort()
+        status, data = server.reply(request.method, url.path.removeprefix("/made-up"), dict(parse_qsl(url.query)),
+                                    request.post_data, request.headers.get("authorization"))
+        route.fulfill(status=status, body="" if data is None else json.dumps(data), content_type="application/json")
+
+    context.route("**/made-up/**", answer)
+    context.route("**/sync-config.js", lambda route: route.fulfill(
+        body="export const SYNC_SERVER = { url: location.origin + '/made-up', key: 'made-up' };", content_type="text/javascript"))
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    panel = page.locator("#sync-panel")
+
+    def ready():
+        page.wait_for_function("() => { const b = document.querySelector('[data-sync=now]'); return b && !b.disabled; }")
+
+    def sync_now():
+        ready()
+        panel.get_by_role("button", name="Sync now").click()
+        ready()
+
+    def stored():
+        return get_store(page, WORKOUT_KEY)
+
+    def sign_in(password):
+        page.locator("#sync-login-form [name=email]").fill(EMAIL)
+        page.locator("#sync-login-form [name=password]").fill(password)
+        page.locator("#sync-login-form button").click()
+
+    # Signing in, and a wrong password.
+    page.reload(wait_until="domcontentloaded")
+    go(page, "tools")
+    before = stored()
+    panel.get_by_text("Sync is off on this device").wait_for()
+    assert server.requests == []
+    sign_in("wrong")
+    panel.get_by_text("The email or password is wrong.").wait_for()
+    assert server.rows == {}
+    sign_in(SYNC_PASSWORD)
+    ready()
+    assert "Last synced today" in panel.inner_text() and "SYNC ON" in page.locator(".preview-banner").inner_text()
+    assert stored() == before and len(server.rows) >= len(before["logs"]) + len(before["templates"])
+    assert SYNC_PASSWORD not in page.evaluate("() => JSON.stringify([{...localStorage}, {...sessionStorage}])")
+
+    # Both devices change one set: this device keeps its value until the owner chooses.
+    log = before["logs"][0]
+    key = ("set", log["date"], log["templateId"], log["exerciseIndex"], log["set"])
+    for side, name, expected in (("theirs", "Use the other one", 5), ("mine", "Keep this device’s", 7)):
+        server.other_device("set", {**log, "reps": 5, "notes": "<img src=x> " + side}, *key[1:])
+        page.evaluate("""([key, id]) => { const s = JSON.parse(localStorage.getItem(key));
+            s.logs.find(l => l.id === id).reps = 7; localStorage.setItem(key, JSON.stringify(s)); }""", [WORKOUT_KEY, log["id"]])
+        sync_now()
+        card = page.locator(".sync-conflicts li")
+        assert card.count() == 1 and "<img src=x>" in card.inner_text() and card.locator("img").count() == 0
+        assert next(l for l in stored()["logs"] if l["id"] == log["id"])["reps"] == 7
+        for width in (320, 390, 428):
+            page.set_viewport_size({"width": width, "height": 844})
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+        page.set_viewport_size({"width": 390, "height": 844})
+        card.get_by_role("button", name=name).click()
+        page.wait_for_function("() => !document.querySelector('.sync-conflicts')")
+        ready()
+        assert next(l for l in stored()["logs"] if l["id"] == log["id"])["reps"] == expected
+        assert server.rows[json.dumps(list(key))]["value"]["reps"] == expected
+
+    # A save in the app is sent by itself, and a half-typed set survives records arriving.
+    go(page, "train")
+    page.locator("#metrics-form [name=weight]").fill("81")
+    page.locator("#metrics-form [type=submit]").click()
+    page.wait_for_function("key => JSON.parse(localStorage.getItem(key)).metrics.some(m => m.weight === 81)", arg=WORKOUT_KEY)
+    for _ in range(50):
+        if any(r["key"][0] == "checkin" and (r["value"] or {}).get("weight") == 81 for r in server.rows.values()):
+            break
+        page.wait_for_timeout(200)
+    else:
+        raise AssertionError("a saved check-in was not sent")
+    page.locator("#metrics-form [name=weight]").fill("83")
+    server.other_device("checkin", {"date": "2001-01-01", "weight": 70}, "2001-01-01")
+    page.evaluate("window.dispatchEvent(new Event('online'))")
+    page.wait_for_function("key => JSON.parse(localStorage.getItem(key)).metrics.some(m => m.weight === 70)", arg=WORKOUT_KEY)
+    assert page.locator("#metrics-form [name=weight]").input_value() == "83"
+    go(page, "tools")
+
+    # Offline is explained, and nothing is lost.
+    server.online = False
+    sync_now()
+    panel.get_by_text("cannot be reached").wait_for()
+    server.online = True
+
+    # Records that vanish here are never removed from the other device without a yes.
+    count = len(stored()["logs"])
+    page.evaluate("key => { const s = JSON.parse(localStorage.getItem(key)); s.logs = []; localStorage.setItem(key, JSON.stringify(s)); }", WORKOUT_KEY)
+    sync_now()
+    panel.get_by_text("missing on this device").wait_for()
+    assert server.rows[json.dumps(list(key))]["value"] is not None
+    panel.get_by_role("button", name="Bring them back").click()
+    page.wait_for_function("([key, n]) => JSON.parse(localStorage.getItem(key)).logs.length === n", arg=[WORKOUT_KEY, count])
+    ready()
+
+    # Restoring a backup lets go of the server first, so the other device keeps its records.
+    rows = json.dumps(server.rows)
+    smaller = {**stored(), "logs": []}
+    page.on("dialog", lambda dialog: dialog.accept())
+    upload_bytes(page, "#backup-file", "backup.json", json.dumps(smaller).encode())
+    page.locator("#restore-word").fill("REPLACE")
+    page.locator("[data-action='restore-confirm']").click()
+    page.wait_for_function("key => JSON.parse(localStorage.getItem(key)).logs.length === 0", arg=WORKOUT_KEY)
+    page.locator("#sync-login-form").wait_for()
+    page.reload(wait_until="networkidle")
+    assert json.dumps(server.rows) == rows and stored()["logs"] == []
+    go(page, "tools")
+    page.locator("#sync-login-form").wait_for()
     page.close()
 
 

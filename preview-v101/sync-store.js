@@ -34,6 +34,9 @@ export function syncStore(idb = globalThis.indexedDB) {
       const [synced, held] = read.lists.map(([keys, values]) => new Map(keys.result.map((key, i) => [key, values.result[i]])));
       return { link: read.link.result, memory: { synced, held } };
     },
+    // The signed-in owner's login, kept until this device is disconnected.
+    async login() { return (await step('readonly', ({ link }) => link.get('login'))).result ?? null; },
+    async saveLogin(login) { await step('readwrite', ({ link }) => { link.put(login, 'login'); }); },
     // Only what differs from before is written, so saving one set stays quick after years of records.
     async save(before, { link, memory }) {
       await step('readwrite', stores => {
