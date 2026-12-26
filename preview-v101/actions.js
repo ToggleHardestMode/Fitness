@@ -1,4 +1,4 @@
-import { addTaper, taperCsv } from './v-taper.js';
+import { addTaper, restoreTaper, taperCsv } from './v-taper.js';
 import { impactTable } from './v-taper-plan.js';
 import { esc } from './html.js';
 import { resetTrackingData } from './tracking-reset.js';
@@ -589,7 +589,7 @@ export function createActions({ render, today, isPTReview }) {
   async function readCSV(file) {
     if (!file || file.size > 1_000_000) throw Error('Choose a CSV smaller than 1 MB.');
     if (!/\.csv$/i.test(file.name)) throw Error('Choose a .csv file exported from Excel.');
-    pendingWorkouts = parseWorkouts(await file.text());
+    pendingWorkouts = restoreTaper(parseWorkouts(await file.text()));
     render();
     toast(`Ready to review ${pendingWorkouts.length} workout(s).`);
   }
@@ -791,6 +791,7 @@ export function createActions({ render, today, isPTReview }) {
           out.state,
           `Added ${out.added} return-to-training templates: ${stageName}. Assign days manually in Plan.`
         );
+        showAdded(selected.workouts);
         return;
       }
       if (act === 'cancel-customize') {

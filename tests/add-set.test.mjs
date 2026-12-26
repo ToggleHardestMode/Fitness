@@ -63,7 +63,7 @@ test('recent symptoms of concern pause the answer; older or clear ones do not', 
   assert.equal(at('2026-12-19', {numbness:true}), 'wait');
   assert.equal(at('2026-12-18', {severity:4}), 'yes');
   assert.equal(at(TODAY, {}), 'yes');
-  assert.equal(at(TODAY, {severity:4}, 'other'), 'yes', 'same scope as the other rules');
+  assert.equal(at(TODAY, {severity:4}, 'other'), 'wait', 'symptoms from another workout pause it too');
   const s = build();
   s.symptomLogs = [{...clear, id:'x', date:TODAY, templateId:null, exerciseIndex:null, severity:3}];
   assert.match(text(s), /Not now Symptoms of concern/);

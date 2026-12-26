@@ -20,6 +20,8 @@ test('only the older plans are archived by default, however they were added', ()
     ...[V101_CSV, V102_CSV, RECOVERY_UL_CSV, UNIFIED_UL_CSV].flatMap(csv => parseWorkouts(csv))];
   for (const t of older) assert.ok(isOlderPlan(t), t.name);
   for (const t of generateOneSetCoverage(v103Templates()).workouts) assert.ok(isOlderPlan(t), t.name);
+  for (const csv of [RECOVERY_UL_CSV, UNIFIED_UL_CSV, V101_CSV]) for (const t of generateOneSetCoverage(parseWorkouts(csv)).workouts) assert.ok(isOlderPlan(t), t.name);
+  assert.ok(!isOlderPlan({name:'My day · Return 1 set', sourceVersion:'Return 1 set of Unversioned'}));
   for (const t of addTaper(emptyState()).state.templates) assert.ok(!isOlderPlan(t), t.name);
   for (const t of generateOneSetCoverage(addTaper(emptyState()).state.templates).workouts) assert.ok(!isOlderPlan(t), t.name);
   for (const t of parseWorkouts(STARTER_CSV)) assert.ok(!isOlderPlan({...t, name:'My ' + t.name}), t.name);

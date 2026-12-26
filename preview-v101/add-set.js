@@ -30,8 +30,10 @@ export function checkAddSet(state, week, today, key) {
     const each = (i ? .5 : 1) * lift.days.length, total = week.planned[region].total;
     return {region, main:!i, add:each, already:each * now, total, after:total + each, limit:limits[region].total};
   });
-  const concern = Array.from({length:7}, (_, back) => addDays(today, -back)).some(day => concerningSymptoms(state, lift.templateId, day));
-  const answer = concern ? 'wait' : now < move.ceiling && effects.every(e => e.after <= e.limit) ? 'yes' : 'no';
+  // Any workout's symptoms pause every answer: this is about doing more, so it errs on the careful side.
+  const recent = Array.from({length:7}, (_, back) => addDays(today, -back));
+  const paused = state.templates.some(t => recent.some(day => concerningSymptoms(state, t.id, day)));
+  const answer = paused ? 'wait' : now < move.ceiling && effects.every(e => e.after <= e.limit) ? 'yes' : 'no';
   return {lifts, lift, effects, answer};
 }
 
