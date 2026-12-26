@@ -1,3 +1,4 @@
+import { carefulState } from './sync-safety.js';
 import { weeklyTrainingAnalysis, recoveryReview } from './training-analytics.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[char]));
@@ -21,7 +22,7 @@ export function trainingAnalyticsPanel(state, monday, today) {
       (state.symptomLogs ?? []).some(entry => entry.date === day.date);
   });
   // Include general observations as well as exercise-linked ones on the same workout date.
-  const review = reviewDay && recoveryReview(state, reviewDay.date, today);
+  const review = reviewDay && recoveryReview(carefulState(state), reviewDay.date, today);
   const note = review
     ? `<div class="notice warn"><strong>${esc(reviewDay.date)} · ${esc(review.level.replaceAll('_',' '))}</strong><p>${esc(review.message)}</p></div>`
     : '<p class="hint">No symptom entry or [PT Review] session identified this week. Recovery status is unknown, not medically cleared.</p>';

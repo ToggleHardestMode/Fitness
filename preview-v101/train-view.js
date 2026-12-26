@@ -6,7 +6,7 @@ import { effortHint, effortQuickLabel } from './floating-rest.js';
 import { controlledSaveLabel, EFFORT_CHOICES, effortSummary, QUICK_RPE } from './focus-quick-entry.js';
 import { esc } from './html.js';
 import { repeatLastSessionSet } from './quick-repeat.js';
-import { recommendNextExercise } from './strength-journey.js';
+import { nextExercise } from './sync-safety.js';
 import { strengthNextSession, strengthWorkoutDay } from './strength-journey-ui.js';
 import { symptomPanel } from './symptom-ui.js';
 
@@ -187,7 +187,7 @@ function exerciseMarkup(state, selection, { rangeSummary, isPTReview, today, nic
   const previous = state.logs.filter(l => l.date < activeDate && matchingExercise(l)).sort((a, b) => b.date.localeCompare(a.date));
   const exerciseSelection = { templateId: selected, exerciseIndex: chosenExercise };
   const choice = { date: activeDate, ...exerciseSelection };
-  const plan = recommendNextExercise(state, choice);
+  const plan = nextExercise(state, choice);
   const fields = setFieldsMarkup(ex, current, previous, focusMode, focusSet, plan);
   const focus = focusMode ? focusControls(state, selection, ex, current, previous) : null;
   const exList = workout.exercises.map((e, i) => {
@@ -207,7 +207,7 @@ function exerciseMarkup(state, selection, { rangeSummary, isPTReview, today, nic
       'Seek the recommended professional review.</div>'
     : '';
   const displayUnit = ex.repUnit === 'seconds_per_side' ? 'seconds/side' : 'reps';
-  const caution = ['pt-review', 'symptom-review', 'hold'].includes(plan.status)
+  const caution = ['pt-review', 'symptom-review', 'hold', 'sync-wait'].includes(plan.status)
     ? `<p class="notice warn">${esc(plan.reason)}</p>` : '';
   const active = activeSetsLabel(state, selected, chosenExercise);
   const last = lastSessionNote(previous, ex.name);
