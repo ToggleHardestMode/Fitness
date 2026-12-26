@@ -79,7 +79,7 @@ export function syncPanel(state, info, when) {
   const trouble = error ? `<p class="notice warn" role="alert">${esc(error.message)}</p>` : '';
   if (!connected) return '<p>Keep your workouts, check-ins and symptom entries the same on your phone and PC. Sync is off on this device.</p>' +
     '<p class="hint">Synced records, including notes and symptoms, are stored on your private server, and anyone with your login could read them. ' +
-    `The Food Diary and settings stay on this device. Download a full backup before you connect.</p>${trouble}${loginForm('Connect this device', busy)}`;
+    `The Food Diary, reminders and display settings stay on this device. Download a full backup before you connect.</p>${trouble}${loginForm('Connect this device', busy)}`;
   const status = busy ? 'Syncing…' : lastSync ? `Last synced ${esc(when(lastSync))}` : 'The first sync has not finished.';
   const stuck = problems.length ? `<p class="notice warn">${count(problems.length, 'record')} could not be sent: ` +
     `${problems.slice(0, 3).map(p => esc(describe(state, { ...p, server: null }).label)).join(', ')}${problems.length > 3 ? ' and more' : ''}. ` +
