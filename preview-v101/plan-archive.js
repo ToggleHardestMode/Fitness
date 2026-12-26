@@ -1,18 +1,26 @@
 // Which saved workouts the lists leave out. A display setting only: workouts, sets, history and backups are never changed here.
-import { RECOVERY_UL_CSV, UNIFIED_UL_CSV, parseWorkouts } from './core.js';
+import { RECOVERY_UL_CSV, STARTER_CSV, UNIFIED_UL_CSV, parseWorkouts } from './core.js';
 import { V101_CSV, V101_VERSION } from './v101-data.js';
 import { V102_CSV, V102_VERSION } from './v102-data.js';
 import { V103_CSV, V103_VERSION } from './v103-data.js';
 
 export const ARCHIVE_KEY = 'fitnesspilot.preview.v101.ui.plan-archive.v1';
-const versions = new Set([V101_VERSION, V102_VERSION, V103_VERSION].flatMap(v => [v, 'Return 1 set of ' + v]));
+// "History only" marks workouts that exist just to hold recovered past sets.
+const versions = new Set([V101_VERSION, V102_VERSION, V103_VERSION, 'History only']);
 // Plans added from a file, and the two UL plans, carry no version, so they are known by name.
 const names = new Set([V101_CSV, V102_CSV, V103_CSV, RECOVERY_UL_CSV, UNIFIED_UL_CSV].flatMap(csv => parseWorkouts(csv).map(w => w.name)));
-// Coverage-First copies of those are renamed the way return-coverage.js names them.
-const suffix = ' · Return 1 set';
-const copies = new Set([...names].map(name => name.slice(0, 60 - suffix.length) + suffix));
-export const isOlderPlan = t => !t.sourceVersion ? names.has(t.name) :
-  versions.has(t.sourceVersion) || (t.sourceVersion === 'Return 1 set of Unversioned' && copies.has(t.name));
+// The first starter plan has everyday names such as "Upper A", so its exercises must match too.
+const starters = new Map(parseWorkouts(STARTER_CSV).map(w => [w.name, w.exercises.map(e => e.name)]));
+const isStarter = (name, list) => !!starters.get(name) && list.length > 0 && list.every(e => starters.get(name).includes(e.name));
+// Return-to-training copies ("Return 25%", "Return 1 set") follow the plan they came from. Long names were cut to fit 60 characters.
+export function isOlderPlan(t) {
+  const source = /^Return (?:\d+%|1 set) of (.+)$/.exec(t.sourceVersion ?? '')?.[1];
+  if (!source) return t.sourceVersion ? versions.has(t.sourceVersion) :
+    names.has(t.name) || (isStarter(t.name, t.exercises) && t.exercises.length === starters.get(t.name).length);
+  if (source !== 'Unversioned') return versions.has(source);
+  const at = t.name.lastIndexOf(' · Return '), base = t.name.slice(0, at);
+  return at > 0 && ([...names].some(name => name.slice(0, 60 - (t.name.length - at)) === base) || isStarter(base, t.exercises));
+}
 
 const ids = value => Array.isArray(value) ? value.filter(id => typeof id === 'string') : [];
 export function readArchive(storage) {

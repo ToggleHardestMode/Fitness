@@ -69,3 +69,19 @@ test('an edited copy of an older workout stays in the lists', () => {
   const out = createExerciseVersion(s, old.id, 0, {...e, rest:e.rest + 5});
   assert.ok(!archivedIds(out.state, none).has(out.template.id));
 });
+
+test('starter workouts, percentage copies and record holders are older; the owner’s own workouts are not', () => {
+  const starter = parseWorkouts(STARTER_CSV), copy = (t, exercises = t.exercises) =>
+    ({...t, exercises, name:t.name + ' · Return 25%', sourceVersion:'Return 25% of Unversioned'});
+  for (const t of starter) {
+    assert.ok(isOlderPlan(t), t.name);
+    assert.ok(isOlderPlan(copy(t, t.exercises.slice(1))), 'a copy can leave exercises out');
+    const own = {...t, exercises:[...t.exercises, {...t.exercises[0], name:'My lift'}]};
+    assert.ok(!isOlderPlan(own) && !isOlderPlan(copy(own)), 'same name, own exercises');
+    assert.ok(!isOlderPlan({...t, exercises:t.exercises.slice(1)}), 'an edited starter');
+  }
+  assert.ok(isOlderPlan({name:'Archive · Upper A', sourceVersion:'History only', exercises:[]}));
+  assert.ok(isOlderPlan({name:'V10.1 Home — Upper A · Return 50%', sourceVersion:'Return 50% of V10.1 Home', exercises:[]}));
+  for (const source of ['V10.4 V-taper', 'Custom', 'Unversioned'])
+    assert.ok(!isOlderPlan({name:'My day · Return 25%', sourceVersion:'Return 25% of ' + source, exercises:[{name:'Row'}]}), source);
+});
