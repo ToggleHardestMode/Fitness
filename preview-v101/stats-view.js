@@ -1,5 +1,5 @@
 import { esc } from './html.js';
-import { MUSCLE_VIEWS, viewOf, viewPicker } from './stats-charts.js';
+import { MUSCLE_VIEWS, OVERLAP_VIEWS, viewOf, viewPicker } from './stats-charts.js';
 import { mondayOf } from './week-window.js';
 import { STATUS, bodyTrend, changeText, lifetimeLifts, liftTrends, longDate, muscleWeek, overlapSummary } from './muscle-stats.js';
 
@@ -63,19 +63,22 @@ function musclesTab(state, options, {nice, today}) {
       recovered.</p></details></section>`;
 }
 
-function overlapTab(state, _options, {today}) {
+function overlapTab(state, options, {today}) {
   const {week} = muscleWeek(state, mondayOf(today()), today());
   if (!week.plannedCount) return '<section class="card"><p>No scheduled workouts with muscle details. Assign your workouts in Plan first.</p></section>';
   const o = overlapSummary(state, week), limited = o.priorities.every(p => p.limit !== null);
-  const scale = Math.max(...o.shared.map(r => r.total), 1);
-  return `<section class="card st-card"><h2>V-taper muscles</h2><p class="hint">Weekly sets in your current plan.
+  const scale = Math.max(...o.shared.map(r => r.total), 1), view = viewOf('overlap', options.statsViews);
+  const estimate = '<p class="hint">Assists are estimates. Research does not settle on one best number of weekly sets.</p>';
+  const taper = `<section class="card st-card"><h2>V-taper muscles</h2><p class="hint">Weekly sets in your current plan.
       ${limited ? 'Keep the starting volume while progressing.' : 'Set limits show only when every assigned workout is an unedited V-taper workout.'}</p>
     <table class="st-table"><thead><tr><th>Muscle</th><th>Sets</th>${limited ? '<th>Limit</th>' : ''}</tr></thead><tbody>${o.priorities.map(p =>
-      `<tr><th scope="row">${p.region}</th><td>${p.planned}</td>${limited ? `<td>${p.limit}</td>` : ''}</tr>`).join('')}</tbody></table></section>
-  <section class="card st-card"><h2>Half or more from other lifts</h2><p class="hint">Check these before adding direct sets.</p>
+      `<tr><th scope="row">${p.region}</th><td>${p.planned}</td>${limited ? `<td>${p.limit}</td>` : ''}</tr>`).join('')}</tbody></table></section>`;
+  const chart = view !== 'bars' ? `<section class="card st-card">${OVERLAP_VIEWS[view](week, options.statsMuscle)}${estimate}</section>` :
+    `<section class="card st-card"><h2>Half or more from other lifts</h2><p class="hint">Check these before adding direct sets.</p>
     ${o.shared.length ? legend + '<ul class="st-list">' + o.shared.map(r => `<li class="st-row" data-muscle="${r.region}"><div class="st-line">
       <strong>${r.region}</strong><span>${r.indirect} of ${r.total} sets</span></div>${bar(r, scale)}</li>`).join('') + '</ul>' : '<p>None in your current plan.</p>'}
-    <p class="hint">Assists are estimates. Research does not settle on one best number of weekly sets.</p></section>
+    ${estimate}</section>`;
+  return `${viewPicker('overlap', view)}${view === 'bars' ? taper + chart : chart + taper}
   <section class="card st-card"><h2>Spacing</h2><p>${o.scheduledClose.length ? 'Scheduled on consecutive days: ' + o.scheduledClose.join(', ') + '.' :
       'No muscle is scheduled on consecutive days.'}</p>
     <p>${o.loggedClose.length ? 'Logged on consecutive days this week: ' + o.loggedClose.join(', ') + '.' : 'None logged on consecutive days this week.'}</p>

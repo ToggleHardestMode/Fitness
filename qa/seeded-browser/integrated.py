@@ -634,7 +634,12 @@ def check_stats(context, base, errors):
 def check_stats_views(page, before):
     """Every view shows the same totals, is remembered after a reload and leaves the records alone."""
     records = json.loads(before)
-    page.locator("[data-action='stats-tab'][data-value='muscles']").click()
+    for tab in ("muscles", "overlap"):
+        check_views_of(page, tab, records)
+
+
+def check_views_of(page, tab, records):
+    page.locator(f"[data-action='stats-tab'][data-value='{tab}']").click()
     names = page.locator("[data-action='stats-view']").evaluate_all("all => all.map(b => b.dataset.value)")
     assert names[0] == "bars" and len(names) > 1, names
     for name in [*names[1:], "bars"]:
@@ -646,10 +651,20 @@ def check_stats_views(page, before):
         assert page.evaluate("() => document.activeElement.matches('.st-view summary') && !document.querySelector('.st-view').open"), name
         page.reload(wait_until="domcontentloaded")
         go(page, "stats")
+        page.locator(f"[data-action='stats-tab'][data-value='{tab}']").click()
         assert page.locator(f"[data-value='{name}'][aria-pressed='true']").count() == 1, name
-        for muscle, done, goal in (("Biceps", 8, 8), ("Quads", 4, 6), ("Hamstrings", 0, 2), ("Side Delts", 5, 5)):
-            text = " ".join(page.locator(f"[data-muscle='{muscle}']").inner_text().split())
-            assert (f"{done} {goal}" if name == "table" else f"{done} of {goal}") in text, (name, text)
+        if tab == "muscles":
+            for muscle, done, goal in (("Biceps", 8, 8), ("Quads", 4, 6), ("Hamstrings", 0, 2), ("Side Delts", 5, 5)):
+                text = " ".join(page.locator(f"[data-muscle='{muscle}']").inner_text().split())
+                assert (f"{done} {goal}" if name == "table" else f"{done} of {goal}") in text, (name, text)
+        else:
+            text = " ".join(page.locator("[data-muscle='Biceps']").inner_text().split())
+            assert ("2 Biceps 6" if name == "balance" else "6 of 8") in text, (name, text)
+        if name == "flow":
+            page.locator("[data-action='stats-muscle'][data-value='Triceps']").focus()
+            page.keyboard.press("Enter")
+            assert "Triceps gets 4 of its 6 weekly sets" in " ".join(page.locator(".st-from").inner_text().split())
+            assert page.evaluate("() => document.activeElement.dataset.value") == "Triceps"
         for width in (320, 390, 428):
             page.set_viewport_size({"width": width, "height": 844})
             layout = page.evaluate("""() => ({wide: document.documentElement.scrollWidth > innerWidth,
