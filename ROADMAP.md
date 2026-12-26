@@ -135,7 +135,7 @@ Not started unless the owner asks. Listed so nothing is lost.
 - **Safety copy:** B009 suspend an exercise, B010 stop/hold prompts.
 - **Analytics:** B070 weight trend, B071 four-week deficit review, B074 personal bests, B075 separate trend views, B083 edited-food audit.
 - **Interface:** B017 exercise picker layout.
-- **Sync and backend (owner decided: no sync):** B008, B054, B060, B061, B062, B065.
+- **Optional two-way sync (approved 2026-12-26, not built):** B008, B054, B060, B061, B062, B065. Steps S1–S5 are in the [sync decision](docs/decisions/2026-12-26-optional-two-way-sync.md); each starts only when the owner asks.
 - **Calendar publishing:** B107.
 - **Process tooling:** B108.
 - **Cosmetics (frozen):** B089, B090, B091.
@@ -162,13 +162,14 @@ Shipped since the last revision without a backlog number: return-to-training sta
 ## Fixed limits
 
 - A web page on an iPhone cannot guarantee a sound when Safari is in the background or the phone is locked. The on-screen alert is the alarm; use the Clock app if a sound is essential.
-- No native wrapper, no account, no server, no two-way calendar sync.
+- No native wrapper and no two-way calendar sync. No account or server is ever required; the only one allowed is the [optional sync](docs/decisions/2026-12-26-optional-two-way-sync.md), which is off by default.
 - No diagnosis and no automatic clearance.
 
 ## Records
 
 - [Restructure permissions, 2026-11-11](docs/decisions/2026-11-11-roadmap-restructure-permissions.md) — allows roadmap status edits, README and changelog edits, the browser CI job with screenshot comparison, and replacing source-text tests.
 - [Owner decisions 1–8](docs/decisions/2026-11-05-roadmap-owner-decisions.md)
+- [Optional two-way sync, 2026-12-26](docs/decisions/2026-12-26-optional-two-way-sync.md) — replaces the "no two-way sync" part of decision 1.
 - [Calendar: reminders only](docs/decisions/2026-11-05-calendar-reminders-only.md)
 - [V10.3 transition plan](docs/plans/2026-11-05-v10.3-transition-plan.md) — B111, B073, B114, B115 are now in source.
 - [Agent rules](AGENTS.md)
