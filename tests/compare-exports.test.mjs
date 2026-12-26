@@ -58,6 +58,16 @@ test('the same exercise in a different workout is paired and its differing value
   assert.deepEqual(only(result, 'workout').sort(), ['onlyA', 'onlyB']);
 });
 
+test('one clearance ID that clears different exercises on each device is a difference', () => {
+  const side = (templateId, exerciseIndex) => validateBackup(state({ templates: [workout('w1'), workout('w2', 'Synthetic Push')],
+    exerciseClearances: [{ id: 'c', templateId, exerciseIndex, clearedDate: '2026-11-01', clearedBy: 'Synthetic clinician' }] }));
+  const other = compareExports(side('w1', 0), side('w2', 0));
+  assert.equal(other.identical, false);
+  assert.deepEqual(other.rows.find(r => r.kind === 'clearance').diffs, [{ field: 'workout', a: 'Synthetic Upper', b: 'Synthetic Push' }]);
+  assert.deepEqual(only(compareExports(side('w1', 0), side('w1', 1)), 'clearance'), ['different']);
+  assert.deepEqual(only(compareExports(side('w1', 0), side('w1', 0)), 'clearance'), ['same']);
+});
+
 test('two possible matches are never guessed', () => {
   const twice = state({ templates: [workout('w2', 'Synthetic Push', [press]), workout('w3', 'Synthetic Pull', [press])],
     logs: [set('b1', 'w2', 1), set('b2', 'w3', 1)] });

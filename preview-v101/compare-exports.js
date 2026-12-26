@@ -99,7 +99,8 @@ export function readRecords(state) {
   list('exerciseClearances', 'clearance').forEach((c, i) => add('clearance', `number ${i + 1}`,
     { templates: used(c?.templateId), exerciseClearances: [c] }, () => ({ key: c.id, date: c.clearedDate,
       alt: stable([same(c.templateId), c.exerciseIndex, c.clearedDate]), label: lift(c.templateId, c.exerciseIndex),
-      value: without(c, 'id', 'templateId') })));
+      value: { ...without(c, 'id', 'templateId'), workout: c.templateId }, content: same(c.templateId),
+      shown: { workout: workouts.get(c.templateId).template.name } })));
   list('exerciseEquivalences', 'link').forEach((e, i) => add('link', `number ${i + 1}`,
     { templates: [...new Set([...used(e?.from?.templateId), ...used(e?.to?.templateId)])], exerciseEquivalences: [e] }, () => ({
       key: stable([e.from.templateId, e.from.exerciseIndex]), alt: stable([same(e.from.templateId), e.from.exerciseIndex]),
@@ -122,7 +123,7 @@ function differences(a, b) {
 }
 // Records that name a workout: a different ID for the same workout is not a different value.
 function compare(a, b) {
-  const all = differences(a, b), names = { schedule: 'workout', link: 'to' }[a.kind];
+  const all = differences(a, b), names = { schedule: 'workout', clearance: 'workout', link: 'to' }[a.kind];
   const diffs = a.content !== undefined && a.content === b.content ? all.filter(d => d.field !== names) : all;
   return { diffs, otherId: diffs.length < all.length };
 }
