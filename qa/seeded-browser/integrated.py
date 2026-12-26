@@ -2625,13 +2625,15 @@ def check_sync_screens(context, base, errors):
     assert stored() == before and len(server.rows) >= len(before["logs"]) + len(before["templates"])
     assert SYNC_PASSWORD not in page.evaluate("() => JSON.stringify([{...localStorage}, {...sessionStorage}])")
 
+    # Edits below stand in for another window, which the app hears about through a storage event.
     # Both devices change one set: this device keeps its value until the owner chooses.
     log = before["logs"][0]
     key = ("set", log["date"], log["templateId"], log["exerciseIndex"], log["set"])
     for side, name, expected in (("theirs", "Use the other one", 5), ("mine", "Keep this device’s", 7)):
         server.other_device("set", {**log, "reps": 5, "notes": "<img src=x> " + side}, *key[1:])
         page.evaluate("""([key, id]) => { const s = JSON.parse(localStorage.getItem(key));
-            s.logs.find(l => l.id === id).reps = 7; localStorage.setItem(key, JSON.stringify(s)); }""", [WORKOUT_KEY, log["id"]])
+            s.logs.find(l => l.id === id).reps = 7; localStorage.setItem(key, JSON.stringify(s));
+            window.dispatchEvent(new Event('storage')); }""", [WORKOUT_KEY, log["id"]])
         sync_now()
         card = page.locator(".sync-conflicts li")
         assert card.count() == 1 and "<img src=x>" in card.inner_text() and card.locator("img").count() == 0
@@ -2672,7 +2674,8 @@ def check_sync_screens(context, base, errors):
 
     # Records that vanish here are never removed from the other device without a yes.
     count = len(stored()["logs"])
-    page.evaluate("key => { const s = JSON.parse(localStorage.getItem(key)); s.logs = []; localStorage.setItem(key, JSON.stringify(s)); }", WORKOUT_KEY)
+    page.evaluate("key => { const s = JSON.parse(localStorage.getItem(key)); s.logs = []; localStorage.setItem(key, JSON.stringify(s));"
+                  " window.dispatchEvent(new Event('storage')); }", WORKOUT_KEY)
     sync_now()
     panel.get_by_text("missing on this device").wait_for()
     assert server.rows[json.dumps(list(key))]["value"] is not None
