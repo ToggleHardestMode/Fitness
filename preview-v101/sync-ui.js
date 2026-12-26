@@ -49,7 +49,10 @@ export function createSync({ config, onSaved, changed, message, confirm = global
     const joining = !info.connected;
     const error = await act(async () => {
       await login.signIn(email, password);
-      if (joining) await engine.connect();
+      if (joining) {
+        await engine.connect();
+        await refresh({ busy: true, error: null }); // The app must know at once that the first sync has not finished.
+      }
       await exchange();
     });
     if (error && !info.connected) await store.clear().catch(() => {});
