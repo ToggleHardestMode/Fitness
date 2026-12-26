@@ -11,6 +11,7 @@ import { findFeature } from './features.js';
 import { mountDuck, readDuck, saveDuck } from './finish-duck.js';
 import { readEmotions, saveEmotions } from './duck-emotions.js';
 import { mountRoam, readRoam, roamAllowed, saveRoam } from './roaming-duck.js';
+import { readViews, saveView } from './stats-charts.js';
 import { duckMood } from './finish-summary.js';
 import { finishFacts } from './finish-view.js';
 import { workoutProgress } from './home-view.js';
@@ -109,7 +110,7 @@ export function createActions({ render, today, isPTReview }) {
   let finishId = null, finishDate = null, finishOpenedAt = -Infinity, finishIsNew = false;
   let duck = null, duckChoice = readDuck(localStorage), roam = null, ducks = readRoam(localStorage), emotions = readEmotions(localStorage);
   let strengthJourneyIndex = 0;
-  let statsTab = 'muscles', statsSort = 'az'; // UI-only.
+  let statsTab = 'muscles', statsSort = 'az', statsViews = readViews(localStorage); // UI-only.
   let selectedWeekStart = null; // UI-only; null always follows the current week.
   let strengthViewMetric = 'load',
     strengthHistoryFilter = 'all';
@@ -458,7 +459,7 @@ export function createActions({ render, today, isPTReview }) {
         walkerDataUrl
       };
     }
-    if (page === 'stats') return { selectedWeekStart, statsTab, statsSort };
+    if (page === 'stats') return { selectedWeekStart, statsTab, statsSort, statsViews };
     if (page === 'train') return trainOptions();
     if (page === 'finish') return { finishId, finishDate, duck: duckChoice };
     if (page === 'plan') return { pendingWorkouts, pendingReturnStage, pendingV103, customizing };
@@ -723,6 +724,12 @@ export function createActions({ render, today, isPTReview }) {
         else statsSort = value;
         render();
         $(`[data-action="${act}"][data-value="${value}"]`)?.focus();
+        return;
+      }
+      if (act === 'stats-view') {
+        statsViews = saveView(localStorage, statsViews, button.dataset.tab, button.dataset.value);
+        render();
+        $('.st-view summary')?.focus();
         return;
       }
       if (['week-prev', 'week-next', 'week-current', 'week-latest'].includes(act)) {
