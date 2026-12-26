@@ -106,6 +106,16 @@ test('an empty, older or unreadable server never changes local records', () => {
     assert.throws(() => mergeSync(phone.state, phone.memory, [bad]), /cannot be read/);
 });
 
+test('a setting from the server can only be one of the two synced settings', () => {
+  const { phone } = pair({ logs: [set(1)] });
+  for (const key of ['logs', 'templates', 'reminder', 'version', 'symptomLogs']) for (const value of [{ key, value: [] }, null])
+    assert.throws(() => mergeSync(phone.state, phone.memory, [{ name: JSON.stringify(['setting', key]), kind: 'setting', value, version: 1 }]),
+      /cannot be read/, key);
+  const name = JSON.stringify(['setting', 'progressionStepKg']), item = { name, kind: 'setting', version: 1 };
+  assert.throws(() => mergeSync(phone.state, phone.memory, [{ ...item, value: { key: 'progressionStepKg' } }]), /cannot be read/);
+  assert.equal(mergeSync(phone.state, phone.memory, [{ ...item, value: { key: 'progressionStepKg', value: 2 } }]).state.progressionStepKg, 2);
+});
+
 test('a received record that breaks a rule is held with the reason, and the rest are saved', () => {
   const { server, phone, pc } = pair({}, (a, b) => {
     a.state = { ...a.state, exerciseClearances: [clearance('phone')], logs: [set(1)] };

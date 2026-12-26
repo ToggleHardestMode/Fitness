@@ -67,3 +67,11 @@ S3 and S4 run on a separate test address, because the preview address holds the 
 ## Next review trigger
 
 The end of S2, the end of the S5 trial, or any lost or duplicated record.
+
+## Amendment · 2026-12-27 · two merge rules, approved when this change is merged
+
+- **A received record that breaks a rule is held back by itself.** The owner sees it with the reason, and the other
+  records are saved. This replaces "If it fails, nothing is saved" for received records. What is saved must still pass
+  `validateBackup`, and the held record is tried again at the next sync.
+- **One missing workout is enough to stop and ask,** in addition to more than three missing records or all sets. The app
+  has no button that removes a workout.
