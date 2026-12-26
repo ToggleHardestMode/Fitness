@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>FitnessPilot · Compare two backups</title>
+<link rel="stylesheet" href="./encrypted-backup.css">
+<link rel="stylesheet" href="./compare-exports.css">
+</head>
+<body>
+<main class="vault">
+<p class="eyebrow">FITNESSPILOT PREVIEW · READ ONLY</p>
+<h1>Compare two backups</h1>
+<p>See whether your phone and PC hold the same workout records. Nothing is saved, changed or uploaded, and the files stay as they are.</p>
+<section>
+<h2>Choose the files</h2>
+<div class="pair">
+<div><label>Phone backup<input id="file-a" type="file" accept=".json,application/json"></label>
+<label>Passphrase, only if encrypted<input id="pass-a" type="password" autocomplete="off" maxlength="256"></label></div>
+<div><label>PC backup<input id="file-b" type="file" accept=".json,application/json"></label>
+<label>Passphrase, only if encrypted<input id="pass-b" type="password" autocomplete="off" maxlength="256"></label></div>
+</div>
+<button id="compare" type="button">Compare</button>
+<p>Use a full backup or an encrypted backup from Tools, or a rescue export. The Food Diary, reminders and display settings are not compared.</p>
+</section>
+<p id="vault-status" role="status" aria-live="polite">Choose two files.</p>
+<div id="report" tabindex="-1" aria-label="Comparison report" hidden></div>
+<p><a href="./">Back to FitnessPilot</a></p>
+</main>
+<script type="module" src="./compare-exports-ui.js"></script>
+</body>
+</html>

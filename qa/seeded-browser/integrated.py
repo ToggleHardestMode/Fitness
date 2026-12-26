@@ -1754,6 +1754,7 @@ def smoke(repo, chromium_binary=None, headed=False):
                     check_two_windows(effort, base, errors)
                     check_two_food_windows(effort, base, errors)
                     check_rescue_export(effort, base, errors)
+                    check_compare_exports(effort, base, errors)
                     check_iphone_fixes(effort, base, errors)
                     check_last_note(effort, base, errors)
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as roaming:
@@ -2251,6 +2252,54 @@ def check_rescue_export(context, base, errors):
     page.close()
 
 
+def check_compare_exports(context, base, errors):
+    """Two made-up backups are compared without a request, a write or any markup from the files."""
+    page = context.new_page()
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    phone = create_fixtures()[WORKOUT_KEY]
+    phone["templates"][0]["name"] = "Synthetic <img src=x> workout"
+    pc = json.loads(json.dumps(phone))
+    pc["logs"][0].update(id="pc-set", reps=9)
+    phone["logs"].append({**phone["logs"][0], "id": "phone-only", "set": 2})
+    pc["metrics"][0]["weight"] = 9999  # Damaged on purpose.
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    set_seed(page, create_fixtures())
+    page.reload(wait_until="domcontentloaded")
+    locked = page.evaluate("""async ([workout, secret]) => (await import('./encrypted-backup-core.js'))
+        .encryptBoth({ workout, food: { version: 1, entries: [] } }, secret)""", [phone, PASSPHRASE])
+    go(page, "tools")
+    page.get_by_role("link", name="Compare two backups").click()
+    page.wait_for_url(base + "/compare-exports.html")
+    page.wait_for_load_state("networkidle")
+    stored = lambda: page.evaluate("JSON.stringify(Object.entries(localStorage).sort())")
+    status, report, before, requests = page.locator("#vault-status"), page.locator("#report"), stored(), []
+    page.on("request", lambda request: requests.append(request.url))
+
+    def compare(a, b, secret=""):
+        upload_bytes(page, "#file-a", "phone.json", a.encode())
+        upload_bytes(page, "#file-b", "pc.json", b.encode())
+        page.locator("#pass-a").fill(secret)
+        page.locator("#compare").click()
+        page.locator("#compare:enabled").wait_for()
+        assert page.locator("#pass-a").input_value() == ""
+        return status.inner_text()
+
+    for file, secret in ((json.dumps(phone), ""), (locked, PASSPHRASE)):
+        assert compare(file, json.dumps(pc), secret) == "3 records to check, and 1 damaged. Nothing was saved or changed."
+        text = report.text_content()
+        assert "reps: phone 10, PC 9" in text and "Only on the phone (2)" in text and "Damaged records (1)" in text, text
+        assert "Synthetic <img src=x> workout" in text and report.locator("img").count() == 0
+    for width in (320, 390, 428):
+        page.set_viewport_size({"width": width, "height": 844})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+    assert "identical" in compare(json.dumps(phone), json.dumps(phone))
+    assert "passphrase" in compare(locked, json.dumps(pc)) and report.is_hidden()
+    assert "Wrong passphrase" in compare(locked, json.dumps(pc), "Synthetic wrong passphrase")
+    assert "not readable JSON" in compare("{", json.dumps(pc))
+    assert requests == [] and stored() == before, requests
+    page.close()
+
+
 def check_iphone_fixes(context, base, errors):
     """No field small enough to make an iPhone zoom, a real Home Screen icon, and a rest that survives a reload."""
     page = context.new_page()
@@ -2302,7 +2351,7 @@ def check_iphone_fixes(context, base, errors):
     page.locator("#fp-rest-stop").click()
     page.reload(wait_until="domcontentloaded")
     assert not clock.is_visible() and page.locator("#fp-rest-done").is_hidden()
-    for name in ("food-diary", "nutrition", "nutrition-cheatsheet", "encrypted-backup", "export", "qa"):
+    for name in ("food-diary", "nutrition", "nutrition-cheatsheet", "encrypted-backup", "compare-exports", "export", "qa"):
         page.goto(base + f"/{name}.html", wait_until="domcontentloaded")
         fields(name)
     page.close()
