@@ -4,7 +4,8 @@ export const VIEWS_KEY = 'fitnesspilot.preview.v101.ui.stats-views.v1';
 // The first view is the original design, and the one shown until another is chosen.
 export const STATS_VIEWS = {
   muscles:[['bars','Bars','One bar for each muscle'], ['blocks','Set blocks','One block for every set'], ['rings','Rings','One ring for each muscle'],
-    ['groups','Push, pull, legs','Upright bars in three groups'], ['table','Numbers only','A plain table']]
+    ['groups','Push, pull, legs','Upright bars in three groups'], ['body','Body map','Front and back, coloured by status'],
+    ['ducks','Duck race','Each duck walks to its flag'], ['table','Numbers only','A plain table']]
 };
 const listed = (tab, id) => STATS_VIEWS[tab].some(([known]) => known === id);
 export const viewOf = (tab, views) => listed(tab, views?.[tab]) ? views[tab] : STATS_VIEWS[tab][0][0];
@@ -88,4 +89,48 @@ const tableView = (rows, STATUS) => `<table class="st-table st-numbers"><thead><
     <td>${exact(r.actual.direct)}</td><td>${exact(r.actual.indirect)}</td><td><strong>${exact(r.actual.total)}</strong></td><td>${r.planned.total ? exact(r.planned.total) : '–'}</td>
     <td class="st-status ${r.status}">${mark(r.status, STATUS[r.status])}</td></tr>`).join('')}</tbody></table>${markKey(rows, STATUS)}`;
 
-export const MUSCLE_VIEWS = {blocks:blocksView, rings:ringsView, groups:groupsView, table:tableView};
+// Each muscle's place on the figure: centre (from the middle of the body), radii and tilt. Paths and boxes sit on the middle line.
+const BODY = {
+  Front:{'Side Delts':[40,58,6,11,-14], 'Front Delts':[26,55,7,9,0], Chest:[12,72,12,10,0], Biceps:[40,82,6,13,-8],
+    Core:'<rect x="54" y="88" width="22" height="42" rx="8"/>', Quads:[14,172,9,28,0]},
+  Back:{'Upper Back':'<path d="M49 48H81L74 78H56Z"/>', 'Rear Delts':[34,54,9,8,0], Lats:[16,98,9,17,14], Triceps:[40,82,6,13,-8],
+    Glutes:[13,142,12,11,0], Hamstrings:[14,180,9,22,0], Calves:[13,225,7,18,0]}
+};
+const LIMBS = [1, -1].map(side => `<g transform="translate(${65 * (1 - side)} 0) scale(${side} 1)">
+  <rect x="93" y="48" width="18" height="54" rx="9" transform="rotate(-8 102 50)"/><rect x="101" y="95" width="14" height="50" rx="7" transform="rotate(-8 108 97)"/>
+  <rect x="67" y="132" width="25" height="76" rx="12"/><rect x="69" y="198" width="19" height="68" rx="9"/></g>`).join('');
+const OUTLINE = `<g class="st-figure"><circle cx="65" cy="20" r="15"/><rect x="58" y="32" width="14" height="14"/>
+  <path d="M36 46Q65 38 94 46Q99 80 86 112L90 142H40L44 112Q31 80 36 46Z"/>${LIMBS}</g>`;
+// look(region) gives a class for the colour and words for people who can't see it.
+function bodyMap(look) {
+  const place = shape => typeof shape === 'string' ? shape : [-1, 1].map(side => {
+    const [x, y, rx, ry, tilt] = shape, cx = 65 + side * x;
+    return `<ellipse cx="${cx}" cy="${y}" rx="${rx}" ry="${ry}" transform="rotate(${side * tilt} ${cx} ${y})"/>`;
+  }).join('');
+  return '<div class="st-body">' + Object.entries(BODY).map(([side, parts]) => {
+    const words = Object.keys(parts).map(region => region + ' ' + look(region)[1].toLowerCase()).join(', ');
+    return `<figure><svg viewBox="0 0 130 272" role="img" aria-label="${side} of the body: ${words}">${OUTLINE}${Object.entries(parts).map(([region, shape]) =>
+      `<g class="st-part ${look(region)[0]}" data-part="${region}">${place(shape)}</g>`).join('')}</svg><figcaption>${side}</figcaption></figure>`;
+  }).join('') + '</div>';
+}
+const bodyView = (rows, STATUS) => bodyMap(region => {
+  const {status} = rows.find(r => r.region === region);
+  return [status, STATUS[status]];
+}) + `<ul class="st-list st-pairs">${rows.map(r => `<li data-muscle="${r.region}"><b class="st-status ${r.status}">${mark(r.status, STATUS[r.status])}</b>
+  <strong>${r.region}</strong><span>${count(r)}</span></li>`).join('')}</ul>${markKey(rows, STATUS)}`;
+
+// The duck stands at the sets done, and the flag a beak's length past the plan, so a duck past its flag did more than planned.
+const LANE = 120;
+function lane({planned, actual:{direct, indirect, total}}) {
+  const scale = Math.max(planned.total, total), at = n => scale ? round(n / scale * LANE) : 0;
+  const line = (from, size, name) => size ? `<rect class="${name}" x="${round(11 + at(from))}" y="25" width="${at(size)}" height="4"/>` : '';
+  const flag = planned.total ? `<path class="st-flag" transform="translate(${round(20 + at(planned.total))} 0)" d="M0 27V5L10 9L0 13"/>` : '';
+  return `<svg class="st-lane" viewBox="0 0 152 30" aria-hidden="true"><rect class="st-track" x="11" y="25" width="${LANE + 9}" height="4"/>
+    ${line(0, direct, 'st-direct')}${line(direct, indirect, 'st-assist')}${flag}<svg class="st-duck" x="${at(total)}" y="0" width="21" height="25" viewBox="0 0 21 25">
+    <image href="./duck/bigIdle.png" width="44" height="25"/></svg></svg>`;
+}
+const ducksView = (rows, STATUS) => `<p class="hint">Each duck walks to its flag, which marks your plan.</p>
+  <ul class="st-list">${rows.map(r => `<li class="st-row st-block-row" data-muscle="${r.region}"><strong>${r.region}</strong>${lane(r)}
+    <span>${count(r)}</span><b class="st-status ${r.status}">${mark(r.status, STATUS[r.status])}</b></li>`).join('')}</ul>${markKey(rows, STATUS)}`;
+
+export const MUSCLE_VIEWS = {blocks:blocksView, rings:ringsView, groups:groupsView, body:bodyView, ducks:ducksView, table:tableView};

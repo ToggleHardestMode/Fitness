@@ -53,7 +53,7 @@ function musclesTab(state, options, {nice, today}) {
     `<div><strong class="st-status ${key}">${tally(key)}</strong><span>${STATUS[key]}</span></div>`).join('')}</div>
     ${extra || off ? `<p class="hint">${[extra && extra + ' unscheduled', off && off + ' not scheduled'].filter(Boolean).join(' · ')}</p>` : ''}
     ${view === 'groups' ? '' : `<div class="st-sort" role="group" aria-label="Sort muscles">${sort('az','A–Z')}${sort('gaps','Gaps first')}</div>`}
-    ${view === 'table' ? '' : legend}${view === 'bars' ? `<ul class="st-list">${shown.map(muscleRow).join('')}</ul>` : MUSCLE_VIEWS[view](shown, STATUS)}
+    ${['table','body'].includes(view) ? '' : legend}${view === 'bars' ? `<ul class="st-list">${shown.map(muscleRow).join('')}</ul>` : MUSCLE_VIEWS[view](shown, STATUS)}
     ${reconciliation(reconcile)}
     ${week.excludedPlan ? `<p class="notice warn">${plural(week.excludedPlan, 'scheduled set')} without muscle details.
       Plan totals here are incomplete. Edited workouts lose their muscle details.</p>` : ''}
