@@ -1180,7 +1180,8 @@ export function createActions({ render, today, isPTReview }) {
       }
       if (act === 'confirm-csv') {
         if (!pendingWorkouts) throw Error('Choose a CSV first.');
-        const out = addWorkouts(state, notInstalled(state, pendingWorkouts));
+        const missing = notInstalled(state, pendingWorkouts), out = addWorkouts(state, missing);
+        out.skipped += pendingWorkouts.length - missing.length;
         pendingWorkouts = null;
         commit(out.state, `Imported ${out.added}; skipped ${out.skipped} identical template(s).`);
       }
