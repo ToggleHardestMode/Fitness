@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { emptyState } from '../preview-v101/core.js';
 import { addTaper } from '../preview-v101/v-taper.js';
 import { STATUS, muscleStatus, muscleWeek } from '../preview-v101/muscle-stats.js';
-import { MUSCLE_VIEWS, STATS_VIEWS, VIEWS_KEY, readViews, saveView } from '../preview-v101/stats-charts.js';
+import { MUSCLE_VIEWS, STATS_VIEWS, VIEWS_KEY, flowLinks, liftGroup, readViews, saveView } from '../preview-v101/stats-charts.js';
 import { statsView } from '../preview-v101/stats-view.js';
 
 const REGIONS = ['Biceps','Calves','Chest','Core','Front Delts','Glutes','Hamstrings','Lats','Quads','Rear Delts','Side Delts','Triceps','Upper Back'];
@@ -79,18 +79,63 @@ test('all views keep the notes, sorting and records; the original design is the 
 
 test('the chosen view is remembered apart from records, and bad values fall back', () => {
   const store = new Map(), storage = {getItem:k => store.get(k) ?? null, setItem:(k,v) => store.set(k,v)};
-  assert.deepEqual(readViews(storage), {muscles:'bars'});
+  assert.deepEqual(readViews(storage), {muscles:'bars', overlap:'bars'});
   const chosen = saveView(storage, readViews(storage), 'muscles', 'rings');
-  assert.deepEqual(chosen, {muscles:'rings'});
+  assert.deepEqual(chosen, {muscles:'rings', overlap:'bars'});
   assert.deepEqual(readViews(storage), chosen);
   assert.deepEqual([...store.keys()], [VIEWS_KEY]);
   for (const bad of ['', '{', 'null', '[]', '5', '{"muscles":"gone"}', '{"muscles":{}}']) {
     store.set(VIEWS_KEY, bad);
-    assert.deepEqual(readViews(storage), {muscles:'bars'}, bad);
+    assert.deepEqual(readViews(storage), {muscles:'bars', overlap:'bars'}, bad);
   }
   assert.throws(() => saveView(storage, chosen, 'muscles', 'gone'), /listed view/);
   assert.throws(() => saveView(storage, chosen, 'body', 'bars'), /listed view/);
   const full = {getItem() { throw Error('blocked'); }, setItem() { throw Error('full'); }};
-  assert.deepEqual(readViews(full), {muscles:'bars'});
+  assert.deepEqual(readViews(full), {muscles:'bars', overlap:'bars'});
   assert.throws(() => saveView(full, chosen, 'muscles', 'table'), /Nothing changed/);
+});
+
+test('every Overlap view shows the plan totals, limits and spacing, with safe names', () => {
+  const {state} = addTaper(emptyState());
+  for (const t of state.templates) state.assignments[t.day] = t.id;
+  const page = (view, s=state, muscle) => statsView(s, {statsTab:'overlap', statsViews:{overlap:view}, statsMuscle:muscle}, helpers);
+  const weekOf = s => muscleWeek(s, '2026-12-21', '2026-12-25').week;
+  const before = structuredClone(state), week = weekOf(state), {links} = flowLinks(week);
+  const into = (list, region) => list.filter(l => l.region === region).reduce((n,l) => n + l.sets, 0);
+  for (const region of REGIONS) assert.equal(into(links, region), week.planned[region].indirect, 'flow into ' + region);
+  assert.deepEqual(links.filter(l => l.region === 'Biceps').map(l => [l.lift, l.sets]).sort(), [['Pulldowns', 2], ['Rows', 4]]);
+  assert.equal(page(undefined), page('bars'));
+  for (const [id] of STATS_VIEWS.overlap) {
+    const html = page(id);
+    assert.doesNotMatch(html, /NaN|undefined|null|Infinity|style=/, id);
+    assert.match(text(html), /Lats 8 10 Upper Back 8 9 Rear Delts 8 9/);
+    assert.match(html, /No muscle is scheduled on consecutive days/);
+    assert.match(html, /Assists are estimates/);
+  }
+  assert.match(text(page('flow')), /Biceps gets 6 of its 8 weekly sets from other lifts: Rows 4, Pulldowns 2\./);
+  assert.match(text(page('flow', state, 'Triceps')), /Triceps gets 4 of its 6 weekly sets from other lifts: Chest presses 3, Shoulder press 1\./);
+  assert.match(text(page('flow', state, 'Calves')), /Biceps gets 6/, 'a muscle without help falls back');
+  const balance = pieces(page('balance')), body = pieces(page('body'));
+  for (const region of REGIONS) {
+    const {direct, indirect, total} = week.planned[region];
+    assert.ok(text(balance[region]).startsWith(`${direct} ${region} ${indirect}`), text(balance[region]));
+    const widths = ['st-direct','st-assist'].map(name => sum(balance[region], new RegExp(`class="${name}"[^>]*? width="([\\d.]+)"`, 'g')));
+    near(widths[0] / 100 * 8, direct, 'direct ' + region);
+    near(widths[1] / 100 * 8, indirect, 'borrowed ' + region);
+    assert.ok(text(body[region]).startsWith(`${region} ${indirect} of ${total}`), text(body[region]));
+    const share = indirect > direct ? 'most' : indirect === direct ? 'half' : 'direct';
+    assert.ok(page('body').includes(`st-part ${share}" data-part="${region}"`), region);
+  }
+  // Lifts the app doesn't group keep their own name, written safely; a lift without muscle details still gives the warning.
+  const own = structuredClone(state), names = own.templates[0].exercises;
+  const links2 = {planned:week.planned, balance:structuredClone(week.balance)};
+  links2.balance.Biceps.sources.find(s => !s.direct).name = '<b>Sled drag</b>';
+  assert.ok(flowLinks(links2).lifts.includes('<b>Sled drag</b>'));
+  assert.deepEqual(['Heel-elevated goblet squat [PT]','Partial slider hamstring curl [PT]','Incline DB press','Incline DB supinating curl','Leg press'].map(liftGroup),
+    ['Squats','Leg curls','Chest presses','Incline DB supinating curl','Leg press']);
+  names[0].name = 'My own lift';
+  assert.ok(weekOf(own).excludedPlan > 0);
+  for (const [id] of STATS_VIEWS.overlap) assert.match(page(id, own), /this page is incomplete/);
+  for (const [id] of STATS_VIEWS.overlap) assert.match(page(id, emptyState()), /No scheduled workouts with muscle details/);
+  assert.deepEqual(state, before);
 });

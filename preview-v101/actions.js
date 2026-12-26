@@ -110,7 +110,7 @@ export function createActions({ render, today, isPTReview }) {
   let finishId = null, finishDate = null, finishOpenedAt = -Infinity, finishIsNew = false;
   let duck = null, duckChoice = readDuck(localStorage), roam = null, ducks = readRoam(localStorage), emotions = readEmotions(localStorage);
   let strengthJourneyIndex = 0;
-  let statsTab = 'muscles', statsSort = 'az', statsViews = readViews(localStorage); // UI-only.
+  let statsTab = 'muscles', statsSort = 'az', statsViews = readViews(localStorage), statsMuscle = null; // UI-only.
   let selectedWeekStart = null; // UI-only; null always follows the current week.
   let strengthViewMetric = 'load',
     strengthHistoryFilter = 'all';
@@ -459,7 +459,7 @@ export function createActions({ render, today, isPTReview }) {
         walkerDataUrl
       };
     }
-    if (page === 'stats') return { selectedWeekStart, statsTab, statsSort, statsViews };
+    if (page === 'stats') return { selectedWeekStart, statsTab, statsSort, statsViews, statsMuscle };
     if (page === 'train') return trainOptions();
     if (page === 'finish') return { finishId, finishDate, duck: duckChoice };
     if (page === 'plan') return { pendingWorkouts, pendingReturnStage, pendingV103, customizing };
@@ -718,10 +718,11 @@ export function createActions({ render, today, isPTReview }) {
         goto('stats');
         return;
       }
-      if (act === 'stats-tab' || act === 'stats-sort') {
+      if (['stats-tab', 'stats-sort', 'stats-muscle'].includes(act)) {
         const value = button.dataset.value;
         if (act === 'stats-tab') statsTab = value;
-        else statsSort = value;
+        else if (act === 'stats-sort') statsSort = value;
+        else statsMuscle = value;
         render();
         $(`[data-action="${act}"][data-value="${value}"]`)?.focus();
         return;

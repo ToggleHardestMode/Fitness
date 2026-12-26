@@ -122,5 +122,10 @@ Tools. With emotions on, at most 12 ducks come out. Focus Mode, typing, logged s
 No workout or food record is read or written by them. Faces change only the duck's own eye, brow and beak,
 at its normal size, as the owner asked on 2026-12-26.
 
+**Stats views, asked for by the owner on 2026-12-26, approved when this change is merged:** a View button on Stats → Muscles
+and Stats → Overlap offers other drawings of the same counts. Bars stays the default. Duck race uses the existing duck,
+standing still, as a marker for sets done. One display setting, `fitnesspilot.preview.v101.ui.stats-views.v1`, holds the
+chosen view for each tab. It is not in backups. No workout or food record is read differently or written.
+
 The finish screen shows next targets only from `recommendNextExercise`, assuming a clear
 next-morning check and recovery of 4, and says so. The assumption is never saved.

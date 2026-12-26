@@ -1,11 +1,14 @@
 // Ways to look at the same Stats numbers. Drawing only: counting stays in muscle-stats.js and nothing here changes a record.
+import { esc } from './html.js';
 
 export const VIEWS_KEY = 'fitnesspilot.preview.v101.ui.stats-views.v1';
 // The first view is the original design, and the one shown until another is chosen.
 export const STATS_VIEWS = {
   muscles:[['bars','Bars','One bar for each muscle'], ['blocks','Set blocks','One block for every set'], ['rings','Rings','One ring for each muscle'],
     ['groups','Push, pull, legs','Upright bars in three groups'], ['body','Body map','Front and back, coloured by status'],
-    ['ducks','Duck race','Each duck walks to its flag'], ['table','Numbers only','A plain table']]
+    ['ducks','Duck race','Each duck walks to its flag'], ['table','Numbers only','A plain table']],
+  overlap:[['bars','Bars','Muscles that get half or more from other lifts'], ['flow','Flow','Which lifts help which muscles'],
+    ['balance','Direct or borrowed','Two-sided bars for every muscle'], ['body','Body map','Front and back, coloured by how much is borrowed']]
 };
 const listed = (tab, id) => STATS_VIEWS[tab].some(([known]) => known === id);
 export const viewOf = (tab, views) => listed(tab, views?.[tab]) ? views[tab] : STATS_VIEWS[tab][0][0];
@@ -50,7 +53,7 @@ function blocks({planned, actual:{direct, total}}) {
     `<rect class="st-empty" x="${k % 10 * 14 + .5}" y="${Math.floor(k / 10) * 14 + .5}" width="10" height="10" rx="2.5"/>` +
     part(k, 0, direct, 'st-direct') + part(k, direct, total, 'st-assist')).join('') + '</svg>';
 }
-const blocksView = (rows, STATUS) => `<p class="hint">One block is one set. Empty blocks are still to do.</p>
+const blocksView = (rows, STATUS) => `<p class="hint">One block is one set. Empty blocks are planned sets not done.</p>
   <ul class="st-list">${rows.map(r => `<li class="st-row st-block-row" data-muscle="${r.region}"><strong>${r.region}</strong>${blocks(r)}
     <span>${count(r)}</span><b class="st-status ${r.status}">${mark(r.status, STATUS[r.status])}</b></li>`).join('')}</ul>${markKey(rows, STATUS)}`;
 
@@ -134,3 +137,73 @@ const ducksView = (rows, STATUS) => `<p class="hint">Each duck walks to its flag
     <span>${count(r)}</span><b class="st-status ${r.status}">${mark(r.status, STATUS[r.status])}</b></li>`).join('')}</ul>${markKey(rows, STATUS)}`;
 
 export const MUSCLE_VIEWS = {blocks:blocksView, rings:ringsView, groups:groupsView, body:bodyView, ducks:ducksView, table:tableView};
+
+// Overlap: week.planned holds the totals, and week.balance names the lifts behind them.
+const FAMILIES = [[/\bcurl/i, /hamstring|leg|slider/i, 'Leg curls'], [/reverse fly/i, null, 'Reverse flys'], [/pulldown/i, null, 'Pulldowns'],
+  [/\brow\b/i, null, 'Rows'], [/squat/i, null, 'Squats'], [/shoulder press/i, null, 'Shoulder press'], [/press/i, /bench|incline|chest/i, 'Chest presses']];
+export const liftGroup = name => FAMILIES.find(([is, also]) => is.test(name) && (!also || also.test(name)))?.[2] ?? name;
+const FLOW_ORDER = ['Front Delts','Side Delts','Chest','Triceps','Biceps','Lats','Rear Delts','Upper Back','Core','Glutes','Quads','Hamstrings','Calves'];
+
+export function flowLinks(week) {
+  const muscles = FLOW_ORDER.filter(region => week.planned[region].indirect), links = new Map();
+  for (const [m, region] of muscles.entries()) for (const {name, direct, planned} of week.balance[region].sources) {
+    if (direct || !planned.length) continue;
+    const lift = liftGroup(name), key = lift + '|' + region;
+    if (!links.has(key)) links.set(key, {lift, region, m, sets:0});
+    links.get(key).sets += planned.reduce((n,p) => n + p.count, 0) / 2;
+  }
+  // Lifts sit level with the muscles they help, which keeps the bands from crossing.
+  const middle = lift => { const own = [...links.values()].filter(l => l.lift === lift); return own.reduce((n,l) => n + l.m * l.sets, 0) / own.reduce((n,l) => n + l.sets, 0); };
+  const lifts = [...new Set([...links.values()].map(l => l.lift))].sort((a,b) => middle(a) - middle(b) || a.localeCompare(b));
+  return {muscles, lifts, links:[...links.values()].map(l => ({...l, l:lifts.indexOf(l.lift)})).sort((a,b) => a.l - b.l || a.m - b.m)};
+}
+
+function flowView(week, chosen) {
+  const {muscles, lifts, links} = flowLinks(week);
+  if (!muscles.length) return '<h2>Where the extra sets come from</h2><p>No lift in your current plan helps another muscle.</p>';
+  const picked = muscles.includes(chosen) ? chosen : muscles.reduce((a,b) => week.planned[b].indirect > week.planned[a].indirect ? b : a);
+  const tall = 48 * Math.max(muscles.length, lifts.length), cellL = tall / lifts.length, cellR = tall / muscles.length;
+  const sent = lift => links.filter(l => l.lift === lift).reduce((n,l) => n + l.sets, 0);
+  const unit = Math.min(10, ...lifts.map(l => cellL * .9 / sent(l)), ...muscles.map(m => cellR * .9 / week.planned[m].indirect));
+  const left = lifts.map((l,i) => cellL * (i + .5) - sent(l) * unit / 2), right = muscles.map((m,i) => cellR * (i + .5) - week.planned[m].indirect * unit / 2);
+  const bands = links.map(({region, l, m, sets}) => {
+    const h = sets * unit, a = left[l], b = right[m];
+    left[l] += h; right[m] += h;
+    const [y1, y2, y3, y4] = [a, b, b + h, a + h].map(round);
+    return [region === picked, `<path class="${region === picked ? 'on' : ''}" d="M0 ${y1}C50 ${y1} 50 ${y2} 100 ${y2}V${y3}C50 ${y3} 50 ${y4} 0 ${y4}Z"/>`];
+  }).sort((a,b) => a[0] - b[0]).map(b => b[1]).join('');
+  const from = links.filter(l => l.region === picked).sort((a,b) => b.sets - a.sets), helps = new Set(from.map(l => l.lift));
+  return `<h2>Where the extra sets come from</h2><p class="hint">Tap a muscle to see the lifts that help it. Sets from other lifts count as half.</p>
+    <div class="st-flow"><ul class="st-list">${lifts.map(l => `<li class="${helps.has(l) ? 'on' : ''}"><span>${esc(l)}</span></li>`).join('')}</ul>
+      <div><svg viewBox="0 0 100 ${tall}" preserveAspectRatio="none" aria-hidden="true">${bands}</svg></div>
+      <ul class="st-list">${muscles.map(m => `<li data-muscle="${m}"><button type="button" data-action="stats-muscle" data-value="${m}" aria-pressed="${m === picked}">
+        <strong>${m}</strong><span>${exact(week.planned[m].indirect)} of ${exact(week.planned[m].total)}</span></button></li>`).join('')}</ul></div>
+    <p class="st-from"><strong>${picked}</strong> gets ${exact(week.planned[picked].indirect)} of its ${exact(week.planned[picked].total)} weekly sets from other lifts:
+      ${from.map(l => `${esc(l.lift)} ${exact(l.sets)}`).join(', ')}.</p>`;
+}
+
+const byBorrowed = planned => Object.entries(planned).map(([region, v]) => ({region, ...v})).filter(r => r.total)
+  .sort((a,b) => b.indirect * a.total - a.indirect * b.total || a.region.localeCompare(b.region));
+function balanceView(week) {
+  const rows = byBorrowed(week.planned), scale = Math.max(...rows.flatMap(r => [r.direct, r.indirect]));
+  const side = (n, name, x) => `<svg viewBox="0 0 100 14" preserveAspectRatio="none" aria-hidden="true">${n ?
+    `<rect class="${name}" x="${x(round(n / scale * 100))}" width="${round(n / scale * 100)}" height="14"/>` : ''}</svg>`;
+  return `<h2>Direct or borrowed?</h2><p class="hint">Weekly sets in your current plan. Sets from other lifts count as half.</p>
+    <div class="st-balance st-balance-head"><span>Trained directly</span><span>From other lifts</span></div>
+    <ul class="st-list">${rows.map(r => `<li class="st-balance" data-muscle="${r.region}"><b aria-label="${exact(r.direct)} direct">${exact(r.direct)}</b>${side(r.direct, 'st-direct', w => round(100 - w))}
+      <strong>${r.region}</strong>${side(r.indirect, 'st-assist', () => 0)}<b aria-label="${exact(r.indirect)} from other lifts">${exact(r.indirect)}</b></li>`).join('')}</ul>`;
+}
+
+const SHARES = [['most','Mostly from other lifts',r => r.indirect > r.direct], ['half','Half from other lifts',r => r.indirect === r.direct],
+  ['direct','Mostly or all trained directly',r => r.indirect < r.direct]];
+function borrowedBody(week) {
+  const rows = byBorrowed(week.planned);
+  return `<h2>Who gets help from other lifts</h2><p class="hint">Weekly sets in your current plan. Sets from other lifts count as half.</p>${bodyMap(region => {
+    const r = rows.find(row => row.region === region);
+    return r ? [SHARES.find(s => s[2](r))[0], `${exact(r.indirect)} of ${exact(r.total)} sets from other lifts`] : ['off', 'not in your plan'];
+  })}${SHARES.map(([id, title, is]) => [id, title, rows.filter(is)]).filter(s => s[2].length).map(([id, title, own]) =>
+    `<h3 class="st-share ${id}">${title}</h3><ul class="st-list st-pairs">${own.map(r => `<li data-muscle="${r.region}"><strong>${r.region}</strong>
+      <span><strong>${exact(r.indirect)}</strong> of ${exact(r.total)}</span></li>`).join('')}</ul>`).join('')}`;
+}
+
+export const OVERLAP_VIEWS = {flow:flowView, balance:balanceView, body:borrowedBody};
