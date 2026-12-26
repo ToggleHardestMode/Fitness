@@ -1,0 +1,90 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { emptyState } from '../preview-v101/core.js';
+import { addTaper } from '../preview-v101/v-taper.js';
+import { STATUS, muscleStatus, muscleWeek } from '../preview-v101/muscle-stats.js';
+import { MUSCLE_VIEWS, STATS_VIEWS, VIEWS_KEY, readViews, saveView } from '../preview-v101/stats-charts.js';
+import { statsView } from '../preview-v101/stats-view.js';
+
+const REGIONS = ['Biceps','Calves','Chest','Core','Front Delts','Glutes','Hamstrings','Lats','Quads','Rear Delts','Side Delts','Triceps','Upper Back'];
+const work = (direct, indirect) => ({direct, indirect, total:direct + indirect});
+const entry = (region, planned, actual, closed=false) => ({region, planned, actual, status:muscleStatus(planned, actual, closed)});
+const near = (a, b, message) => assert.ok(Math.abs(a - b) < .06, `${message}: ${a} is not ${b}`);
+const sum = (html, pattern) => [...html.matchAll(pattern)].reduce((n,m) => n + Number(m[1]), 0);
+const pieces = html => Object.fromEntries(html.split(/(?=<(?:li|tr)[^>]* data-muscle=")/).slice(1).map(p => [p.match(/data-muscle="([^"]+)"/)[1], p]));
+const text = html => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const helpers = {shellHeading:() => '', nice:d => d, today:() => '2026-12-25'};
+
+test('every shape is drawn to the counted sets, with halves, extra work and 25-set weeks', () => {
+  let seed = 11;
+  const next = n => { seed = seed * 48271 % 2147483647; return seed % n; };
+  const seen = new Set();
+  for (let run=0; run<80; run++) {
+    const rows = REGIONS.map(region => entry(region, next(6) ? work(next(16), next(18) / 2) : work(0,0), next(5) ? work(next(16), next(18) / 2) : work(0,0), next(2) === 0));
+    const drawn = Object.fromEntries(Object.entries(MUSCLE_VIEWS).map(([id, view]) => [id, view(rows, STATUS)]));
+    const unit = 80 / Math.max(8, ...rows.map(r => Math.max(r.planned.total, r.actual.total)));
+    for (const [id, html] of Object.entries(drawn)) {
+      assert.doesNotMatch(html, /NaN|undefined|null|Infinity|style=/, id);
+      assert.deepEqual(Object.keys(pieces(html)).sort(), REGIONS, id);
+    }
+    for (const {region, planned, actual, status} of rows) {
+      seen.add(status);
+      const scale = Math.max(planned.total, actual.total), p = id => pieces(drawn[id])[region];
+      for (const [name, value] of [['st-direct', actual.direct], ['st-assist', actual.indirect]]) {
+        near(sum(p('blocks'), new RegExp(`class="${name}"[^>]*? width="([\\d.]+)"`, 'g')) / 11, value, 'blocks ' + region);
+        near(sum(p('groups'), new RegExp(`class="${name}"[^>]*? height="([\\d.]+)"`, 'g')) / unit, value, 'columns ' + region);
+        near(sum(p('rings'), new RegExp(`class="${name}"[^>]*?dasharray="([\\d.]+)`, 'g')) / 100 * scale, value, 'ring ' + region);
+      }
+      assert.equal((p('blocks').match(/st-empty/g) || []).length, Math.ceil(scale));
+      const total = actual.total + (planned.total ? ' of ' + planned.total : '');
+      for (const id of ['blocks','rings','groups']) assert.ok(text(p(id)).includes(total), id + ' ' + text(p(id)));
+      assert.ok(text(p('table')).startsWith([region, actual.direct, actual.indirect, actual.total, planned.total || '–'].join(' ')));
+      for (const id of Object.keys(MUSCLE_VIEWS)) assert.ok(p(id).includes(`st-status ${status}`) && p(id).includes(STATUS[status]), id + ' names the status');
+    }
+  }
+  assert.deepEqual([...seen].sort(), Object.keys(STATUS).sort());
+});
+
+test('all views keep the notes, sorting and records; the original design is the default', () => {
+  const {state} = addTaper(emptyState());
+  for (const t of state.templates) state.assignments[t.day] = t.id;
+  const t = state.templates[0];
+  state.logs = [{id:'a', date:'2026-12-21', templateId:t.id, exerciseIndex:0, set:1, kg:20, reps:10, rpe:8, rest:90}];
+  const before = structuredClone(state), page = (view, sort='az', s=state) =>
+    statsView(s, {statsTab:'muscles', statsSort:sort, selectedWeekStart:null, statsViews:view && {muscles:view}}, helpers);
+  assert.equal(page(undefined), page('bars'));
+  assert.equal(page('nonsense'), page('bars'));
+  assert.match(page('bars'), /class="st-bar"/);
+  for (const [id] of STATS_VIEWS.muscles) {
+    const html = page(id);
+    assert.match(html, new RegExp(`data-value="${id}" aria-pressed="true"`));
+    assert.match(html, /1 set saved this week · 1 counted here/);
+    assert.match(html, /How this is counted/);
+    assert.equal(html.includes('data-action="stats-sort"'), id !== 'groups', 'groups have a fixed order');
+    assert.doesNotMatch(page(id, 'az', emptyState()), /NaN|undefined|null|Infinity/);
+    if (id !== 'groups') {
+      const first = sort => page(id, sort).match(/data-muscle="([^"]+)"/)[1];
+      const gap = muscleWeek(state, '2026-12-21', '2026-12-25').rows.find(r => r.status === 'none').region;
+      assert.deepEqual([first('az'), first('gaps')], ['Biceps', gap]);
+    }
+  }
+  assert.deepEqual(state, before);
+});
+
+test('the chosen view is remembered apart from records, and bad values fall back', () => {
+  const store = new Map(), storage = {getItem:k => store.get(k) ?? null, setItem:(k,v) => store.set(k,v)};
+  assert.deepEqual(readViews(storage), {muscles:'bars'});
+  const chosen = saveView(storage, readViews(storage), 'muscles', 'rings');
+  assert.deepEqual(chosen, {muscles:'rings'});
+  assert.deepEqual(readViews(storage), chosen);
+  assert.deepEqual([...store.keys()], [VIEWS_KEY]);
+  for (const bad of ['', '{', 'null', '[]', '5', '{"muscles":"gone"}', '{"muscles":{}}']) {
+    store.set(VIEWS_KEY, bad);
+    assert.deepEqual(readViews(storage), {muscles:'bars'}, bad);
+  }
+  assert.throws(() => saveView(storage, chosen, 'muscles', 'gone'), /listed view/);
+  assert.throws(() => saveView(storage, chosen, 'body', 'bars'), /listed view/);
+  const full = {getItem() { throw Error('blocked'); }, setItem() { throw Error('full'); }};
+  assert.deepEqual(readViews(full), {muscles:'bars'});
+  assert.throws(() => saveView(full, chosen, 'muscles', 'table'), /Nothing changed/);
+});

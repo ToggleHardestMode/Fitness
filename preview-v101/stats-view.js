@@ -1,4 +1,5 @@
 import { esc } from './html.js';
+import { MUSCLE_VIEWS, viewOf, viewPicker } from './stats-charts.js';
 import { mondayOf } from './week-window.js';
 import { STATUS, bodyTrend, changeText, lifetimeLifts, liftTrends, longDate, muscleWeek, overlapSummary } from './muscle-stats.js';
 
@@ -43,15 +44,17 @@ function musclesTab(state, options, {nice, today}) {
   const gap = closed ? 'missed' : 'none', extra = tally('extra'), off = tally('off');
   const sort = (id, label) => `<button type="button" class="btn secondary small-btn" data-action="stats-sort" data-value="${id}"
     aria-pressed="${options.statsSort === id}">${label}</button>`;
-  return `<div class="st-week"><button type="button" class="btn secondary small-btn" data-action="week-prev" aria-label="Previous week">←</button>
+  const view = viewOf('muscles', options.statsViews);
+  return `${viewPicker('muscles', view)}<div class="st-week"><button type="button" class="btn secondary small-btn" data-action="week-prev" aria-label="Previous week">←</button>
     <strong>${nice(monday)} – ${nice(week.dates[6])}</strong>
     <button type="button" class="btn secondary small-btn" data-action="week-next" aria-label="Next week">→</button></div>
   ${monday === mondayOf(today()) ? '' : '<button type="button" class="btn ghost small-btn" data-action="week-current">Current week</button>'}
   <section class="card st-card"><div class="st-tally">${['covered','started',gap].map(key =>
     `<div><strong class="st-status ${key}">${tally(key)}</strong><span>${STATUS[key]}</span></div>`).join('')}</div>
     ${extra || off ? `<p class="hint">${[extra && extra + ' unscheduled', off && off + ' not scheduled'].filter(Boolean).join(' · ')}</p>` : ''}
-    <div class="st-sort" role="group" aria-label="Sort muscles">${sort('az','A–Z')}${sort('gaps','Gaps first')}</div>
-    ${legend}<ul class="st-list">${shown.map(muscleRow).join('')}</ul>${reconciliation(reconcile)}
+    ${view === 'groups' ? '' : `<div class="st-sort" role="group" aria-label="Sort muscles">${sort('az','A–Z')}${sort('gaps','Gaps first')}</div>`}
+    ${view === 'table' ? '' : legend}${view === 'bars' ? `<ul class="st-list">${shown.map(muscleRow).join('')}</ul>` : MUSCLE_VIEWS[view](shown, STATUS)}
+    ${reconciliation(reconcile)}
     ${week.excludedPlan ? `<p class="notice warn">${plural(week.excludedPlan, 'scheduled set')} without muscle details.
       Plan totals here are incomplete. Edited workouts lose their muscle details.</p>` : ''}
     <details><summary>How this is counted</summary><p class="hint">Each saved working set counts once for the muscle it trains

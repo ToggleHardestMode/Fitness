@@ -612,6 +612,7 @@ def check_stats(context, base, errors):
               small: [...document.querySelectorAll('#main button, #main summary')].filter(b => b.offsetParent && b.offsetHeight < 44).length})""")
             assert layout == {"wide": False, "small": 0}, (width, tab, layout)
     assert page.evaluate("() => JSON.stringify({...localStorage})") == before
+    check_stats_views(page, before)
     # A waist reading always lands on today, even when Train last showed another date.
     go(page, "train")
     page.locator("#active-date").fill("2026-10-27")
@@ -628,6 +629,36 @@ def check_stats(context, base, errors):
     go(page, "stats")
     assert "81.5 cm" in page.locator("[data-body='waist']").inner_text()
     page.close()
+
+
+def check_stats_views(page, before):
+    """Every view shows the same totals, is remembered after a reload and leaves the records alone."""
+    records = json.loads(before)
+    page.locator("[data-action='stats-tab'][data-value='muscles']").click()
+    names = page.locator("[data-action='stats-view']").evaluate_all("all => all.map(b => b.dataset.value)")
+    assert names[0] == "bars" and len(names) > 1, names
+    for name in [*names[1:], "bars"]:
+        page.locator(".st-view summary").focus()
+        page.keyboard.press("Enter")
+        choice = page.locator(f"[data-action='stats-view'][data-value='{name}']")
+        choice.focus()
+        page.keyboard.press("Enter")
+        assert page.evaluate("() => document.activeElement.matches('.st-view summary') && !document.querySelector('.st-view').open"), name
+        page.reload(wait_until="domcontentloaded")
+        go(page, "stats")
+        assert page.locator(f"[data-value='{name}'][aria-pressed='true']").count() == 1, name
+        for muscle, done, goal in (("Biceps", 8, 8), ("Quads", 4, 6), ("Hamstrings", 0, 2), ("Side Delts", 5, 5)):
+            text = " ".join(page.locator(f"[data-muscle='{muscle}']").inner_text().split())
+            assert (f"{done} {goal}" if name == "table" else f"{done} of {goal}") in text, (name, text)
+        for width in (320, 390, 428):
+            page.set_viewport_size({"width": width, "height": 844})
+            layout = page.evaluate("""() => ({wide: document.documentElement.scrollWidth > innerWidth,
+              cut: [...document.querySelectorAll('.st-card *')].filter(e => !e.children.length && e.clientWidth && e.scrollWidth > e.clientWidth + 1).length,
+              small: [...document.querySelectorAll('#main button, #main summary')].filter(b => b.offsetParent && b.offsetHeight < 44).length})""")
+            assert layout == {"wide": False, "cut": 0, "small": 0}, (name, width, layout)
+        stored = json.loads(page.evaluate("() => JSON.stringify({...localStorage})"))
+        stored.pop("fitnesspilot.preview.v101.ui.stats-views.v1")
+        assert stored == records, name
 
 
 def check_keep_awake(context, base, errors):
@@ -1600,6 +1631,7 @@ def smoke(repo, chromium_binary=None, headed=False):
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as stats:
                     check_stats(stats, base, errors)
                     findings.append("Stats totals match a hand-checked V-taper week at three phone widths without changing storage.")
+                    findings.append("Every Stats view shows the same totals, works by keyboard, survives a reload and leaves records alone.")
                     findings.append("All reps-left choices update only the draft. Unsure and exact half-step RPE survive save and reload.")
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as batch_csv:
                     check_batch_csv(batch_csv, base, errors)

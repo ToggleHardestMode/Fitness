@@ -2692,6 +2692,7 @@ html:has(#sets-form) {
 .st-tally { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; }
 .st-tally strong { display: block; font-size: 26px; }
 .st-tally span { font-size: 13px; }
+.st-tally + .st-key { margin-top: 14px; }
 .st-sort { display: flex; gap: 8px; margin: 12px 0; }
 .st-key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; }
 .st-key span::before { content: ''; display: inline-block; width: 12px; height: 10px; margin-right: 6px; border-radius: 3px; background: currentColor; }
@@ -2721,6 +2722,50 @@ html:has(#sets-form) {
 .st-chart .st-axis { fill: var(--muted); font-size: 11px; }
 @media(max-width:360px) { .bottom-tabs .tab { flex: 1; min-width: 0; padding-inline: 2px; } }
 .st-report { width: 100%; margin-top: 16px; }
+.st-view { position: relative; margin: 12px 0; }
+.st-view summary { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px; border: 1px solid var(--line); border-radius: 14px; cursor: pointer; list-style: none; }
+.st-view summary::-webkit-details-marker { display: none; }
+.st-view summary::after { content: ''; width: 8px; height: 8px; margin: -4px 4px 0 auto; border: solid #f0d49b; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.st-view[open] summary::after { margin-top: 4px; transform: rotate(225deg); }
+.st-view summary span { color: var(--muted); }
+.st-view > div { position: absolute; z-index: 5; inset: calc(100% + 6px) 0 auto; padding: 6px; border: 1px solid #5a5d78; border-radius: 16px; background: #292d43; box-shadow: 0 12px 32px #0008; }
+.st-view button { display: block; width: 100%; min-height: 50px; padding: 6px 12px; border: 0; border-radius: 11px; background: none; color: var(--text); font: inherit; font-size: 15px; text-align: left; }
+.st-view button[aria-pressed="true"] { background: #34466f; }
+.st-view button small { display: block; font-size: 12px; color: #d9d4e0; }
+.st-view summary:focus-visible, .st-view button:focus-visible { outline: 3px solid var(--fp39-focus); outline-offset: 2px; }
+.st-mark { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
+.st-marks { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 12px 0; }
+.st-marks .st-status { display: flex; align-items: center; gap: 5px; }
+svg .st-direct { fill: #e6c587; }
+svg .st-assist { fill: #5d8fd6; }
+.st-blocks { width: 100%; }
+.st-blocks .st-empty { fill: none; stroke: #777b99; }
+.st-block-row { display: grid; grid-template-columns: minmax(0, 82px) minmax(0, 150px) 1fr 16px; align-items: center; gap: 8px; min-height: 42px; padding: 6px 0; font-size: 13px; }
+.st-block-row > span { text-align: right; white-space: nowrap; }
+.st-rings { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 16px 6px; margin: 14px 0; }
+.st-rings li { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 13px; text-align: center; }
+.st-rings li > div { display: grid; place-items: center; width: 72px; margin-bottom: 3px; }
+.st-rings li > div > * { grid-area: 1 / 1; }
+.st-rings li > div > svg { width: 100%; fill: none; stroke: #34364b; stroke-width: 7; transform: rotate(-90deg); }
+.st-rings svg .st-direct { fill: none; stroke: #e6c587; }
+.st-rings svg .st-assist { fill: none; stroke: #5d8fd6; }
+.st-rings li > div > span { font-size: 12px; line-height: 1.1; }
+.st-rings li > div > span strong { display: block; font-size: 19px; }
+.st-rings .st-status { display: flex; align-items: center; gap: 3px; }
+.st-group { padding: 14px 0; border-top: 1px solid var(--line); }
+.st-group h3 { flex: 1; margin: 0; font-size: 16px; }
+.st-group .st-line span { font-size: 13px; }
+.st-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(60px, 1fr)); gap: 10px 0; margin-top: 10px; }
+.st-columns li { display: flex; flex-direction: column; align-items: center; font-size: 12px; text-align: center; }
+.st-columns li > strong { width: 100%; padding-top: 5px; border-top: 1px solid #5a5d78; font-size: 11px; }
+.st-columns li > svg { width: 26px; height: 80px; }
+.st-columns span span { display: inline-block; white-space: nowrap; }
+.st-columns .st-track { fill: #34364b; }
+.st-columns path:not(.st-mark path) { fill: none; stroke: #fff; stroke-width: 2; }
+.st-numbers { font-size: 13px; }
+.st-numbers thead th { font-size: 12px; vertical-align: bottom; }
+.st-numbers :is(th, td):not(:first-child) { padding-left: 8px; }
+.st-numbers .st-status { text-align: right; }
 .hm-today h2 { margin: 2px 0; font-size: 23px; }
 .hm-today p { margin: 4px 0; }
 .hm-today .btn { min-height: 44px; }
