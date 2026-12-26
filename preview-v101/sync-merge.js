@@ -77,6 +77,9 @@ function applyRecords(state, changes) {
   return next;
 }
 
+// One record put into a state, or taken out with null. For showing it on screen; nothing is checked.
+export const withRecord = (state, name, kind, value) => applyRecords(state, [[name, { kind, value }]]);
+
 // Received records go in together. If the result breaks a rule, only the records that cause it are left out.
 function receive(state, entries) {
   const refused = new Map();
@@ -124,7 +127,7 @@ export function mergeSync(state, memory, pulled = [], { confirmed = [] } = {}) {
 
   // A damaged or reset store must not empty the other device.
   const missing = [...synced].filter(([name, e]) => e.value !== null && !local.has(name) && server(name).value !== null &&
-    !memory.held.has(name)).map(([name, { kind }]) => ({ name, kind }));
+    !memory.held.has(name)).map(([name, { kind, value }]) => ({ name, kind, value }));
   const noSets = missing.some(m => m.kind === 'set') && ![...local.values()].some(r => r.kind === 'set');
   if ((missing.length > 3 || noSets || missing.some(m => m.kind === 'workout')) && !missing.every(m => confirmed.includes(m.name)))
     return { stopped: missing };

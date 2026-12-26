@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import test, { before } from 'node:test';
 import { splitRecords } from '../../preview-v101/sync-merge.js';
+import { syncLogin } from '../../preview-v101/sync-login.js';
 import { syncServer } from '../../preview-v101/sync-server.js';
 import { clearance, equal, set, start, symptom, workout } from '../../tests/support/sync-devices.mjs';
 import { Killed, device } from '../../tests/support/sync-engine.mjs';
@@ -220,6 +221,24 @@ test('the engine explains a second account, a signed-out session and a replaced 
   await assert.rejects(d.engine.sync(), { code: 'outdated' });
   await sql('update public.sync_state set format = 1');
   assert.equal(JSON.stringify(d.state), before);
+});
+
+test('the app signs in, renews its login, syncs with it and signs out', async () => {
+  let time = Date.now();
+  const store = { kept: null, login: async () => store.kept, saveLogin: async login => { store.kept = login; } };
+  const login = syncLogin({ url: API_URL, key: PUBLISHABLE_KEY, store, now: () => time });
+  await assert.rejects(login.signIn(owner.email, 'wrong'), { code: 'signin' });
+  await assert.rejects(login.signIn('nobody@example.test', password), { code: 'signin' });
+  assert.equal(await login.token(), null);
+  await login.signIn(owner.email, password);
+  const first = store.kept, server = syncServer({ url: API_URL, key: PUBLISHABLE_KEY, token: login.token });
+  assert.equal((await server.state()).copy, copy);
+  time = first.until;
+  await server.state();
+  assert.notEqual(store.kept.refresh, first.refresh);
+  await login.signOut();
+  time = store.kept.until;
+  await assert.rejects(server.state(), { code: 'signin' });
 });
 
 test('five years of sets upload and download', async () => {
