@@ -2673,6 +2673,9 @@ def check_sync_screens(context, base, errors):
         s.symptomLogs = [...(s.symptomLogs ?? []), entry]; localStorage.setItem(key, JSON.stringify(s)); window.dispatchEvent(new Event('storage')); }""", [WORKOUT_KEY, entry])
     server.other_device("symptom", {**entry, "severity": 4}, "2001-01-02", "after", None, None)
     go(page, "train")
+    page.locator("#active-workout").select_option(log["templateId"])  # The schedule may have none today.
+    page.locator("#strength-target").wait_for()
+    assert page.locator(".sync-note").count() == 0
     page.locator("#metrics-form [name=weight]").fill("84")
     page.evaluate("window.dispatchEvent(new Event('online'))")
     page.locator("#strength-target .sync-note", has_text="disagree about a symptom entry").wait_for()
