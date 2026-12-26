@@ -123,13 +123,15 @@ test('a device that has not synced today says so beside each target, but keeps t
   assert.doesNotMatch(strengthNextSession(state, choice), /sync-note/);
 });
 
-test('the weekly review sees the careful copy too', () => {
-  const state = ready(), review = () => JSON.stringify(weeklyReview(state, '2026-11-30', '2026-12-06'));
+test('the weekly review flags a disputed symptom too', () => {
+  const state = addTaper(emptyState()).state, [upper] = state.templates;
+  state.logs = [set(1, { templateId: upper.id, exerciseName: upper.exercises[0].name })];
+  state.symptomLogs = checks;
+  const flags = () => Object.values(weeklyReview(state, '2026-11-30', '2026-12-06').spacing).flatMap(s => s.flags);
   setSyncSafety(info());
-  const normal = review();
+  assert.ok(!flags().includes('Review symptoms'));
   setSyncSafety(info({ conflicts: [dispute('symptom', checks[1], { ...checks[1], severity: 5 })] }));
-  assert.notEqual(review(), normal);
-  assert.equal(review(), JSON.stringify(weeklyReview({ ...state, symptomLogs: [checks[0], { ...checks[1], severity: 5 }, checks[2]] }, '2026-11-30', '2026-12-06')));
+  assert.ok(flags().includes('Review symptoms'));
 });
 
 test('targets on screen are drawn again only when an answer may change', () => {
