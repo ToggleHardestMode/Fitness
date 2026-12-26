@@ -53,7 +53,7 @@ function blocks({planned, actual:{direct, total}}) {
     `<rect class="st-empty" x="${k % 10 * 14 + .5}" y="${Math.floor(k / 10) * 14 + .5}" width="10" height="10" rx="2.5"/>` +
     part(k, 0, direct, 'st-direct') + part(k, direct, total, 'st-assist')).join('') + '</svg>';
 }
-const blocksView = (rows, STATUS) => `<p class="hint">One block is one set. Empty blocks are still to do.</p>
+const blocksView = (rows, STATUS) => `<p class="hint">One block is one set. Empty blocks are planned sets not done.</p>
   <ul class="st-list">${rows.map(r => `<li class="st-row st-block-row" data-muscle="${r.region}"><strong>${r.region}</strong>${blocks(r)}
     <span>${count(r)}</span><b class="st-status ${r.status}">${mark(r.status, STATUS[r.status])}</b></li>`).join('')}</ul>${markKey(rows, STATUS)}`;
 
