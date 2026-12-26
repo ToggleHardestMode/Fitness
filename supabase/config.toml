@@ -1,0 +1,20 @@
+# Local test server for the optional sync (step S3). Nothing here creates or changes an online project.
+# An online project must be given the same sign-up settings by hand before it is used.
+project_id = "fitnesspilot-sync-test"
+
+[api]
+port = 54391
+schemas = ["public"]
+extra_search_path = ["public"]
+max_rows = 1000
+
+[db]
+port = 54392
+shadow_port = 54390
+
+[auth]
+site_url = "http://127.0.0.1:54399"
+# No new accounts. Email sign-in itself stays on, or the owner could not sign in either.
+enable_signup = false
+enable_anonymous_sign_ins = false
+minimum_password_length = 16
