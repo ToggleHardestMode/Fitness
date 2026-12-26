@@ -102,7 +102,8 @@ function checkPulled(item, known) {
   try {
     const [named, key] = JSON.parse(name);
     fits = ORDER.includes(kind) && named === kind && (value === null || nameOf(kind, value) === name) &&
-      (kind !== 'setting' || SETTINGS.includes(key)) && (value === null || !!LISTS[kind] || value.value !== undefined);
+      (kind !== 'setting' || SETTINGS.includes(key)) &&
+      (!!LISTS[kind] || (typeof key === 'string' && name === JSON.stringify([kind, key]) && (value === null || value.value !== undefined)));
   } catch { /* Not readable. */ }
   if (!fits || !Number.isInteger(version) || version < 1) throw Error('A record from the server cannot be read. Nothing was changed.');
   if (version < known.version || (version === known.version && !same(kind, value, known.value)))

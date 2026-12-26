@@ -116,6 +116,15 @@ test('a setting from the server can only be one of the two synced settings', () 
   assert.equal(mergeSync(phone.state, phone.memory, [{ ...item, value: { key: 'progressionStepKg', value: 2 } }]).state.progressionStepKg, 2);
 });
 
+test('a record from the server has exactly one name, so it cannot change another record', () => {
+  const { phone } = pair({ assignments: { 0: 'w1' }, activeSets: { 'w1|0': 2 } });
+  for (const [kind, key, value] of [['schedule', 0, null], ['schedule', 0, { key: 0, value: null }], ['schedule', ['0'], null],
+    ['active', ['w1|0'], null]])
+    assert.throws(() => mergeSync(phone.state, phone.memory, [{ name: JSON.stringify([kind, key]), kind, value, version: 1 }]), /cannot be read/);
+  for (const name of ['["schedule","0","x"]', '["schedule", "0"]', '["active","w1|0","x"]'])
+    assert.throws(() => mergeSync(phone.state, phone.memory, [{ name, kind: JSON.parse(name)[0], value: null, version: 1 }]), /cannot be read/);
+});
+
 test('a received record that breaks a rule is held with the reason, and the rest are saved', () => {
   const { server, phone, pc } = pair({}, (a, b) => {
     a.state = { ...a.state, exerciseClearances: [clearance('phone')], logs: [set(1)] };
