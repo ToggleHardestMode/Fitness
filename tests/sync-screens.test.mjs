@@ -4,6 +4,7 @@ import test from 'node:test';
 import { SYNC_SERVER } from '../preview-v101/sync-config.js';
 import { syncLogin } from '../preview-v101/sync-login.js';
 import { describe, syncPanel, syncTime } from '../preview-v101/sync-view.js';
+import { createSync } from '../preview-v101/sync-ui.js';
 import { set, start, symptom, workout } from './support/sync-devices.mjs';
 
 const read = name => readFileSync(new URL('../preview-v101/' + name, import.meta.url), 'utf8');
@@ -102,4 +103,36 @@ test('sign-in keeps no password, renews early, and explains each failure', async
   await assert.rejects(login.signIn('a', 'b'), { code: 'offline' });
   await login.signOut();
   assert.equal(kept.access, 'a2', 'a failed sign-in keeps the earlier login');
+});
+
+test('while a device joins, the app is told at once that its first sync is not finished', async t => {
+  const page = { addEventListener() {}, hidden: false }, had = [globalThis.document, globalThis.window];
+  let submit;
+  globalThis.window = page;
+  globalThis.document = { ...page, addEventListener: (type, run) => { if (type === 'submit') submit = run; } };
+  t.after(() => { [globalThis.document, globalThis.window] = had; });
+  let saved = null, login = null, release;
+  const held = new Promise(resolve => { release = resolve; });
+  const store = { load: async () => saved, save: async (_, next) => { saved = next; }, clear: async () => { saved = login = null; },
+    login: async () => login, saveLogin: async next => { login = next; } };
+  const json = data => new Response(JSON.stringify(data));
+  const fetch = async url => {
+    if (url.includes('/auth/')) return json({ access_token: 'a', refresh_token: 'r', expires_in: 3600 });
+    if (url.includes('sync_state')) return json([{ copy_id: 'copy', format: 1, change: 0 }]);
+    await held;
+    return url.includes('save_records') ? json({ results: [], change: 0 }) : json([]);
+  };
+  const seen = [], wait = async done => { for (let i = 0; i < 200 && !done(); i++) await new Promise(r => setTimeout(r, 5)); assert.ok(done()); };
+  const sync = createSync({ config: { url: 'https://sync.example.test', key: 'public' }, onSaved() {}, message() {}, store, fetch,
+    changed: () => seen.push(sync.info), storage: { getItem: () => null, setItem() {} }, locks: { request: async (name, options, run) => run() } });
+  await wait(() => !sync.info.busy);
+  assert.equal(sync.info.connected, false);
+  submit({ target: { id: 'sync-login-form', elements: { email: { value: 'owner@example.test' }, password: { value: 'made-up' } } }, preventDefault() {} });
+  await wait(() => saved);
+  await wait(() => sync.info.connected);
+  assert.deepEqual([sync.info.lastSync, sync.info.busy], [null, true]);
+  release();
+  await wait(() => !sync.info.busy);
+  assert.ok(sync.info.lastSync);
+  assert.equal(sync.info.error, null);
 });

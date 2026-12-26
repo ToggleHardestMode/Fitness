@@ -1,4 +1,4 @@
-// Runs one sync at a time: receive, merge, save on this device, then send. Not loaded by the app yet.
+// Runs one sync at a time: receive, merge, save on this device, then send.
 // Decision: docs/decisions/2026-12-26-optional-two-way-sync.md, step S4.
 //
 // Closing the app at any point is safe. Records are saved before the sync notes, so the next sync finds

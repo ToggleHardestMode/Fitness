@@ -1,5 +1,5 @@
 // Where a device keeps its sync notes: the last synced copy, open conflicts and its place on the server.
-// This is a separate database. The workout records themselves stay where they are. Not loaded by the app yet.
+// This is a separate database. The workout records themselves stay where they are.
 export const SYNC_DB = 'fitnesspilot.preview.v101.sync.v1';
 const PARTS = ['link', 'synced', 'held'];
 
