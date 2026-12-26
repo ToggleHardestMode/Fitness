@@ -1757,6 +1757,7 @@ def smoke(repo, chromium_binary=None, headed=False):
                     check_compare_exports(effort, base, errors)
                     check_iphone_fixes(effort, base, errors)
                     check_last_note(effort, base, errors)
+                    check_sync_engine(effort, base, errors)
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as roaming:
                     check_roaming_duck(roaming, base, errors)
                     findings.append("The wandering duck moves and pecks, passes taps through, leaves in Focus Mode and changes no record.")
@@ -2549,6 +2550,16 @@ def check_duck_emotions(context, base, errors):
     go(page, "tools")
     assert page.locator("#duck-emotions").input_value() == "off"
     assert page.evaluate("key => localStorage.getItem(key)", WORKOUT_KEY) == before
+
+
+def check_sync_engine(context, base, errors):
+    """The sync engine, which the app does not load yet, with the browser's own database and window lock."""
+    page = context.new_page()
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    result = page.evaluate("async () => (await import('/qa/seeded-browser/sync-engine-check.js')).default()")
+    assert result.startswith("ok"), result
+    page.close()
 
 
 def check_last_note(context, base, errors):

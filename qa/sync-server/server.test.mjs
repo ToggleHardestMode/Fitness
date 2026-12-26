@@ -3,9 +3,10 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import test, { before } from 'node:test';
-import { emptyState } from '../../preview-v101/core.js';
-import { markAccepted, mergeSync, settleConflict, splitRecords } from '../../preview-v101/sync-merge.js';
-import { clearance, device, equal, set, start, symptom, workout } from '../../tests/support/sync-devices.mjs';
+import { splitRecords } from '../../preview-v101/sync-merge.js';
+import { syncServer } from '../../preview-v101/sync-server.js';
+import { clearance, equal, set, start, symptom, workout } from '../../tests/support/sync-devices.mjs';
+import { Killed, device } from '../../tests/support/sync-engine.mjs';
 
 const { API_URL, PUBLISHABLE_KEY, SECRET_KEY, CONTAINER_TOOL = 'podman' } = process.env;
 assert.equal(new URL(API_URL).hostname, '127.0.0.1', 'these tests run only against this computer');
@@ -160,57 +161,37 @@ test('saves at the same moment take turns: one winner, and change numbers withou
   assert.equal(state.change, cursor);
 });
 
-// The merge rules from S2 against this server, over the network, as two devices would use them.
-async function sync(d, { fail = () => false } = {}) {
-  for (let round = 0; round < 8; round++) {
-    const pulled = [];
-    let cursor = d.cursor;
-    for (let page; !page || page.length;) {
-      page = await rows(owner, `&change=gt.${cursor}&limit=100`);
-      for (const r of page) { pulled.push({ name: JSON.stringify(r.key), kind: r.key[0], value: r.value, version: r.version }); cursor = r.change; }
-    }
-    // A record can change between two pages. Only its newest version counts.
-    const result = mergeSync(d.state, d.memory, [...new Map(pulled.map(p => [p.name, p])).values()], { confirmed: d.confirmed ?? [] });
-    if (result.stopped) { d.confirmed = result.stopped.map(m => m.name); continue; }
-    d.state = result.state;
-    if (fail()) return;
-    Object.assign(d, { memory: result.memory, cursor, conflicts: result.conflicts, confirmed: [] });
-    if (!result.push.length) return;
-    const answers = await saved(owner, result.push.map(({ name, value, expected }) => ({ key: JSON.parse(name), value, expected })));
-    if (fail()) return; // The reply was lost.
-    assert.ok(answers.every(a => a.refused !== 'invalid'), JSON.stringify(answers));
-    d.memory = markAccepted(d.memory, result.push.map((p, i) => ({ ...p, version: answers[i].version })).filter(p => p.version));
-  }
-  assert.fail('sync did not settle');
-}
-
+// The app's own sync engine against this server, as two devices would use it.
 test('two devices end with the same records, through conflicts, removals and lost replies', async () => {
-  await sql('delete from public.records');
-  let seed = 20261227;
+  await sql('delete from public.records; update public.sync_state set change = 0');
+  let seed = 20261227, asked = 0, lost = 0;
   const random = n => (seed = seed * 48271 % 2147483647) % n;
-  const phone = device(start({ templates: [workout('w1'), workout('w2', 'Größe "Ω" 💪 \\ /')], logs: [set(1)], symptomLogs: [symptom(2)],
+  const server = syncServer({ url: API_URL, key: PUBLISHABLE_KEY, token: async () => owner.token });
+  const phone = device(server, start({ templates: [workout('w1'), workout('w2', 'Größe "Ω" 💪 \\ /')], logs: [set(1)], symptomLogs: [symptom(2)],
     exerciseClearances: [clearance('c')], assignments: { 0: 'w1', 1: null }, activeSets: { 'w1|0': 2 }, exerciseStepsKg: { 'w1|1': 1.25 },
     metrics: [{ date: '2026-12-01', weight: 80.1 }], progressionStepKg: 2.5, strengthJourneyStartDate: '2026-11-01',
     exerciseEquivalences: [{ id: 'l', from: { templateId: 'w1', exerciseIndex: 0 }, to: { templateId: 'w2', exerciseIndex: 1 },
       approvedDate: '2026-11-01' }] }));
-  const pc = device(emptyState()), both = [phone, pc];
-  await sync(phone); await sync(pc);
+  const pc = device(server), both = [phone, pc];
+  for (const d of both) { await d.engine.connect(); assert.equal((await d.engine.sync()).status, 'done'); }
   equal(phone, pc);
   assert.equal(new Set([...splitRecords(pc.state).values()].map(r => r.kind)).size, 10, 'all ten record types arrive');
-  let asked = 0, lost = 0;
-  const settle = d => {
-    for (const c of d.conflicts) {
-      asked++;
-      for (const value of random(2) ? [c.local, c.server] : [c.server, c.local])
-        try { Object.assign(d, settleConflict(d.state, d.memory, c.name, value)); break; } catch { /* Try the other. */ }
-    }
-    d.conflicts = [];
+  const sync = async d => {
+    const result = await d.engine.sync();
+    if (result.status === 'missing') await d.engine.sync({ confirmed: result.missing.map(m => m.name) });
+    assert.deepEqual(result.problems ?? [], []);
+  };
+  const settle = async d => {
+    for (const c of (await d.engine.status()).conflicts) { asked++; await d.engine.settle(c, random(2) ? c.local : c.server); }
   };
   for (let step = 0; step < 250; step++) {
-    const d = both[random(2)], date = `2026-12-0${1 + random(3)}`, number = 1 + random(3), s = structuredClone(d.state);
+    const d = both[random(2)], date = `2026-12-0${1 + random(3)}`, number = 1 + random(3), s = d.state;
     if (random(4) === 0) {
-      await sync(d, { fail: () => random(5) === 0 && ++lost });
-      if (random(2)) settle(d);
+      d.step = () => { if (random(15) === 0) { lost++; throw new Killed(); } };
+      await sync(d).catch(error => { if (!(error instanceof Killed)) throw error; });
+      d.step = () => {};
+      d.engine = d.open();
+      if (random(2)) await settle(d);
       continue;
     }
     const at = s.logs.findIndex(l => l.date === date && l.set === number && l.templateId === 'w1');
@@ -221,10 +202,24 @@ test('two devices end with the same records, through conflicts, removals and los
     s.metrics = [...s.metrics.filter(m => m.date !== date), { date, weight: 80 + random(30) / 10 }];
     d.state = s;
   }
-  for (let round = 0; round < 4; round++) for (const d of both) { await sync(d); settle(d); await sync(d); }
-  assert.deepEqual([phone.conflicts, pc.conflicts], [[], []]);
+  for (let round = 0; round < 4; round++) for (const d of both) { await sync(d); await settle(d); await sync(d); }
+  for (const d of both) assert.deepEqual((await d.engine.status()).conflicts, []);
   equal(phone, pc);
   assert.ok(asked > 10 && lost > 10, `${asked} conflicts and ${lost} interruptions were tried`);
+});
+
+test('the engine explains a second account, a signed-out session and a replaced server', async () => {
+  const using = who => device(syncServer({ url: API_URL, key: PUBLISHABLE_KEY, token: async () => who }), start({ logs: [set(1)] }));
+  await assert.rejects(using(second.token).engine.connect(), { code: 'refused' });
+  await assert.rejects(using(owner.token.slice(0, -4) + 'AAAA').engine.connect(), { code: 'signin' });
+  const d = using(owner.token), before = JSON.stringify(d.state);
+  await d.engine.connect();
+  await sql('update public.sync_state set copy_id = gen_random_uuid()');
+  await assert.rejects(d.engine.sync(), { code: 'replaced' });
+  await sql(`update public.sync_state set copy_id = '${copy}', format = 2`);
+  await assert.rejects(d.engine.sync(), { code: 'outdated' });
+  await sql('update public.sync_state set format = 1');
+  assert.equal(JSON.stringify(d.state), before);
 });
 
 test('five years of sets upload and download', async () => {
