@@ -111,7 +111,7 @@ export function createActions({ render, today, isPTReview }) {
   let finishId = null, finishDate = null, finishOpenedAt = -Infinity, finishIsNew = false;
   let duck = null, duckChoice = readDuck(localStorage), roam = null, ducks = readRoam(localStorage), emotions = readEmotions(localStorage);
   let strengthJourneyIndex = 0;
-  let statsTab = 'muscles', statsSort = 'az', statsViews = readViews(localStorage), statsMuscle = null; // UI-only.
+  let statsTab = 'muscles', statsSort = 'az', statsViews = readViews(localStorage), statsMuscle = null, statsLift = null; // UI-only.
   let selectedWeekStart = null; // UI-only; null always follows the current week.
   let strengthViewMetric = 'load',
     strengthHistoryFilter = 'all';
@@ -469,7 +469,7 @@ export function createActions({ render, today, isPTReview }) {
         walkerDataUrl
       };
     }
-    if (page === 'stats') return { selectedWeekStart, statsTab, statsSort, statsViews, statsMuscle };
+    if (page === 'stats') return { selectedWeekStart, statsTab, statsSort, statsViews, statsMuscle, statsLift };
     if (page === 'train') return trainOptions();
     if (page === 'finish') return { finishId, finishDate, duck: duckChoice };
     if (page === 'plan') {
@@ -1343,6 +1343,12 @@ export function createActions({ render, today, isPTReview }) {
 
   function handleChange(event) {
     const target = event.target;
+    if (target.id === 'st-add-lift') {
+      statsLift = target.value;
+      render();
+      $('#st-add-lift')?.focus({ preventScroll: true });
+      return;
+    }
     if (target.id === 'vt-extra') {
       tryAction(() => { $('#vt-impact').innerHTML = impactTable(Number(target.value)); });
       return;

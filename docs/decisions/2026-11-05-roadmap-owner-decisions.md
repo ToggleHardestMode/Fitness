@@ -125,7 +125,8 @@ at its normal size, as the owner asked on 2026-12-26.
 **Stats views, asked for by the owner on 2026-12-26, approved when this change is merged:** a View button on Stats → Muscles
 and Stats → Overlap offers other drawings of the same counts. Bars stays the default. Duck race uses the existing duck,
 standing still, as a marker for sets done. One display setting, `fitnesspilot.preview.v101.ui.stats-views.v1`, holds the
-chosen view for each tab. It is not in backups. No workout or food record is read differently or written.
+chosen view for each tab. "Can I add a set?" joined them the same day: it answers from V10.4's own limits, leaves out
+PT-review lifts, says "Not now" for 7 days after symptoms of concern, and never changes a plan. It is not in backups. No workout or food record is read differently or written.
 
 **V10.4 is the current plan, asked for by the owner on 2026-12-26, approved when this change is merged:** this replaces V10.3
 in decision 2. V10.4 here means the V-taper plan in `v-taper.js`, not draft pull request #95. V10.3 and older stay

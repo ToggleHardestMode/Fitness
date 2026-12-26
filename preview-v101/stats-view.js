@@ -1,5 +1,6 @@
 import { esc } from './html.js';
 import { taperLabel } from './v-taper.js';
+import { addSetView } from './add-set.js';
 import { MUSCLE_VIEWS, OVERLAP_VIEWS, viewOf, viewPicker } from './stats-charts.js';
 import { mondayOf } from './week-window.js';
 import { STATUS, bodyTrend, changeText, lifetimeLifts, liftTrends, longDate, muscleWeek, overlapSummary } from './muscle-stats.js';
@@ -74,7 +75,8 @@ function overlapTab(state, options, {today}) {
       ${limited ? 'Keep the starting volume while progressing.' : 'Set limits show only when every assigned workout is an unedited V10.4 workout.'}</p>
     <table class="st-table"><thead><tr><th>Muscle</th><th>Sets</th>${limited ? '<th>Limit</th>' : ''}</tr></thead><tbody>${o.priorities.map(p =>
       `<tr><th scope="row">${p.region}</th><td>${p.planned}</td>${limited ? `<td>${p.limit}</td>` : ''}</tr>`).join('')}</tbody></table></section>`;
-  const chart = view !== 'bars' ? `<section class="card st-card">${OVERLAP_VIEWS[view](week, options.statsMuscle)}${estimate}</section>` :
+  const chart = view !== 'bars' ? `<section class="card st-card">${view === 'add' ? addSetView(state, week, today(), options.statsLift) :
+    OVERLAP_VIEWS[view](week, options.statsMuscle)}${estimate}</section>` :
     `<section class="card st-card"><h2>Half or more from other lifts</h2><p class="hint">Check these before adding direct sets.</p>
     ${o.shared.length ? legend + '<ul class="st-list">' + o.shared.map(r => `<li class="st-row" data-muscle="${r.region}"><div class="st-line">
       <strong>${r.region}</strong><span>${r.indirect} of ${r.total} sets</span></div>${bar(r, scale)}</li>`).join('') + '</ul>' : '<p>None in your current plan.</p>'}

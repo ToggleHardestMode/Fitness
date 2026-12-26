@@ -662,7 +662,15 @@ def check_views_of(page, tab, records):
                 assert (f"{done} {goal}" if name == "table" else f"{done} of {goal}") in text, (name, text)
         else:
             text = " ".join(page.locator("[data-muscle='Biceps']").inner_text().split())
-            assert ("2 Biceps 6" if name == "balance" else "6 of 8") in text, (name, text)
+            assert ("8 sets a week becomes 8.5. Limit: 9." if name == "add" else "2 Biceps 6" if name == "balance" else "6 of 8") in text, (name, text)
+        if name == "add":
+            lift = page.locator("#st-add-lift")
+            lift.select_option(label="Neutral close-grip lat pulldown")
+            assert "No, keep it at 2 sets" in page.locator(".st-answer").inner_text()
+            lift.select_option(label="Flat DB bench press")
+            assert "Yes, you can add 1 set" in page.locator(".st-answer").inner_text()
+            assert "6 sets a week becomes 7. Limit: 8." in page.locator("[data-muscle='Chest']").inner_text()
+            assert page.evaluate("() => document.activeElement.id") == "st-add-lift"
         if name == "flow":
             page.locator("[data-action='stats-muscle'][data-value='Triceps']").focus()
             page.keyboard.press("Enter")

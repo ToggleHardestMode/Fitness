@@ -2813,6 +2813,17 @@ svg .st-assist { fill: #5d8fd6; }
 .st-share::before { content: ''; width: 12px; height: 12px; border-radius: 3px; background: #e6c587; }
 .st-share.most::before { background: #8fb4ea; }
 .st-share.half::before { background: #4a6fae; }
+.st-answer { display: flex; gap: 12px; margin: 14px 0; padding: 14px; border: 1px solid #ffb59e; border-radius: 16px; background: #292d43; color: #ffb59e; }
+.st-answer.yes { border-color: #9be1c1; color: #9be1c1; }
+.st-answer svg { flex: none; width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.st-answer h3 { margin: 0; font-size: 19px; }
+.st-answer p { margin: 6px 0 0; color: var(--text); }
+.st-effects li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.st-effects li > b { display: grid; flex: none; place-items: center; width: 46px; height: 40px; border-radius: 10px; background: #5d8fd6; color: #0d1220; font-size: 17px; }
+.st-effects li > b.main { background: #e6c587; color: #241e24; }
+.st-effects li > div { flex: 1; }
+.st-effects small { float: right; color: var(--muted); }
+.st-effects p { margin: 2px 0 0; font-size: 13px; }
 .st-numbers { font-size: 13px; }
 .st-numbers thead th { font-size: 12px; vertical-align: bottom; }
 .st-numbers :is(th, td):not(:first-child) { padding-left: 8px; }
