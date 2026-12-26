@@ -79,7 +79,19 @@ const starters = taperDays.map(({day, label, pt, moves}) => ({
 const signature = t => JSON.stringify([t.name, t.day, t.sourceVersion, t.requiresClinicalReview,
   t.exercises.map(e => [e.name, e.muscle, e.sets, e.min, e.max, e.rest, e.repUnit, e.setTargets, e.sourceNote])]);
 const originals = new Map(starters.map((t, i) => [signature(t), taperDays[i].moves.filter(m => m.sets)]));
-export const mappedMoves = t => t?.sourceVersion === version ? originals.get(signature(t)) : undefined;
+// Extra sets up to a lift's own limit keep the plan's details. PT-review workouts must match exactly.
+export function mappedMoves(t) {
+  if (t?.sourceVersion !== version) return undefined;
+  const start = starters.find(s => s.name === t.name), moves = taperDays[starters.indexOf(start)]?.moves.filter(m => m.sets);
+  if (!start || t.exercises.length !== moves.length) return undefined;
+  const within = !start.requiresClinicalReview && t.exercises.every((e, i) =>
+    Number.isInteger(e.sets) && e.sets >= moves[i].sets && e.sets <= moves[i].ceiling);
+  return originals.get(signature(within ? {...t, exercises:t.exercises.map((e, i) => ({...e, sets:moves[i].sets}))} : t));
+}
+
+// A V10.4 workout already in the library, with or without extra sets, is never added twice.
+export const notInstalled = (state, workouts) => workouts.filter(w => !mappedMoves(w) ||
+  !state.templates.some(t => t.name === w.name && mappedMoves(t)));
 
 // Names the version only while the weekly schedule uses it.
 export const taperLabel = state =>
@@ -98,7 +110,8 @@ export function restoreTaper(workouts) {
 }
 
 export function addTaper(state, makeId) {
-  const result = addWorkouts(state, starters, false, makeId);
+  const missing = notInstalled(state, starters), result = addWorkouts(state, missing, false, makeId);
+  result.skipped += starters.length - missing.length;
   if (!starters.every(t => result.state.templates.some(saved => saved.day === t.day && mappedMoves(saved))))
     throw Error('A matching workout has different metadata. Check your saved versions before importing.');
   return result;

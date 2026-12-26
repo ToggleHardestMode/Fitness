@@ -2820,6 +2820,7 @@ svg .st-assist { fill: #5d8fd6; }
 .st-answer svg { flex: none; width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .st-answer h3 { margin: 0; font-size: 19px; }
 .st-answer p { margin: 6px 0 0; color: var(--text); }
+.st-answer .btn { margin-top: 12px; }
 .st-effects li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
 .st-effects li > b { display: grid; flex: none; place-items: center; width: 46px; height: 40px; border-radius: 10px; background: #5d8fd6; color: #0d1220; font-size: 17px; }
 .st-effects li > b.main { background: #e6c587; color: #241e24; }

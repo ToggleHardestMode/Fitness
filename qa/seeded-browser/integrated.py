@@ -671,6 +671,7 @@ def check_views_of(page, tab, records):
             assert "Yes, you can add 1 set" in page.locator(".st-answer").inner_text()
             assert "6 sets a week becomes 7. Limit: 8." in page.locator("[data-muscle='Chest']").inner_text()
             assert page.evaluate("() => document.activeElement.id") == "st-add-lift"
+            assert page.get_by_role("button", name="Add set 3 to Train").is_visible()
         if name == "flow":
             page.locator("[data-action='stats-muscle'][data-value='Triceps']").focus()
             page.keyboard.press("Enter")
@@ -685,6 +686,56 @@ def check_views_of(page, tab, records):
         stored = json.loads(page.evaluate("() => JSON.stringify({...localStorage})"))
         stored.pop("fitnesspilot.preview.v101.ui.stats-views.v1")
         assert stored == records, name
+
+
+def check_add_set(context, base, errors):
+    """A yes answer can be added to Train, saved and counted; nothing else changes, and cancelling changes nothing."""
+    page = context.new_page()
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.clock.set_fixed_time("2026-10-30T12:00:00")
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    page.evaluate("""async ([key, view]) => {
+      const c = await import('./core.js'), v = await import('./v-taper.js');
+      const s = v.addTaper(c.emptyState()).state;
+      s.templates.forEach((t, i) => { t.id = 'w' + i; s.assignments[t.day] = t.id; });
+      for (const set of [1, 2]) s.logs.push({id: 'r' + set, date: '2026-10-26', templateId: 'w0', exerciseIndex: 0, exerciseName: s.templates[0].exercises[0].name,
+        muscle: 'Lats', set, kg: 20, reps: 10, rpe: 8, rest: 150, notes: '', tempo: ''});
+      localStorage.setItem(view, JSON.stringify({overlap: 'add'}));
+      localStorage.setItem(key, JSON.stringify(s));
+    }""", [WORKOUT_KEY, "fitnesspilot.preview.v101.ui.stats-views.v1"])
+    page.reload(wait_until="domcontentloaded")
+    stored = lambda: json.loads(page.evaluate("key => localStorage.getItem(key)", WORKOUT_KEY))
+    before = stored()
+    go(page, "stats")
+    page.locator("[data-action='stats-tab'][data-value='overlap']").click()
+    button = page.get_by_role("button", name="Add set 3 to Train")
+    box = button.bounding_box()
+    assert box["height"] >= 44 and box["x"] + box["width"] <= page.viewport_size["width"], box
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    button.click()
+    assert stored() == before, "cancelling changes nothing"
+    asked = []
+    page.once("dialog", lambda dialog: (asked.append(dialog.message), dialog.accept()))
+    button.click()
+    assert "Do 3 sets of" in asked[0]
+    assert "No, keep it at 3 sets" in page.locator(".st-answer").inner_text() and button.count() == 0
+    after = stored()
+    assert after["templates"][0]["exercises"][0].pop("sets") == 3
+    before["templates"][0]["exercises"][0].pop("sets")
+    assert after == before, "only the one set count changes"
+    go(page, "train")
+    page.locator("#active-date").fill("2026-10-26")
+    page.locator("#active-date").dispatch_event("change")
+    form = page.locator("#sets-form")
+    for name, value in (("kg2", "20"), ("reps2", "9")):
+        form.locator(f"[name={name}]").fill(value)
+    form.locator("[name=done2]").check()
+    form.locator("[type=submit]").first.click()
+    rows = [log for log in stored()["logs"] if log["exerciseIndex"] == 0]
+    assert [(r["set"], r["reps"]) for r in rows] == [(1, 10), (2, 10), (3, 9)], rows
+    go(page, "stats")
+    page.locator("[data-action='stats-tab'][data-value='muscles']").click()
+    assert "3 of 9" in " ".join(page.locator("[data-muscle='Lats'], .st-muscle, main").first.inner_text().split())
 
 
 def check_archive(context, base, errors):
@@ -1714,6 +1765,9 @@ def smoke(repo, chromium_binary=None, headed=False):
                 with browser.new_context(service_workers="block", viewport={"width": 320, "height": 844}) as archive:
                     check_archive(archive, base, errors)
                     findings.append("Older plans leave every list but not the records; each can be shown, hidden and added again.")
+                with browser.new_context(service_workers="block", viewport={"width": 320, "height": 844}) as extra:
+                    check_add_set(extra, base, errors)
+                    findings.append("An extra V10.4 set is added only after a yes and a confirmation, then saved and counted.")
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as awake:
                     check_keep_awake(awake, base, errors)
                     findings.append("Keep screen on is off by default and follows today's open workout only.")

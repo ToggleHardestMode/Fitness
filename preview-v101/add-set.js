@@ -1,7 +1,7 @@
-// "Can I add a set?" checks one V10.4 lift against the plan's own limits. It answers only: nothing here changes a plan or a record.
+// "Can I add a set?" checks one V10.4 lift against the plan's own limits. Only the owner's confirmed tap changes the plan.
 import { DAYS, addDays } from './core.js';
 import { esc } from './html.js';
-import { expectedSetCount } from './active-sets.js';
+import { expectedSetCount, setActiveSets } from './active-sets.js';
 import { concerningSymptoms } from './finish-summary.js';
 import { planLimits } from './muscle-stats.js';
 import { mappedMoves, musclesOf } from './v-taper.js';
@@ -37,13 +37,25 @@ export function checkAddSet(state, week, today, key) {
   return {lifts, lift, effects, answer};
 }
 
+// One more set for one lift, only when the answer is yes. Saved sets are never touched.
+export function addOneSet(state, week, today, key, options) {
+  if (options?.confirmed !== true) throw Error('Adding a set needs your explicit confirmation.');
+  const {lift, answer} = checkAddSet(state, week, today, key);
+  if (!lift || lift.key !== key || answer !== 'yes') throw Error('That set can no longer be added. Check the answer again.');
+  const {templateId, now, saved} = lift, exerciseIndex = Number(key.slice(key.lastIndexOf('|') + 1));
+  if (now < saved) return setActiveSets(state, {templateId, exerciseIndex, count:now + 1}, options);
+  const next = structuredClone(state);
+  next.templates.find(t => t.id === templateId).exercises[exerciseIndex].sets++;
+  return next;
+}
+
 const ICONS = {yes:'<path d="M5 12l5 5 9-10"/>', no:'<path d="M7 7l10 10M17 7L7 17"/>', wait:'<path d="M9 6v12M15 6v12"/>'};
 export function addSetView(state, week, today, key) {
   const {lifts, lift, effects, answer} = checkAddSet(state, week, today, key), title = '<h2>Can I add a set?</h2>';
   if (!lifts) return title + '<p>Set limits come from V10.4. They work only when every workout on your weekly schedule is an unedited V10.4 workout.</p>' +
     '<button type="button" class="btn secondary" data-page="plan">Open Plan</button>';
   if (!lifts.length) return title + '<p>Your schedule has only workouts marked for PT review, so there is nothing to check here.</p>';
-  const {move, now, saved} = lift, each = lift.days.length > 1 ? ' each time' : '';
+  const {move, now} = lift, each = lift.days.length > 1 ? ' each time' : '';
   const groups = [...new Set(lifts.map(l => l.templateId))].map(id => {
     const own = lifts.filter(l => l.templateId === id);
     return `<optgroup label="${days(own[0].days)}">${own.map(l =>
@@ -56,9 +68,9 @@ export function addSetView(state, week, today, key) {
       'To do more for this muscle, pick a lift that still has room.'],
     wait:['Not now', 'Symptoms of concern were logged in the last 7 days.', 'Follow your clinician’s advice before adding any work.']
   }[answer];
-  const room = answer !== 'yes' ? '' : now < saved ? `<p class="hint">You chose ${now} of ${saved} sets for this lift. To do more, change that in Train.</p>` :
-    `<p class="hint">Train holds ${sets(saved)} for this lift, so FitnessPilot can’t save or count an extra one yet.</p>`;
-  const yes = answer === 'yes';
+  const yes = answer === 'yes', room = !yes ? '' :
+    `<button type="button" class="btn" data-action="add-set" data-key="${esc(lift.key)}">Add set ${now + 1} to Train</button>
+      <p class="hint">It stays in your plan each week. To go back, use Change active sets in Train.</p>`;
   const rows = effects.map(e => `<li data-muscle="${e.region}"><b class="${e.main ? 'main' : ''}">${yes ? '+' : ''}${exact(yes ? e.add : e.already)}</b>
     <div><strong>${e.region}</strong><small>${e.main ? 'Main muscle' : 'Also working'}</small>
     <p>${yes ? `${sets(e.total)} a week becomes <strong>${exact(e.after)}</strong>. Limit: ${exact(e.limit)}.` : `Part of its ${sets(e.total)} a week.`}</p></div></li>`).join('');
@@ -67,5 +79,5 @@ export function addSetView(state, week, today, key) {
       <div><h3>${head}</h3><p>${why}</p><p class="hint">${tip}</p>${room}</div></div>
     ${answer === 'wait' ? '' : `<h3>${yes ? 'What 1 more set does' : `What your ${sets(now)} already ${now === 1 ? 'does' : 'do'}`}</h3>
       <p class="hint">Muscles that only help count as half a set.</p><ul class="st-list st-effects">${rows}</ul>`}
-    <p class="hint">Lifts marked for PT review are left out. This page only gives an answer; it never changes your plan.</p>`;
+    <p class="hint">Lifts marked for PT review are left out. Your plan changes only if you add a set.</p>`;
 }
