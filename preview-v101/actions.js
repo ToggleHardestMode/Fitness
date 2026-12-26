@@ -1,4 +1,4 @@
-import { addTaper } from './v-taper.js';
+import { addTaper, taperCsv } from './v-taper.js';
 import { impactTable } from './v-taper-plan.js';
 import { esc } from './html.js';
 import { resetTrackingData } from './tracking-reset.js';
@@ -992,16 +992,20 @@ export function createActions({ render, today, isPTReview }) {
       if (act === 'vt-add') {
         if (storageError) throw Error('Saved data is locked. Cannot add workouts.');
         const out = addTaper(state);
-        if (!out.added) return toast('V-taper workouts already added.');
-        if (!confirm(`Add ${out.added} V-taper starter workouts? Days stay unassigned. Lower days require PT review.`)) return;
+        if (!out.added) return toast('V10.4 workouts already added.');
+        if (!confirm(`Add ${out.added} V10.4 workouts? Days stay unassigned. Lower days require PT review.`)) return;
         if (syncStored()) {
           $('#vt-plan').open = true;
           throw Error('Your records changed in another window. This page is now up to date. Tap again to add the workouts.');
         }
         const choices = Array.from($('#schedule-form').querySelectorAll('select'), input => input.value);
-        commit(out.state, 'V-taper starters added. Choose eligible days and save the schedule separately.');
+        commit(out.state, 'V10.4 workouts added. Choose eligible days and save the schedule separately.');
         choices.forEach((id, i) => { $('#day' + i).value = id; });
         $('#vt-plan').open = true;
+        return;
+      }
+      if (act === 'vt-csv') {
+        download('V10.4_V-taper_FitnessPilot_Import.csv', taperCsv(), 'text/csv;charset=utf-8');
         return;
       }
       if (act === 'archive-hide' || act === 'archive-show') {

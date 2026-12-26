@@ -1,5 +1,5 @@
 import { esc } from './html.js';
-import { mappedMoves, priorities as priorityRegions, regions, taperMoves, volume } from './v-taper.js';
+import { mappedMoves, priorities as priorityRegions, regions, taperLabel, taperMoves, volume } from './v-taper.js';
 import { volumeCell } from './v-taper-plan.js';
 import { weeklyGrade, weeklyReview } from './taper-review.js';
 
@@ -71,7 +71,7 @@ function muscleDetails(w, region, grade) {
 
 export function taperReview(state, monday, today) {
   if (!state.templates.some(mappedMoves)) return '';
-  if (monday > today) return '<p class="hint">V-taper monitoring starts when the selected week begins.</p>';
+  if (monday > today) return '<p class="hint">V10.4 monitoring starts when the selected week begins.</p>';
   const w = weeklyReview(state, monday, today);
   const grades = Object.fromEntries(regions.map(r => [r, weeklyGrade(w, r)]));
   const stalled = w.trends.filter(t => t.status === 'flat');
@@ -95,7 +95,7 @@ export function taperReview(state, monday, today) {
       <small>${w.actual[r].direct} / ${w.planned[r].direct} direct</small>
       ${gradeLabel(grades[r], '<br>')}</div>`).join('');
   return `<details class="card vt" id="vt-week">
-    <summary>V-taper review · ${w.loggedCount} logged · ${stalled.length} possible plateau${stalled.length === 1 ? '' : 's'}</summary>
+    <summary>${taperLabel(state)} review · ${w.loggedCount} logged · ${stalled.length} possible plateau${stalled.length === 1 ? '' : 's'}</summary>
     <p class="hint">${monday} to ${w.end} · Logged / scheduled equivalents</p>
     <div class="vt-priorities">${priorities}</div>
     <p class="hint">Plan grades · ${w.through !== w.end ? 'This week closes after Sunday.' :
@@ -112,11 +112,11 @@ export function taperReview(state, monday, today) {
     ${consecutive.length ? '<p>Scheduled on consecutive days · ' + consecutive.join(', ') + '.</p>' : ''}
     ${loggedClose.length ? '<p>Logged on consecutive days · ' + loggedClose.join(', ') + '.</p>' : ''}
     ${stalled.length ? '<p>Review before adding sets · ' + stalled.map(t => esc(t.name)).join(', ') + '</p>' : ''}
-    <p class="hint">Current assignments · mapped V10.2, V10.3 and V-taper sets on any training day.
+    <p class="hint">Current assignments · mapped V10.4, V10.3 and V10.2 sets on any training day.
       ${w.excludedPlan || w.excludedLogs ? 'Partial coverage. Excluded from muscle estimates · ' +
         w.excludedPlan + ' scheduled and ' + w.excludedLogs + ' logged sets without a mapping.' : ''}</p>
     <details><summary>Volume and overlap · ${regions.length} muscle groups</summary>
-      <p class="hint">Under each total, direct sets + estimated assists at half weight. Start is the four-day reference.
+      <p class="hint">Under each total, direct sets + estimated assists at half weight. Start is the V10.4 starting plan.
       The first three rows are V-taper priorities. A missed set does not need to be made up.</p>
       <div class="v102-overlap-scroll"><table aria-label="Weekly volume and overlap">
         <thead><tr><th>Muscle</th><th>Start</th><th>Plan</th><th>Log</th></tr></thead>

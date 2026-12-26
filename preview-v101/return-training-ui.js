@@ -36,7 +36,7 @@ export function returnStagePanel(state, pending = null, archived = new Set()) {
   })();
   return `<section class="card stack return-stage-panel" id="return-stage-panel" aria-label="Return to training">
     <div class="eyebrow">RETURN TO TRAINING</div><h2>Coverage-First · one set per exercise</h2>
-    <p class="hint">Return to training with one working set per eligible upper-body exercise. For seven Monday and nine Thursday movements across 37 upper-body sets, this is 16/37 (43%). The achieved percentage varies with your source plan. PT-review / lower-body workouts are excluded; original workouts and completed logs remain unchanged.</p>
+    <p class="hint">Return to training with one working set per eligible upper-body exercise. With V10.4, nine Monday and nine Thursday exercises across 32 upper-body sets make this 18/32 (56%). The achieved percentage varies with your source plan. PT-review / lower-body workouts are excluded; original workouts and completed logs remain unchanged.</p>
     <form id="return-stage-form"><div class="return-stage-selectors">${selectors}</div>
       <div class="form-actions"><button class="btn secondary" type="submit">Preview Coverage-First plan</button></div>
     </form>${preview}

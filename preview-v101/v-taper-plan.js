@@ -61,6 +61,8 @@ export function taperPlan(state) {
     <p class="hint">Add the starting plan, then choose eligible days above and save the schedule.
     Existing workouts, logs and assignments stay as they are.</p>
     ${installed === 4 ? '<strong>All four workouts are in your library.</strong>' :
-      '<button type="button" class="btn" data-action="vt-add">Add V-taper starters (' + (4 - installed) + ')</button>'}
+      '<button type="button" class="btn" data-action="vt-add">Add V10.4 workouts (' + (4 - installed) + ')</button>'}
+    <button type="button" class="btn secondary" data-action="vt-csv">Download V10.4 CSV</button>
+    <p class="hint">The file is for a spreadsheet. To use the plan here, add it with the button: only that copy has muscle details and set limits.</p>
   </details>`;
 }
