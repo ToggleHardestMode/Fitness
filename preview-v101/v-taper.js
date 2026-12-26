@@ -1,5 +1,5 @@
 // Optional starter. Planning metadata stays outside stored exercises and backups.
-import { DAYS, addWorkouts } from './core.js';
+import { DAYS, addWorkouts, parseWorkouts } from './core.js';
 
 const version = 'V10.4 V-taper';
 const move = (name, muscle, sets, ceiling, min, max, rest, assists = []) =>
@@ -90,6 +90,12 @@ export const taperCsv = () => [['day','workout','exercise','muscle','sets','rep_
   ...starters.flatMap(t => t.exercises.map(e => [DAYS[t.day], t.name, e.name + (e.repUnit ? ' (seconds/side)' : ''), e.muscle, e.sets, e.min, e.max,
     e.rest, t.equipmentNote, e.sourceNote]))
 ].map(row => row.map(value => /[",\n]/.test(value) ? '"' + String(value).replaceAll('"', '""') + '"' : value).join(',')).join('\r\n') + '\r\n';
+
+// An unedited V10.4 file is the same plan, so it comes back with its muscle details. Any edit keeps it an ordinary workout.
+export function restoreTaper(workouts) {
+  const files = parseWorkouts(taperCsv()).map(w => JSON.stringify(w));
+  return workouts.map(w => { const i = files.indexOf(JSON.stringify(w)); return i < 0 ? w : structuredClone(starters[i]); });
+}
 
 export function addTaper(state, makeId) {
   const result = addWorkouts(state, starters, false, makeId);

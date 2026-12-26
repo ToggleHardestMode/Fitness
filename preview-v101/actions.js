@@ -1,4 +1,4 @@
-import { addTaper, taperCsv } from './v-taper.js';
+import { addTaper, restoreTaper, taperCsv } from './v-taper.js';
 import { impactTable } from './v-taper-plan.js';
 import { esc } from './html.js';
 import { resetTrackingData } from './tracking-reset.js';
@@ -111,7 +111,7 @@ export function createActions({ render, today, isPTReview }) {
   let finishId = null, finishDate = null, finishOpenedAt = -Infinity, finishIsNew = false;
   let duck = null, duckChoice = readDuck(localStorage), roam = null, ducks = readRoam(localStorage), emotions = readEmotions(localStorage);
   let strengthJourneyIndex = 0;
-  let statsTab = 'muscles', statsSort = 'az', statsViews = readViews(localStorage), statsMuscle = null; // UI-only.
+  let statsTab = 'muscles', statsSort = 'az', statsViews = readViews(localStorage), statsMuscle = null, statsLift = null; // UI-only.
   let selectedWeekStart = null; // UI-only; null always follows the current week.
   let strengthViewMetric = 'load',
     strengthHistoryFilter = 'all';
@@ -469,7 +469,7 @@ export function createActions({ render, today, isPTReview }) {
         walkerDataUrl
       };
     }
-    if (page === 'stats') return { selectedWeekStart, statsTab, statsSort, statsViews, statsMuscle };
+    if (page === 'stats') return { selectedWeekStart, statsTab, statsSort, statsViews, statsMuscle, statsLift };
     if (page === 'train') return trainOptions();
     if (page === 'finish') return { finishId, finishDate, duck: duckChoice };
     if (page === 'plan') {
@@ -589,7 +589,7 @@ export function createActions({ render, today, isPTReview }) {
   async function readCSV(file) {
     if (!file || file.size > 1_000_000) throw Error('Choose a CSV smaller than 1 MB.');
     if (!/\.csv$/i.test(file.name)) throw Error('Choose a .csv file exported from Excel.');
-    pendingWorkouts = parseWorkouts(await file.text());
+    pendingWorkouts = restoreTaper(parseWorkouts(await file.text()));
     render();
     toast(`Ready to review ${pendingWorkouts.length} workout(s).`);
   }
@@ -791,6 +791,7 @@ export function createActions({ render, today, isPTReview }) {
           out.state,
           `Added ${out.added} return-to-training templates: ${stageName}. Assign days manually in Plan.`
         );
+        showAdded(selected.workouts);
         return;
       }
       if (act === 'cancel-customize') {
@@ -1343,6 +1344,12 @@ export function createActions({ render, today, isPTReview }) {
 
   function handleChange(event) {
     const target = event.target;
+    if (target.id === 'st-add-lift') {
+      statsLift = target.value;
+      render();
+      $('#st-add-lift')?.focus({ preventScroll: true });
+      return;
+    }
     if (target.id === 'vt-extra') {
       tryAction(() => { $('#vt-impact').innerHTML = impactTable(Number(target.value)); });
       return;

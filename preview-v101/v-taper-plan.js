@@ -63,6 +63,6 @@ export function taperPlan(state) {
     ${installed === 4 ? '<strong>All four workouts are in your library.</strong>' :
       '<button type="button" class="btn" data-action="vt-add">Add V10.4 workouts (' + (4 - installed) + ')</button>'}
     <button type="button" class="btn secondary" data-action="vt-csv">Download V10.4 CSV</button>
-    <p class="hint">The file is for a spreadsheet. To use the plan here, add it with the button: only that copy has muscle details and set limits.</p>
+    <p class="hint">The file opens in a spreadsheet. If you edit it and import it here, it becomes your own workout, without muscle details or set limits.</p>
   </details>`;
 }

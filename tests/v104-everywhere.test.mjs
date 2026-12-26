@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addWorkouts, emptyState, parseWorkouts } from '../preview-v101/core.js';
-import { addTaper, mappedMoves, taperCsv, taperLabel } from '../preview-v101/v-taper.js';
+import { addTaper, mappedMoves, restoreTaper, taperCsv, taperLabel } from '../preview-v101/v-taper.js';
 import { v103Templates } from '../preview-v101/v103-data.js';
 import { v103OverlapPanel } from '../preview-v101/v102-overlap-ui.js';
 import { returnStagePanel } from '../preview-v101/return-training-ui.js';
@@ -40,4 +40,15 @@ test('the Coverage-First figures quoted for V10.4 are the real ones', () => {
   const plan = generateOneSetCoverage(taper().templates);
   assert.deepEqual(plan.workouts.map(w => w.exercises.length), [9, 9]);
   assert.ok(returnStagePanel(emptyState()).includes(`across ${plan.full} upper-body sets make this ${plan.planned}/${plan.full} (${plan.percentage}%)`));
+});
+
+test('importing the unedited V10.4 file gives the real plan, in either order with the button', () => {
+  const fromFile = addWorkouts(emptyState(), restoreTaper(parseWorkouts(taperCsv())), false).state;
+  assert.equal(fromFile.templates.filter(mappedMoves).length, 4);
+  assert.equal(addTaper(fromFile).added, 0);
+  assert.equal(addWorkouts(taper(), restoreTaper(parseWorkouts(taperCsv())), false).added, 0);
+  const edited = restoreTaper(parseWorkouts(taperCsv().replace(',Chest,2,', ',Chest,3,')));
+  assert.equal(edited.filter(mappedMoves).length, 3, 'an edited workout stays the owner’s own');
+  assert.equal(edited[0].exercises[1].sets, 3);
+  assert.equal(addTaper(addWorkouts(emptyState(), edited, false).state).added, 1, 'the button still works after an edited import');
 });
