@@ -676,6 +676,70 @@ def check_views_of(page, tab, records):
         assert stored == records, name
 
 
+def check_archive(context, base, errors):
+    """Older versions stay out of the lists, except when scheduled or used that day, and records never change."""
+    page = context.new_page()
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.clock.set_fixed_time("2026-10-30T12:00:00")
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    page.evaluate("""async key => {
+      const c = await import('./core.js'), v = await import('./v-taper.js'), a = await import('./v103-data.js');
+      const s = c.addWorkouts(v.addTaper(c.emptyState(), i => 'new' + Math.random()).state, a.v103Templates(), false).state;
+      s.templates.forEach((t, i) => { t.id = 'w' + i; });
+      s.assignments[0] = 'w4';
+      const old = s.templates[5];
+      s.logs.push({id: 'one', date: '2026-10-22', templateId: old.id, exerciseIndex: 0, set: 1, kg: 10, reps: 10, rpe: 8, rest: 90, notes: '', tempo: ''});
+      localStorage.setItem(key, JSON.stringify(s));
+    }""", WORKOUT_KEY)
+    page.reload(wait_until="domcontentloaded")
+    records = page.evaluate("key => localStorage.getItem(key)", WORKOUT_KEY)
+    unchanged = lambda: page.evaluate("key => localStorage.getItem(key)", WORKOUT_KEY) == records
+    ids = lambda selector: page.locator(selector + " option").evaluate_all("all => all.map(o => o.value).filter(Boolean)")
+    new = ["w0", "w1", "w2", "w3"]
+    go(page, "train")
+    assert ids("#active-workout") == ids("#symptom-template") == [*new, "w4"], ids("#active-workout")
+    page.locator("#active-date").fill("2026-10-22")
+    page.locator("#active-date").dispatch_event("change")
+    assert ids("#active-workout") == [*new, "w4", "w5"], "a day shows the workout used then"
+    page.locator("#active-date").fill("2026-10-30")
+    page.locator("#active-date").dispatch_event("change")
+    go(page, "plan")
+    assert ids("#day1") == [*new, "w4"]
+    assert page.locator(".codex-library-entry").count() == 5
+    assert page.get_by_text("Still on an older version: Mon.").is_visible()
+    assert not page.locator("#v103-import").is_visible() and not page.locator(".plan-archived").is_visible()
+    # Unsaved schedule choices survive a move; a workout chosen above cannot be archived.
+    page.locator("#day2").select_option("w0")
+    page.locator("#plan-older > summary").click()
+    assert page.locator(".plan-archived li").count() == 3
+    layout = page.evaluate("""() => ({wide: document.documentElement.scrollWidth > innerWidth,
+      small: [...document.querySelectorAll('#plan-older button')].filter(b => b.offsetParent && b.offsetHeight < 44).length})""")
+    assert layout == {"wide": False, "small": 0}, layout
+    page.locator("[data-action='archive-show'][data-value='w5']").focus()
+    page.keyboard.press("Enter")
+    assert "w5" in ids("#day1") and page.locator("#day2").input_value() == "w0"
+    assert page.locator("#plan-older").evaluate("el => el.open") and page.locator(".plan-archived li").count() == 2
+    for value, gone in (("w0", False), ("w1", True)):
+        entry = page.locator(".codex-library-entry").filter(has=page.locator(f"[data-action='archive-hide'][data-value='{value}']"))
+        entry.locator("summary").click()
+        entry.locator("[data-action='archive-hide']").click()
+        assert (value not in ids("#day1")) == gone, value
+    assert unchanged()
+    page.reload(wait_until="domcontentloaded")
+    go(page, "plan")
+    assert ids("#day1") == ["w0", "w2", "w3", "w4", "w5"] and not page.locator("#plan-older").evaluate("el => el.open")
+    # Leaving the schedule archives an older plan. Adding it again brings the saved copy back without a duplicate.
+    page.locator("#day0").select_option("")
+    page.locator("#schedule-form button[type=submit]").click()
+    assert "w4" not in ids("#day1") and get_store(page, WORKOUT_KEY)["assignments"] == {}
+    records = page.evaluate("key => localStorage.getItem(key)", WORKOUT_KEY)
+    page.locator("#plan-older > summary").click()
+    page.get_by_role("button", name="Preview V10.3 import").click()
+    page.get_by_role("button", name="Confirm and add V10.3 templates").click()
+    assert ids("#day1") == ["w0", "w2", "w3", "w4", "w5", "w6", "w7"] and unchanged()
+    page.close()
+
+
 def check_keep_awake(context, base, errors):
     """The screen lock follows today's open workout and never touches either record store."""
     page = context.new_page()
@@ -1297,6 +1361,8 @@ def smoke(repo, chromium_binary=None, headed=False):
 
                     # Exercise both paths through the Plan's V10.3 import preview and its CSV button.
                     program = page.locator("#v103-import")
+                    assert not program.is_visible()
+                    page.locator("#plan-older > summary").click()
                     preview_program = program.get_by_role("button", name="Preview V10.3 import")
                     with page.expect_download() as canonical:
                         program.get_by_role("button", name="Download canonical V10.3 CSV").click()
@@ -1634,6 +1700,9 @@ def smoke(repo, chromium_binary=None, headed=False):
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as feelings:
                     check_duck_emotions(feelings, base, errors)
                     findings.append("Ducks bump, react and fight; faces only and off work; typing and Focus Mode end a fight; no record changes.")
+                with browser.new_context(service_workers="block", viewport={"width": 320, "height": 844}) as archive:
+                    check_archive(archive, base, errors)
+                    findings.append("Older plans leave every list but not the records; each can be shown, hidden and added again.")
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as awake:
                     check_keep_awake(awake, base, errors)
                     findings.append("Keep screen on is off by default and follows today's open workout only.")

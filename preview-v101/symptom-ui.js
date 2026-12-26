@@ -3,11 +3,11 @@ import { SYMPTOM_TIMEPOINTS, SYMPTOM_SIDES, SYMPTOM_LOCATIONS, FUNCTION_CHANGES,
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const options = (choices, title) => `<option value="">Choose ${title}</option>${Object.entries(choices).map(([value,label])=>`<option value="${value}">${esc(label)}</option>`).join('')}`;
 
-export function symptomPanel(date, state, selectedTemplate) {
+export function symptomPanel(date, state, selectedTemplate, listed = state.templates) {
   const template = state.templates.find(t => t.id === selectedTemplate);
   const entries = (state.symptomLogs ?? []).filter(s => s.date === date);
   const sessionOptions = `<option value="">General / no workout selected</option>` +
-    state.templates.map(t=>`<option value="${esc(t.id)}" ${t.id===selectedTemplate?'selected':''}>${esc(t.name)}</option>`).join('');
+    listed.map(t=>`<option value="${esc(t.id)}" ${t.id===selectedTemplate?'selected':''}>${esc(t.name)}</option>`).join('');
   const prior = entries.length ? entries.map(e => {
     const t = state.templates.find(t => t.id === e.templateId);
     const exercise = e.exerciseIndex === null ? '' : ` · ${t?.exercises[e.exerciseIndex]?.name ?? 'Unknown exercise'}`;

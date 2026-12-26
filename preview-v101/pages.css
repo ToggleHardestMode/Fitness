@@ -2722,6 +2722,10 @@ html:has(#sets-form) {
 .st-chart .st-axis { fill: var(--muted); font-size: 11px; }
 @media(max-width:360px) { .bottom-tabs .tab { flex: 1; min-width: 0; padding-inline: 2px; } }
 .st-report { width: 100%; margin-top: 16px; }
+.plan-archived { margin: 0; padding: 0; list-style: none; }
+.plan-archived li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.plan-archived li > span { min-width: 0; overflow-wrap: anywhere; }
+.plan-archived .btn { flex: none; min-height: 44px; }
 .st-view { position: relative; margin: 12px 0; }
 .st-view summary { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px; border: 1px solid var(--line); border-radius: 14px; cursor: pointer; list-style: none; }
 .st-view summary::-webkit-details-marker { display: none; }

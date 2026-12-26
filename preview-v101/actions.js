@@ -12,6 +12,7 @@ import { mountDuck, readDuck, saveDuck } from './finish-duck.js';
 import { readEmotions, saveEmotions } from './duck-emotions.js';
 import { mountRoam, readRoam, roamAllowed, saveRoam } from './roaming-duck.js';
 import { readViews, saveView } from './stats-charts.js';
+import { archivedIds, listedWorkouts, moveWorkouts, readArchive } from './plan-archive.js';
 import { duckMood } from './finish-summary.js';
 import { finishFacts } from './finish-view.js';
 import { workoutProgress } from './home-view.js';
@@ -444,8 +445,17 @@ export function createActions({ render, today, isPTReview }) {
     const undo = workout ? lastSavedSet(state, setHistory, { date: activeDate, templateId: selected }) : null;
     const undoLabel = undo ? describeUndo(state, undo).label : '';
     return {
-      activeDate, day, selected, workout, chosenExercise, focusMode, focusSet, pendingCompletedCsv, undoLabel
+      activeDate, day, selected, workout, chosenExercise, focusMode, focusSet, pendingCompletedCsv, undoLabel,
+      listed: listedWorkouts(state, archivedIds(state, readArchive(localStorage)), activeDate, selected)
     };
+  }
+
+  // A plan the owner has just added is one they want to use, so it leaves the archive.
+  function showAdded(workouts) {
+    const wanted = new Set(workouts.map(w => w.name));
+    try { moveWorkouts(localStorage, state, state.templates.filter(t => wanted.has(t.name)).map(t => t.id), false); }
+    catch { return toast('The workouts are saved, but still sit in the Archive because this phone could not save the setting.', true); }
+    render();
   }
 
   function viewOptions() {
@@ -462,7 +472,10 @@ export function createActions({ render, today, isPTReview }) {
     if (page === 'stats') return { selectedWeekStart, statsTab, statsSort, statsViews, statsMuscle };
     if (page === 'train') return trainOptions();
     if (page === 'finish') return { finishId, finishDate, duck: duckChoice };
-    if (page === 'plan') return { pendingWorkouts, pendingReturnStage, pendingV103, customizing };
+    if (page === 'plan') {
+      return { pendingWorkouts, pendingReturnStage, pendingV103, customizing,
+        archived: archivedIds(state, readArchive(localStorage)), archiveOpen: $('#plan-older')?.open };
+    }
     return { pendingBackup, resetBackupReady, storagePersistenceStatusLabel, walkerDataUrl, slimeHitEnabled, duck: duckChoice, ducks, emotions };
   }
 
@@ -991,6 +1004,17 @@ export function createActions({ render, today, isPTReview }) {
         $('#vt-plan').open = true;
         return;
       }
+      if (act === 'archive-hide' || act === 'archive-show') {
+        const hide = act === 'archive-hide', id = button.dataset.value, name = state.templates.find(t => t.id === id)?.name;
+        const choices = Array.from($('#schedule-form').querySelectorAll('select'), input => input.value);
+        if (hide && choices.includes(id)) throw Error('This workout is chosen for a day above. Change that day first.');
+        moveWorkouts(localStorage, state, [id], hide);
+        render();
+        choices.forEach((value, i) => { $('#day' + i).value = value; });
+        $('#plan-older > summary')?.focus({ preventScroll: true });
+        toast(hide ? `${name} moved to the Archive. Its saved sets stay.` : `${name} is back in your lists.`);
+        return;
+      }
       if (act === 'v103-preview') {
         if (storageError) throw Error('Saved data is locked. V10.3 import preview cannot continue.');
         pendingV103 = { workouts: v103Templates(), snapshot: localStorage.getItem(STORAGE_KEY) };
@@ -1010,8 +1034,8 @@ export function createActions({ render, today, isPTReview }) {
         const out = addWorkouts(state, pending.workouts, false);
         if (!out.added) {
           pendingV103 = null;
-          render();
-          toast('V10.3 templates are already in your library. Nothing changed.');
+          showAdded(pending.workouts);
+          toast('V10.3 workouts were already saved. They now show in your lists.');
           return;
         }
         if (
@@ -1025,6 +1049,7 @@ export function createActions({ render, today, isPTReview }) {
           out.state,
           `Added ${out.added} V10.3 templates; skipped ${out.skipped} already present. Assign eligible days manually in Plan.`
         );
+        showAdded(pending.workouts);
         return;
       }
       if (act === 'v103-cancel') {
@@ -1043,7 +1068,8 @@ export function createActions({ render, today, isPTReview }) {
             result.state,
             `Added ${result.added} V10.2 templates. Existing saved sets and schedule are unchanged.`
           );
-        else toast('V10.2 templates already in the test library.');
+        else toast('V10.2 workouts were already saved. They now show in your lists.');
+        showAdded(v102Templates());
       }
       if (act === 'v102-csv')
         download('V10.2_Home_FitnessPilot_Import.csv', V102_CSV, 'text/csv;charset=utf-8');
@@ -1054,7 +1080,8 @@ export function createActions({ render, today, isPTReview }) {
             out.state,
             `Added ${out.added} V10.1 templates. Your schedule and workout history are unchanged.`
           );
-        else toast('V10.1 templates already present. No duplicates added.');
+        else toast('V10.1 workouts were already saved. They now show in your lists.');
+        showAdded(v101Templates());
       }
       if (act === 'v101-csv')
         download('V10.1_Home_FitnessPilot_Import.csv', V101_CSV, 'text/csv;charset=utf-8');
@@ -1148,7 +1175,8 @@ export function createActions({ render, today, isPTReview }) {
             result.state,
             `Added ${result.added} Recovery UL templates. Assign them in the schedule above.`
           );
-        else toast('Recovery UL templates already in your library. No duplicates added.');
+        else toast('Recovery UL workouts were already saved. They now show in your lists.');
+        showAdded(parseWorkouts(RECOVERY_UL_CSV));
       }
       if (act === 'latest-ul-csv')
         download('Recovery-Optimized-UL.csv', RECOVERY_UL_CSV + '\r\n', 'text/csv;charset=utf-8');
@@ -1156,7 +1184,8 @@ export function createActions({ render, today, isPTReview }) {
         const result = addWorkouts(state, parseWorkouts(UNIFIED_UL_CSV));
         if (result.added)
           commit(result.state, `Added ${result.added} Unified UL templates. Assign them in Plan.`);
-        else toast('Unified UL templates already added; no duplicates.');
+        else toast('Unified UL workouts were already saved. They now show in your lists.');
+        showAdded(parseWorkouts(UNIFIED_UL_CSV));
       }
       if (act === 'unified-ul-csv')
         download('Recovery-Optimized-UL-Unified.csv', UNIFIED_UL_CSV + '\r\n', 'text/csv;charset=utf-8');
