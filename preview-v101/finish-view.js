@@ -2,6 +2,7 @@
 import { workoutBackupStatus } from './backup-reminder.js';
 import { DAY_NAMES, weekdayOf } from './core.js';
 import { duckPicker, duckStage } from './finish-duck.js';
+import { syncNote, syncPause } from './sync-safety.js';
 import { LEVELS, concerningSymptoms, conditionalTargets, liftResults, weekPower, workoutCheck } from './finish-summary.js';
 import { workoutProgress } from './home-view.js';
 import { esc } from './html.js';
@@ -40,6 +41,8 @@ function nextCard(state, id, date, today, nice) {
   const { next, targets, reviewOnly } = conditionalTargets(state, id, date);
   if (!next || next <= today || concerningSymptoms(state, id, date)) return '';
   const day = `${DAY_NAMES[weekdayOf(next)]} ${nice(next)}`;
+  const wait = syncPause();
+  if (wait) return `<section class="card st-card"><h2>Next time · ${day}</h2><p>Targets are paused. ${esc(wait)}</p></section>`;
   const missing = ['before', 'after'].filter(time => !workoutCheck(state, id, date, time));
   if (!targets.length) return `<section class="card st-card"><h2>Next time · ${day}</h2><p>${reviewOnly ?
     'This workout needs PT review, so the app never suggests increases for it.' : missing.length ?
@@ -49,7 +52,7 @@ function nextCard(state, id, date, today, nice) {
   const rows = targets.map(t => `<div class="fn-lift"><div><strong>${esc(t.name)}</strong><small>${list(t.sets)}</small></div>
       <span class="st-status">${t.status === 'load' ? 'More weight' : 'More reps'}</span></div>`).join('');
   return `<section class="card st-card" id="fn-next"><h2>Next time · ${day}</h2>
-    ${targets.length > 3 ? `<details><summary>${targets.length} lifts could go up · tap to see</summary>${rows}</details>` : rows}
+    ${targets.length > 3 ? `<details><summary>${targets.length} lifts could go up · tap to see</summary>${rows}</details>` : rows}${syncNote()}
     <p class="notice">Only if tomorrow morning’s check is clear and your recovery is 4 or 5 on the day. To log that check, open Train, set the date to ${nice(date)} and choose “Next morning”.</p></section>`;
 }
 

@@ -2666,6 +2666,22 @@ def check_sync_screens(context, base, errors):
     assert page.locator("#metrics-form [name=weight]").input_value() == "83"
     go(page, "tools")
 
+    # A symptom entry the devices disagree about shows beside the targets at once, without losing what is typed.
+    entry = {"id": "made-up", "date": "2001-01-02", "timepoint": "after", "templateId": None, "exerciseIndex": None, "side": "none",
+             "location": "none", "severity": 0, "tingling": False, "numbness": False, "functionChange": "none", "notes": ""}
+    page.evaluate("""([key, entry]) => { const s = JSON.parse(localStorage.getItem(key));
+        s.symptomLogs = [...(s.symptomLogs ?? []), entry]; localStorage.setItem(key, JSON.stringify(s)); window.dispatchEvent(new Event('storage')); }""", [WORKOUT_KEY, entry])
+    server.other_device("symptom", {**entry, "severity": 4}, "2001-01-02", "after", None, None)
+    go(page, "train")
+    page.locator("#metrics-form [name=weight]").fill("84")
+    page.evaluate("window.dispatchEvent(new Event('online'))")
+    page.locator("#strength-target .sync-note", has_text="disagree about a symptom entry").wait_for()
+    assert page.locator("#metrics-form [name=weight]").input_value() == "84"
+    go(page, "tools")
+    page.locator(".sync-conflicts").get_by_role("button", name="Use the other one").click()
+    page.wait_for_function("() => !document.querySelector('.sync-conflicts')")
+    ready()
+
     # Offline is explained, and nothing is lost.
     server.online = False
     sync_now()

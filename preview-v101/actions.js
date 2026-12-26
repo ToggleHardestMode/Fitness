@@ -46,6 +46,7 @@ import {
   requestPersistentStorage
 } from './backup-reminder.js';
 import { SYNC_SERVER } from './sync-config.js';
+import { setSyncSafety } from './sync-safety.js';
 import { createSync } from './sync-ui.js';
 import { syncPanel, syncTime } from './sync-view.js';
 import { loadWorkoutState, saveWorkoutState, storedElsewhere } from './state.js';
@@ -492,6 +493,7 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
   }
   let drawnSync = {};
   function drawSync() {
+    if (setSyncSafety(sync.info)) renderKeepingTyping(true);
     const banner = $('.preview-banner');
     banner.textContent = banner.textContent.replace(/NO DEVICE SYNC|SYNC ON/, sync.info.connected ? 'SYNC ON' : 'NO DEVICE SYNC');
     const panel = $('#sync-panel'), html = panel && syncPanel(state, sync.info, syncTime);
@@ -1800,6 +1802,7 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
   // Registered last, so the form already shows the result of the tap or typing.
   for (const type of ['click', 'input', 'change', 'submit']) document.addEventListener(type, rememberDraft);
   const sync = startSync ? startSync({ config: SYNC_SERVER, onSaved: () => syncStored(), changed: () => drawSync(), message: toast }) : null;
+  setSyncSafety(sync?.info ?? null); // Before the first drawing, so no target shows too early.
   const floatingRest = createFloatingRestTimer();
   const keepAwake = createKeepAwake();
   // Open means: today's workout is on screen in Train and still has an unsaved set.

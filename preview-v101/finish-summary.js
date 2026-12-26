@@ -1,8 +1,9 @@
-// Read-only facts for the finish screen. Weights and reps are only ever suggested by recommendNextExercise.
+// Read-only facts for the finish screen. Weights and reps are only ever suggested by recommendNextExercise, through sync-safety.js.
 import { expectedSetCount } from './active-sets.js';
 import { addDays, weekDates, weekdayOf } from './core.js';
 import { compareSets } from './muscle-stats.js';
-import { getExerciseJourney, isConcern, recommendNextExercise } from './strength-journey.js';
+import { getExerciseJourney, isConcern } from './strength-journey.js';
+import { carefulState, nextExercise } from './sync-safety.js';
 import { mondayOf } from './week-window.js';
 
 export const LEVELS = ['Resting', 'Spark', 'Rising', 'Blazing', 'Full power'];
@@ -60,7 +61,7 @@ const wholeWorkout = (row, templateId) => row.templateId == null || (row.templat
 export const workoutCheck = (state, templateId, date, timepoint) =>
   (state.symptomLogs || []).find(row => row.date === date && row.timepoint === timepoint && wholeWorkout(row, templateId)) || null;
 export const concerningSymptoms = (state, templateId, date) =>
-  (state.symptomLogs || []).some(row => row.date === date && (row.templateId == null || row.templateId === templateId) && isConcern(row));
+  (carefulState(state).symptomLogs || []).some(row => row.date === date && (row.templateId == null || row.templateId === templateId) && isConcern(row));
 
 export function nextDate(state, templateId, date) {
   for (let ahead = 1; ahead <= 7; ahead++) {
@@ -80,7 +81,7 @@ export function conditionalTargets(state, templateId, date) {
     side:'none', location:'none', severity:0, tingling:false, numbness:false, functionChange:'none', notes:''});
   const assumed = {...state, symptomLogs, metrics:[...metrics.filter(m => m !== known), {...known, date:next, recovery:known?.recovery ?? 4}]};
   const plans = state.templates.find(t => t.id === templateId).exercises.map((exercise, exerciseIndex) =>
-    ({name:exercise.name, exerciseIndex, plan:recommendNextExercise(assumed, {templateId, exerciseIndex, date:next})}));
+    ({name:exercise.name, exerciseIndex, plan:nextExercise(assumed, {templateId, exerciseIndex, date:next})}));
   const targets = plans.filter(({plan}) => ['rep', 'load'].includes(plan.status) && plan.priorDate === date)
     .map(({name, exerciseIndex, plan}) => ({name, exerciseIndex, status:plan.status, sets:plan.targets}));
   return {next, targets, reviewOnly:plans.every(({plan}) => plan.status === 'pt-review')};
