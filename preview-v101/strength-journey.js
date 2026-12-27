@@ -4,7 +4,7 @@ import { linkedSources } from "./exercise-equivalence.js";
 import { exerciseStep } from "./progression-steps.js";
 import { expectedSetCount } from "./active-sets.js";
 import { activeClearance } from "./exercise-clearance.js";
-import { openWeakness } from "./symptom-journal.js";
+import { openWeakness, SERIOUS_CHANGES } from "./symptom-journal.js";
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const isWorking = row => row && row.isWarmup !== true && row.kind !== "warmup";
 const isValid = row => isWorking(row) && DATE.test(row.date) &&
@@ -28,6 +28,8 @@ const NOT_UPPER = new RegExp("\\b(deadlifts?|rdls?|romanian|good mornings?|squat
 const upperBody = exercise => UPPER.test(String(exercise.muscle ?? "").trim()) && !NOT_UPPER.test(String(exercise.name ?? ""));
 const pauses = (row, template, exercise) => isConcern(row) && (row.templateId != null ||
   WHOLE_BODY.includes(row.functionChange) || ptReview(template, exercise) || !upperBody(exercise));
+// Used only once openWeakness finds nothing open: the settled weakness no longer counts, but anything else in the entry still does.
+const settledRow = row => SERIOUS_CHANGES.includes(row.functionChange) ? {...row, functionChange:"none"} : row;
 const daysBetween = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
 // Owner decision 2026-12-25: a longer break never leads to more weight or reps.
 export const MAX_BREAK_DAYS = 21;
@@ -108,7 +110,7 @@ export function recommendNextExercise(state, selection) {
   if (!plan.targets.length) return plan;
   // Say so when a target is shown although a general symptom entry exists.
   const noted = (state.symptomLogs || []).filter(row => row.templateId == null && row.date >= plan.priorDate && row.date <= date &&
-    inScope(row, templateId, exerciseIndex) && isConcern(row)).map(row => row.date).sort().at(-1);
+    inScope(row, templateId, exerciseIndex) && isConcern(settledRow(row))).map(row => row.date).sort().at(-1);
   return noted ? {...plan, reason:plan.reason + " You logged a general symptom on " + noted +
     ". It does not pause upper-body lifts. Stop if this lift brings symptoms on or makes them worse."} : plan;
 }
@@ -146,7 +148,7 @@ function nextPlan(state, {templateId, exerciseIndex, date}) {
   }
   const repeat = latest.sets.map(row => ({set:row.set, kg:row.kg, reps:row.reps}));
   const hold = reason => ({...base, status:"hold", targets:repeat, reason});
-  const concerns = row => pauses(row, template, exercise);
+  const concerns = row => pauses(settledRow(row), template, exercise);
   const response = responseDetails(state, latest.date, templateId, exerciseIndex, concerns);
   if (response.status === "concerning")
     return {...base, status:"symptom-review", reason:"Concerning symptoms were recorded. No target is suggested."};
@@ -155,6 +157,10 @@ function nextPlan(state, {templateId, exerciseIndex, date}) {
   if (since) return {...base, status:"symptom-review",
     reason:"Concerning symptoms were recorded " + (since === date ? "on this workout date" : "on " + since) +
       ", after your last session of this exercise. No target is suggested."};
+  const settled = (state.symptomLogs || []).filter(row => row.date >= latest.date && row.date <= date &&
+    SERIOUS_CHANGES.includes(row.functionChange)).map(row => row.date).sort().at(-1);
+  if (settled) return hold("You confirmed that the weakness or walking change of " + settled +
+    " was assessed or has resolved. Your first session back repeats the last one, with no increase. Use less if you need to.");
   if (latest.sets.length !== expected)
     return hold("The previous workout has incomplete working sets (" + latest.sets.length + " of " + expected + "). Review the recorded loads manually.");
   const challenge = latest.sets.find(row => row.technique === "unstable" || row.difficulty === "too_hard");

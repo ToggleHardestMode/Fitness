@@ -42,6 +42,23 @@ test('only a confirmed later general entry with no change settles it', () => {
   assert.equal(plan([weak(), settled('2026-12-10'), entry('2026-12-12', {functionChange:'worse_weakness', templateId:'b'})]).status, 'symptom-review');
 });
 
+test('after settling, the first session back repeats the last one and never increases', () => {
+  for (const date of ['2026-12-08', '2026-12-09']) for (const scope of [{}, {templateId:'a'}, {templateId:'b'}]) {
+    const late = entry(date, {functionChange:'new_weakness', timepoint:'after_48h', ...scope});
+    const done = entry('2026-12-12', {notes:settledNote(date)});
+    assert.equal(plan([late]).status, 'symptom-review');
+    const back = plan([late, done]);
+    assert.deepEqual([back.status, back.targets], ['hold', [{set:1, kg:20, reps:10}]], date + JSON.stringify(scope));
+    assert.match(back.reason, /first session back repeats/);
+    assert.doesNotMatch(back.reason, /general symptom/);
+  }
+});
+
+test('settling weakness does not settle anything else in that entry', () => {
+  const late = entry('2026-12-09', {functionChange:'new_weakness', templateId:'a', severity:3});
+  assert.equal(plan([late, entry('2026-12-12', {notes:settledNote('2026-12-09')})]).status, 'symptom-review');
+});
+
 test('weakness added after a newer check, or arriving by sync, is not settled by it', () => {
   for (const logs of [[entry('2026-12-10'), weak()], [weak(), entry('2026-12-10')]]) assert.equal(plan(logs).status, 'symptom-review');
   const newer = entry('2026-12-05', {functionChange:'walking_change'});

@@ -8,6 +8,8 @@ when the owner saves a **later General entry** with "No change noticed" and conf
 confirmation is written into that entry's notes. Without it nothing ends the pause: not an ordinary check, not weakness added
 after a newer check, and not a sync from the other device.
 
+- After it is settled, the first session of each lift repeats the last one if the weakness came during or after that session. Pain,
+  numbness or other findings in the same entry keep their own rule. "Can I add a set?" still waits its usual seven days.
 - The record format, sync format and PT-review and clearance rules do not change. Other symptom findings keep their earlier rule.
 - The app cannot check whether an assessment took place. This is an app rule, not medical advice.
 - Saddle numbness and bladder or bowel changes still appear only as warning text. Recording them would change the record format.
