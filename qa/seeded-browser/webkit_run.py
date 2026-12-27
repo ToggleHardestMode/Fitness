@@ -43,7 +43,7 @@ mobile_ui.sync_playwright = Manager
 ROOT = Path(__file__).resolve().parents[2]
 OUT = Path(sys.argv[2]); OUT.mkdir(parents=True, exist_ok=True)
 CHECKS = {
-    "d": [("wide", 390), ("check_stats", 390), ("offline", 390)],
+    "d": [("wide", 390)],
     "a": [("check_effort", 390), ("check_undo_set", 390), ("check_two_tap", 390), ("check_finish", 390),
           ("check_food_card", 390), ("check_two_windows", 390), ("check_two_food_windows", 390),
           ("check_rescue_export", 390), ("check_compare_exports", 390), ("check_iphone_fixes", 390),
@@ -151,7 +151,14 @@ def wide(context, base, errors):
         if section == "train": page.locator("#active-workout").select_option(index=1)
         for width in (320, 390):
             page.set_viewport_size({"width": width, "height": 844})
-            print("WIDE", section, width, json.dumps(page.evaluate(WIDE)), flush=True)
+            if section != "train": continue
+            for css in ("", "select{overflow:hidden!important}", "select{overflow:clip!important}", "select{text-overflow:ellipsis!important}",
+                        ".metrics-grid label{min-width:0}", ".metrics-grid select{min-width:0;max-width:100%}", ".symptom-form{overflow:clip}",
+                        "select{contain:paint}", "select{position:relative}", "select{appearance:none!important}", ".metrics-grid select{display:none}", ".metrics-grid input{display:none}"):
+                page.evaluate("css => { const s = new CSSStyleSheet(); s.replaceSync(css); document.adoptedStyleSheets = [s]; }", css)
+                print("WIDE", width, css or "as is", page.evaluate("document.documentElement.scrollWidth - innerWidth"), flush=True)
+            page.evaluate("document.adoptedStyleSheets = []")
+            print("WIDE selects", page.evaluate("[...document.querySelectorAll('select')].map(s => [s.name||s.id, Math.round(s.getBoundingClientRect().left), s.clientWidth, s.scrollWidth, getComputedStyle(s).overflowX, Math.max(...[...s.options].map(o=>o.text.length))])"), flush=True)
 
 
 def main_part(errors):
