@@ -45,6 +45,9 @@ import {
   persistentStorageStatus,
   requestPersistentStorage
 } from './backup-reminder.js';
+import { SYNC_SERVER } from './sync-config.js';
+import { createSync } from './sync-ui.js';
+import { syncPanel, syncTime } from './sync-view.js';
 import { loadWorkoutState, saveWorkoutState, storedElsewhere } from './state.js';
 import { clearSetDraft, fillForm, formFields, readSetDraft, saveSetDraft, storedSetDraft } from './set-draft.js';
 import {
@@ -66,7 +69,7 @@ import {
   UNIFIED_UL_CSV
 } from './core.js';
 
-export function createActions({ render, today, isPTReview }) {
+export function createActions({ render, today, isPTReview, sync: startSync = SYNC_SERVER && createSync }) {
   const $ = (selector) => document.querySelector(selector);
 
   let resetBackupReady = false;
@@ -230,6 +233,12 @@ export function createActions({ render, today, isPTReview }) {
     if (replaceSets) render();
     else renderKeepingSet();
     if (message) toast(message);
+    sync?.saved();
+  }
+  // A restore or reset stays on this device, so sync is disconnected before it is saved.
+  function replaceRecords(apply) {
+    if (sync) void sync.replaceRecords(() => tryAction(apply)).catch(() => toast('Nothing was replaced. Try again.', true));
+    else apply();
   }
   function tryAction(fn) {
     try {
@@ -478,7 +487,16 @@ export function createActions({ render, today, isPTReview }) {
       return { pendingWorkouts, pendingReturnStage, pendingV103, customizing,
         archived: archivedIds(state, readArchive(localStorage)), archiveOpen: $('#plan-older')?.open };
     }
-    return { pendingBackup, resetBackupReady, storagePersistenceStatusLabel, walkerDataUrl, slimeHitEnabled, duck: duckChoice, ducks, emotions };
+    return { pendingBackup, resetBackupReady, storagePersistenceStatusLabel, walkerDataUrl, slimeHitEnabled,
+      duck: duckChoice, ducks, emotions, sync: sync?.info ?? null };
+  }
+  let drawnSync = {};
+  function drawSync() {
+    const banner = $('.preview-banner');
+    banner.textContent = banner.textContent.replace(/NO DEVICE SYNC|SYNC ON/, sync.info.connected ? 'SYNC ON' : 'NO DEVICE SYNC');
+    const panel = $('#sync-panel'), html = panel && syncPanel(state, sync.info, syncTime);
+    if (panel && (panel !== drawnSync.panel || html !== drawnSync.html)) panel.innerHTML = html;
+    drawnSync = { panel, html }; // Drawn only when it changed, so a half-typed sign-in is not lost.
   }
 
   function timerRemaining() {
@@ -1228,13 +1246,15 @@ export function createActions({ render, today, isPTReview }) {
           )
         )
           return;
-        const applied = resetTrackingData(state, { apply: true });
-        commit(
-          applied.nextState,
-          'Recorded training and check-in history reset. Workout templates and schedules kept.'
-        );
-        pendingBackup = null;
-        render();
+        replaceRecords(() => {
+          const applied = resetTrackingData(state, { apply: true });
+          commit(
+            applied.nextState,
+            'Recorded training and check-in history reset. Workout templates and schedules kept.'
+          );
+          pendingBackup = null;
+          render();
+        });
         return;
       }
       if (act === 'walker-pick') {
@@ -1328,9 +1348,11 @@ export function createActions({ render, today, isPTReview }) {
         )
           return;
         const next = pendingBackup;
-        commit(next, 'Backup restored. Previous local data replaced.');
-        pendingBackup = null;
-        render();
+        replaceRecords(() => {
+          commit(next, 'Backup restored. Previous local data replaced.');
+          pendingBackup = null;
+          render();
+        });
       }
       if (act === 'calendar') {
         download(
@@ -1777,6 +1799,7 @@ export function createActions({ render, today, isPTReview }) {
   document.addEventListener('submit', handleSubmit);
   // Registered last, so the form already shows the result of the tap or typing.
   for (const type of ['click', 'input', 'change', 'submit']) document.addEventListener(type, rememberDraft);
+  const sync = startSync ? startSync({ config: SYNC_SERVER, onSaved: () => syncStored(), changed: () => drawSync(), message: toast }) : null;
   const floatingRest = createFloatingRestTimer();
   const keepAwake = createKeepAwake();
   // Open means: today's workout is on screen in Train and still has an unsaved set.

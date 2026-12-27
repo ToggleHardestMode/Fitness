@@ -1,4 +1,4 @@
-// Talks to the private sync server from supabase/migrations. Not loaded by the app yet.
+// Talks to the private sync server from supabase/migrations.
 // Record details travel in request bodies only. The one thing in a web address is a change number.
 export class SyncError extends Error {
   // code: offline, signin, refused, replaced, outdated, server or unreadable

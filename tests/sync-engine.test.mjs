@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { STORAGE_KEY, emptyState } from '../preview-v101/core.js';
 import { localRecords } from '../preview-v101/sync-engine.js';
@@ -92,6 +91,21 @@ test('a change the other device saves while this one is sending is still receive
     equal(phone, pc);
     assert.deepEqual([phone.state.assignments[4], pc.state.logs.length], ['w1', 2], moment);
   }
+});
+
+test('joining again brings missing records back and still asks about differences', async () => {
+  const { phone, pc } = await pair({ logs: [set(1), set(2), set(3), set(1, { exerciseIndex: 1, exerciseName: 'Row' })] });
+  edit(phone, s => { s.logs = [{ ...s.logs[0], reps: 5 }]; });
+  edit(pc, s => { s.logs[1].reps = 7; });
+  await pc.engine.sync();
+  await phone.engine.rejoin();
+  assert.equal((await phone.engine.status()).lastSync, null);
+  const result = await phone.engine.sync();
+  assert.deepEqual([result.status, phone.state.logs.length, result.conflicts.map(c => c.local.reps)], ['done', 4, [5]]);
+  await phone.engine.settle(result.conflicts[0], result.conflicts[0].local);
+  await phone.engine.sync(); await pc.engine.sync();
+  equal(phone, pc);
+  assert.deepEqual(pc.state.logs.map(l => l.reps).sort(), [10, 10, 5, 7]);
 });
 
 test('two windows take turns, and disconnecting waits for a running sync', async () => {
@@ -275,10 +289,4 @@ test('requests carry no record details in the address, and every failure has a p
   reply = Error('no network');
   await assert.rejects(server.state(), code('offline'));
   await assert.rejects(syncServer({ url: '', key: '', token: async () => null }).state(), code('signin'));
-});
-
-test('the app does not load the engine yet, and its browser policy is unchanged', () => {
-  const read = name => readFileSync(new URL('../preview-v101/' + name, import.meta.url), 'utf8');
-  for (const file of ['app.js', 'actions.js', 'index.html', 'sw.js']) assert.doesNotMatch(read(file), /sync-(engine|server|store|merge)/, file);
-  assert.match(read('index.html'), /connect-src 'self'"/);
 });

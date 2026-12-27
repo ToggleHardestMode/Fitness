@@ -165,8 +165,7 @@ test('five years of sets merge in one pass', () => {
   assert.equal(joined.state.logs.length, 16640);
 });
 
-test('the merge cannot store or send anything, and the app does not load it yet', () => {
+test('the merge cannot store or send anything', () => {
   const read = name => readFileSync(new URL('../preview-v101/' + name, import.meta.url), 'utf8');
   assert.doesNotMatch(read('sync-merge.js'), /localStorage|indexedDB|fetch\(|document\.|window\.|Date\.now|Math\.random/);
-  for (const file of ['app.js', 'actions.js', 'index.html', 'sw.js']) assert.ok(!read(file).includes('sync-merge'), file);
 });

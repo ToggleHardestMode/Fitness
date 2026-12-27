@@ -5,6 +5,7 @@ import { roamPicker } from './roaming-duck.js';
 import { featureList } from './features.js';
 import { esc } from './html.js';
 import { isRoSoundEnabled } from './ro-feedback.js';
+import { syncPanel, syncTime } from './sync-view.js';
 import { resetTrackingData } from './tracking-reset.js';
 import { workoutLogbookHtml } from './workout-logbook.js';
 
@@ -20,9 +21,12 @@ function backupPreview(backup) {
     '<button class="btn secondary" data-action="restore-cancel">Cancel</button></div></div>';
 }
 
-function dataVault(backupStatus, pendingBackup, persistenceLabel) {
-  return '<section class="card stack codex-vault"><div class="notice"><strong>Saved on this device only.</strong> ' +
-    "Your sets and templates stay in this browser's local storage. They are not sent to us or synced to another device. " +
+function dataVault(backupStatus, pendingBackup, persistenceLabel, synced) {
+  return '<section class="card stack codex-vault"><div class="notice">' + (synced
+    ? '<strong>Saved on this device and synced.</strong> Restoring a backup or resetting records disconnects sync first. ' +
+      'Connecting again brings back what is still on the server. '
+    : "<strong>Saved on this device only.</strong> Your sets and templates stay in this browser's local storage. " +
+      'They are not sent to us or synced to another device. ') +
     'Clearing website data, deleting the Home Screen app, or switching devices can remove access to them.</div>' +
     '<div class="quick-actions"><button class="btn" data-action="backup-export">Download full backup (.json)</button>' +
     '<button class="btn secondary" data-action="backup-verify">Check saved data integrity</button>' +
@@ -90,7 +94,7 @@ function calendarPanel(reminder) {
 }
 
 export function toolsView(state, options, { shellHeading, heading, today, timerRemaining }, storage) {
-  const { pendingBackup, resetBackupReady, storagePersistenceStatusLabel, walkerDataUrl, slimeHitEnabled, duck = 'off', ducks = 0, emotions = 'off' } = options;
+  const { pendingBackup, resetBackupReady, storagePersistenceStatusLabel, walkerDataUrl, slimeHitEnabled, duck = 'off', ducks = 0, emotions = 'off', sync = null } = options;
   const resetCounts = resetTrackingData(state).counts;
   const backupStatus = workoutBackupStatus(storage, today());
   const avatarStatus = walkerDataUrl
@@ -104,7 +108,9 @@ export function toolsView(state, options, { shellHeading, heading, today, timerR
   <div class="codex-utility-intro"><strong>Keep your journey safe</strong>` +
     `<span>Your logs stay on this device. Download a backup before testing restores or changing devices.</span></div>
   <div class="section-label" id="tools-backup"><h2>Data vault</h2><span>Local to this browser</span></div>` +
-    `${dataVault(backupStatus, pendingBackup, storagePersistenceStatusLabel)}
+    `${dataVault(backupStatus, pendingBackup, storagePersistenceStatusLabel, sync?.connected)}
+  ${sync ? `<div class="section-label" id="tools-sync"><h2>Phone and PC sync</h2><span>Optional</span></div>
+  <section class="card stack" id="sync-panel">${syncPanel(state, sync, syncTime)}</section>` : ''}
   <div class="section-label"><h2>Reset tracking records</h2><span>Keep uploaded workouts</span></div>
   ${resetPanel(resetCounts, resetBackupReady)}
   <div class="section-label"><h2>iPhone QA · preview only</h2></div>` +

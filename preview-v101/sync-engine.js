@@ -1,4 +1,4 @@
-// Runs one sync at a time: receive, merge, save on this device, then send. Not loaded by the app yet.
+// Runs one sync at a time: receive, merge, save on this device, then send.
 // Decision: docs/decisions/2026-12-26-optional-two-way-sync.md, step S4.
 //
 // Closing the app at any point is safe. Records are saved before the sync notes, so the next sync finds
@@ -52,18 +52,21 @@ function merge(...args) {
   try { return mergeSync(...args); } catch (error) { throw new SyncError('unreadable', error.message); }
 }
 
-export function syncEngine({ server, store, records, locks = globalThis.navigator?.locks, now = () => new Date() }) {
-  // Only one window syncs at a time. The others wait for their turn.
-  async function alone(work) {
-    if (!locks) throw new SyncError('unsupported', 'This browser cannot sync safely.');
-    const signal = AbortSignal.timeout(LOCK_WAIT);
-    let started = false;
-    try { return await locks.request(LOCK, { signal }, () => { started = true; return work(); }); } catch (error) {
-      if (!started && signal.aborted) throw new SyncError('busy', 'Another window is still syncing.');
-      throw error;
-    }
+// Only one window syncs at a time. The others wait for their turn.
+async function alone(locks, work) {
+  if (!locks) throw new SyncError('unsupported', 'This browser cannot sync safely.');
+  const signal = AbortSignal.timeout(LOCK_WAIT);
+  let started = false;
+  try { return await locks.request(LOCK, { signal }, () => { started = true; return work(); }); } catch (error) {
+    if (!started && signal.aborted) throw new SyncError('busy', 'Another window is still syncing.');
+    throw error;
   }
+}
+// Forgets the sync notes and login only. Records stay on this device and on the server.
+// Await this before restoring a backup or resetting tracking, or the change would be sent to the other device.
+export const disconnectSync = ({ store, locks = globalThis.navigator?.locks }) => alone(locks, () => store.clear());
 
+export function syncEngine({ server, store, records, locks = globalThis.navigator?.locks, now = () => new Date() }) {
   async function checkServer(link) {
     const found = await server.state();
     if (found.format !== SYNC_FORMAT) throw new SyncError('outdated', 'Update the app to sync. Your records are saved on this device.');
@@ -108,25 +111,29 @@ export function syncEngine({ server, store, records, locks = globalThis.navigato
 
   return {
     // Joins this device to the server. Nothing is sent or received until the first sync.
-    connect: () => alone(async () => {
+    connect: () => alone(locks, async () => {
       if (await store.load()) throw new SyncError('connected', 'This device is already connected.');
       const { copy, format } = await checkServer();
       await store.save(null, { link: { copy, format, cursor: 0, lastSync: null }, memory: newMemory() });
     }),
-    // Forgets the sync notes only. Records stay on this device and on the server.
-    // Call and await this before restoring a backup or resetting tracking.
-    disconnect: () => alone(() => store.clear()),
+    disconnect: () => disconnectSync({ store, locks }),
+    // Starts over from the server's records, so anything missing here comes back at the next sync.
+    // Nothing is removed. A record that differs is asked about.
+    rejoin: () => alone(locks, async () => {
+      const saved = await store.load();
+      if (saved) await store.save(saved, { link: { ...saved.link, cursor: 0, lastSync: null }, memory: newMemory() });
+    }),
     // confirmed: names of missing records the owner agreed to remove everywhere.
-    sync: ({ confirmed = [] } = {}) => alone(() => run(confirmed)),
+    sync: ({ confirmed = [] } = {}) => alone(locks, () => run(confirmed)),
     // lastSync is null until the first full sync succeeds.
-    status: () => alone(async () => {
+    status: () => alone(locks, async () => {
       const saved = await store.load();
       if (!saved) return { connected: false };
       const merged = mergeSync(records.read().state, saved.memory);
       return { connected: true, lastSync: saved.link.lastSync, conflicts: merged.conflicts ?? [], missing: merged.stopped ?? [] };
     }),
     // conflict: as shown to the owner. If either side has changed since, nothing is settled.
-    settle: (conflict, value) => alone(async () => {
+    settle: (conflict, value) => alone(locks, async () => {
       const saved = await store.load(), local = records.read();
       const shown = saved && mergeSync(local.state, saved.memory).conflicts?.find(c => c.name === conflict.name);
       if (!shown || stable([shown.local, shown.server]) !== stable([conflict.local, conflict.server]))
