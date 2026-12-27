@@ -7,7 +7,7 @@ FitnessPilot is a local-first, no-account workout and food tracker served from G
 | Area | Path | Default rule |
 | --- | --- | --- |
 | Preview app | `preview-v101/` | Where feature work goes. The folder name is historical; it is **not** the app version. |
-| Production app | repo root: `index.html`, `app.js`, `core.js`, `sw.js`, `manifest.webmanifest`, `styles.css`, `ro-*` | **Do not change** unless the owner explicitly approves a production change in the request. |
+| Old address (the root app is retired) | repo root: `index.html`, `old-records.js`, `sw.js`, `manifest.webmanifest`; old files in `archive/root-app/` | **Do not change** unless the owner explicitly approves a production change in the request. |
 | Records | `docs/decisions/`, `docs/plans/`, `ROADMAP.md` | Read before changing behaviour. Edit only when the request asks you to; for roadmap status cells see section 9. |
 | Tests and CI | `tests/`, `scripts/`, `.github/workflows/` | Add or update tests with the change. Do not weaken an existing test to make it pass. |
 | Content | `templates/`, `examples/`, `archive/` | Leave alone unless the request names them. |
@@ -53,7 +53,7 @@ Any new CSS, JS or SVG that `preview-v101/index.html` loads must be added to the
 
 ## 5. Data and storage — never break saved records
 
-- Storage keys are fixed: production `fitnesspilot.web.v1`, preview `fitnesspilot.preview.v101.v1`. Do not rename or reuse them, and do not add a migration that drops existing records.
+- Storage keys are fixed: retired root app `fitnesspilot.web.v1` (still downloadable from the root page), current app `fitnesspilot.preview.v101.v1`. Do not rename or reuse them, and do not add a migration that drops existing records.
 - Keep backups and restore backward-compatible with existing exports.
 - Never tell the user to clear Safari or site data to force an update; it can delete their records.
 - Keep the offline cache scoped to the preview, and keep existing `[PT Review]` messaging.

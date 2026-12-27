@@ -4,7 +4,7 @@ Noted 2026-12-25. **The open checks below have not been acted on yet.** These ar
 
 ## Must be settled before charging money
 
-- [ ] **Button sound.** `preview-v101/ro-sound-data.js`, and a shortened edit in the root `ro-sound-data.js`. Source and licence are not recorded. Find written permission, or replace it with a CC0 sound.
+- [ ] **Button sound.** `preview-v101/ro-sound-data.js`, and a shortened edit in `archive/root-app/ro-sound-data.js`. Source and licence are not recorded. Find written permission, or replace it with a CC0 sound.
 - [ ] **App name.** Another product, [FitnessPilot](https://www.fitnesspilot.app/), offers fitness and diet plans, and several apps are named FitPilot. No official trademark register has been searched. Search the registers where the app will be sold, or choose another name.
 - [ ] **Slime picture.** `preview-v101/slime-hit.svg` is recorded as original. Check that it does not look too close to a well-known game character, or replace it.
 

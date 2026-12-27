@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyState as prodEmpty, parseWorkouts as parseProd, addWorkouts as addProd } from '../core.js';
+import { emptyState as prodEmpty, parseWorkouts as parseProd, addWorkouts as addProd } from '../archive/root-app/core.js';
 import { emptyState, addWorkouts, validateBackup } from '../preview-v101/core.js';
 import { templatesFromBackup } from '../preview-v101/template-transfer.js';
 

@@ -29,5 +29,10 @@ Pulldowns are already entered and labelled in kg. No app change is needed.
 
 ## D3: the old root app
 
-Retiring it is agreed in principle. The files are production files, so the exact list still needs the owner's approval before any
-branch or commit. Records saved by the old app (`fitnesspilot.web.v1`) must stay untouched and exportable.
+Approved by the owner on 2026-12-27, including the file list. The pull request stays unmerged until iPhone checks O1–O9 pass.
+
+- Moved to `archive/root-app/`: `app.js`, `core.js`, `styles.css`, `ro-theme.css`, `ro-unified.css`, `ro-feedback.js`,
+  `ro-sound-data.js`, and the old `index.html` as text so a second copy of the app cannot be opened.
+- Replaced: `index.html`, `sw.js` and `manifest.webmanifest`. Added: `old-records.js`.
+- Records saved by the old app (`fitnesspilot.web.v1`) stay untouched and can be downloaded from the root page.
+- The current app's address, storage keys, offline cache and sync do not change.
