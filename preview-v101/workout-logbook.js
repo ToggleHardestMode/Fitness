@@ -1,3 +1,4 @@
+import { weightBasis, weightLabel } from './set-units.js';
 // Read-only historical workout logbook. Uses the exact template ID saved with each set,
 // so a later custom template or weekly schedule edit cannot relabel older sessions.
 const isWorking = log => log.isWarmup !== true && log.kind !== 'warmup';
@@ -25,7 +26,7 @@ export function workoutLogbook(state, limit = 15) {
     const item = {
       exercise:exercise.name, exerciseIndex:log.exerciseIndex, set:log.set,
       kg:log.kg, reps:log.reps, rpe:log.rpe, notes:log.notes || '',
-      unit:exercise.repUnit === 'seconds_per_side' ? 'seconds/side' : 'reps',
+      unit:exercise.repUnit === 'seconds_per_side' ? 'seconds/side' : 'reps', weightBasis:weightLabel(exercise),
       warmup:!isWorking(log)
     };
     sessions.get(id).items.push(item);
@@ -47,7 +48,7 @@ export function workoutLogbookHtml(state) {
   if (!report.totalSessions) return '<p class="hint">No workout sets saved yet. Your training history will appear here after a logged session.</p>';
   const rows=report.sessions.map(session=>{
     const cells=session.items.map(item=>{
-      const count=`${number(item.kg)} kg × ${number(item.reps)} ${item.unit}`;
+      const count=`${number(item.kg)} ${item.weightBasis} × ${number(item.reps)} ${item.unit === 'reps' ? 'reps' : 'seconds per side'}`;
       return `<li><span>${safeText(item.exercise)} · Set ${item.set}${item.warmup?' (warm-up)':''}</span><span>${safeText(count)}${item.rpe == null?'':` · RPE ${safeText(item.rpe)}`}</span>${item.notes?`<small>${safeText(item.notes)}</small>`:''}</li>`;
     }).join('');
     return `<details class="v158-session"><summary><span><strong>${safeText(session.date)}</strong> · ${safeText(session.workout)}<small>${safeText(session.version)} · ${session.workingSets} working sets · ${number(session.volume)} kg × reps</small></span><span aria-hidden="true">⌄</span></summary><ul>${cells}</ul></details>`;
@@ -65,7 +66,7 @@ const csvValue = value => {
 export function workoutLogbookCsv(state) {
   // The UI limits to 15; CSV exports every valid saved set, without a date cap.
   const lines=[['Date','Workout','Source version','Exercise','Set','Weight kg',
-    'Reps or seconds per side','Unit','RPE','Working set','Notes'].map(csvValue).join(',')];
+    'Reps or seconds per side','Unit','RPE','Working set','Notes','Weight basis'].map(csvValue).join(',')];
   const templates=new Map((state.templates || []).map(t=>[t.id,t]));
   const seen=new Set(),items=[];
   for(const log of state.logs || []) {
@@ -82,7 +83,7 @@ export function workoutLogbookCsv(state) {
     lines.push([
       log.date,t.name,t.sourceVersion||'Legacy',ex.name,log.set,log.kg,log.reps,
       ex.repUnit==='seconds_per_side'?'seconds/side':'reps',log.rpe,
-      isWorking(log)?'Yes':'No',log.notes||''
+      isWorking(log)?'Yes':'No',log.notes||'',weightBasis(ex)
     ].map(csvValue).join(','));
   }
   return '\uFEFF'+lines.join('\r\n')+'\r\n';
