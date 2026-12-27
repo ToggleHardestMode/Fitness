@@ -1,4 +1,4 @@
-import { weightLabel } from './set-units.js';
+import { weightBasis, weightLabel } from './set-units.js';
 // Read-only historical workout logbook. Uses the exact template ID saved with each set,
 // so a later custom template or weekly schedule edit cannot relabel older sessions.
 const isWorking = log => log.isWarmup !== true && log.kind !== 'warmup';
@@ -83,7 +83,7 @@ export function workoutLogbookCsv(state) {
     lines.push([
       log.date,t.name,t.sourceVersion||'Legacy',ex.name,log.set,log.kg,log.reps,
       ex.repUnit==='seconds_per_side'?'seconds/side':'reps',log.rpe,
-      isWorking(log)?'Yes':'No',log.notes||'',weightLabel(ex)
+      isWorking(log)?'Yes':'No',log.notes||'',weightBasis(ex)
     ].map(csvValue).join(','));
   }
   return '\uFEFF'+lines.join('\r\n')+'\r\n';
