@@ -10,6 +10,7 @@ export const FUNCTION_CHANGES = Object.freeze({none: 'No change noticed', walkin
 export const SERIOUS_CHANGES = Object.freeze(['new_weakness', 'worse_weakness', 'walking_change']);
 // Only the owner's confirmation settles one. It is written into the notes of a later general entry with "No change noticed", so an
 // ordinary check, an entry added afterwards or a sync from the other device can never settle it by accident.
+export const SYMPTOM_NOTES_MAX = 500;
 export const settledNote = date => `Weakness or walking change of ${date} was assessed or has resolved.`;
 const settledDates = entry => [...String(entry.notes ?? '').matchAll(/Weakness or walking change of (\d{4}-\d{2}-\d{2}) was assessed or has resolved\./g)].map(m => m[1]);
 export const canSettleWeakness = (entry, weakness) => (entry.templateId ?? null) === null && entry.functionChange === 'none' && entry.date > weakness;
@@ -55,7 +56,7 @@ export function validateSymptomLogs(state) {
     choose(FUNCTION_CHANGES,entry.functionChange,'functional change');
     if (!Number.isInteger(entry.severity) || entry.severity < 0 || entry.severity > 10) fail('Symptom severity must be a whole number from 0 to 10.');
     if (typeof entry.tingling !== 'boolean' || typeof entry.numbness !== 'boolean') fail('Symptom tingling/numbness must be checked or unchecked.');
-    if (typeof entry.notes !== 'string' || entry.notes.length > 500) fail('Symptom notes must be no more than 500 characters.');
+    if (typeof entry.notes !== 'string' || entry.notes.length > SYMPTOM_NOTES_MAX) fail(`Symptom notes must be no more than ${SYMPTOM_NOTES_MAX} characters.`);
     if (entry.templateId !== null) {
       if (typeof entry.templateId !== 'string' || !state.templates.some(t => t.id === entry.templateId)) fail('Symptom entry refers to a missing workout.');
       if (entry.exerciseIndex !== null) {

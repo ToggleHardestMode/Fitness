@@ -4,7 +4,7 @@ import { muscleWeek } from './muscle-stats.js';
 import { impactTable } from './v-taper-plan.js';
 import { esc } from './html.js';
 import { resetTrackingData } from './tracking-reset.js';
-import { addSymptomEntry, canSettleWeakness, openWeakness, settledNote } from './symptom-journal.js';
+import { addSymptomEntry, canSettleWeakness, openWeakness, settledNote, SYMPTOM_NOTES_MAX } from './symptom-journal.js';
 import { V101_CSV, V101_VERSION, V101_EQUIPMENT } from './v101-data.js';
 import { V102_CSV, V102_VERSION, V102_EQUIPMENT } from './v102-data.js';
 import { V103_CSV, v103Templates } from './v103-data.js';
@@ -1773,7 +1773,11 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
           `Has the weakness or walking change you recorded on ${weakness} been assessed, or has it resolved?\n\n` +
             'OK: end the pause on your lifts. The app cannot check this, and a saved entry cannot be edited.\n\n' +
             'Cancel: save this entry and keep the pause.');
-        if (settles) draft.notes = [draft.notes.trim(), settledNote(weakness)].filter(Boolean).join(' ');
+        if (settles) {
+          const room = SYMPTOM_NOTES_MAX - settledNote(weakness).length - 1;
+          if (draft.notes.trim().length > room) throw Error(`Not saved. Your confirmation is added to the notes, so shorten them to ${room} characters.`);
+          draft.notes = [draft.notes.trim(), settledNote(weakness)].filter(Boolean).join(' ');
+        }
         commit(
           addSymptomEntry(state, draft),
           'Symptom observation saved locally and included in full backups.'
