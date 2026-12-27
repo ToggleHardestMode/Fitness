@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [main, a, b, c, d, layout]
+        part: [walk1, walk2]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -20,7 +20,7 @@ jobs:
       - run: |
           python -m pip install playwright==1.56.0
           python -m playwright install --with-deps webkit
-      - run: python qa/seeded-browser/webkit_run.py ${{ matrix.part }} "$RUNNER_TEMP/out"
+      - run: python qa/seeded-browser/iphone_walk.py "$RUNNER_TEMP/out" webkit -
       - if: always()
         uses: actions/upload-artifact@v4
         with:
