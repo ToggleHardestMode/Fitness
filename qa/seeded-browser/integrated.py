@@ -10,6 +10,7 @@ from http.server import ThreadingHTTPServer
 import json
 from pathlib import Path
 import threading
+import traceback
 
 from fixture import FOOD_KEY, WORKOUT_KEY, LAST_DAY, create_fixtures, validate_fixture
 from verify import check_repo, get_store, select_day, set_seed
@@ -2786,6 +2787,7 @@ def main():
     try:
         report = smoke(root, args.chromium, args.headed)
     except (AssertionError, RuntimeError, ValueError) as error:
+        traceback.print_exc()
         parser.exit(1, "B096 BROWSER SMOKE FAILED: " + str(error) + "\n")
     print(json.dumps(report, indent=2, sort_keys=True))
 
