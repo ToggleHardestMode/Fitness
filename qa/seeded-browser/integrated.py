@@ -2714,6 +2714,7 @@ def check_sync_screens(context, base, errors):
     page.wait_for_function("() => document.querySelector('.preview-banner').textContent.includes('SYNC ON')")
     assert page.locator("#draft-note").is_visible()
     assert page.locator("#sets-form [name^=kg]").first.input_value() == "27"
+    page.once("dialog", lambda dialog: dialog.accept())
     page.locator("[data-action='draft-discard']").click()
     go(page, "tools")
 
