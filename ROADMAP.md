@@ -90,7 +90,7 @@ Starts after step 1.4 and after the owner's iPhone session (findings from it go 
 
 | Step | ID | Work | Done when | Needs | Status |
 |---|---|---|---|---|---|
-| 5.1 | B101, B123 | Root `index.html` becomes a short page linking to `preview-v101/`; old root app files move to `archive/root-app/`. The preview URL, storage keys and cache scope do not change. These are production files: the agent lists them and asks, and makes no branch or commit before the owner's explicit production approval. Follow the release gates in `docs/decisions/2026-11-05-roadmap-owner-decisions.md`. | Gate list ticked or marked not applicable in the pull request. | Owner decision D3, production approval, O1–O9 passed | Built, file list approved 2026-12-27; merge waits for O1–O9 |
+| 5.1 | B101, B123 | Root `index.html` becomes a short page linking to `preview-v101/`; old root app files move to `archive/root-app/`. The preview URL, storage keys and cache scope do not change. These are production files: the agent lists them and asks, and makes no branch or commit before the owner's explicit production approval. Follow the release gates in `docs/decisions/2026-11-05-roadmap-owner-decisions.md`. | Gate list ticked or marked not applicable in the pull request. | Owner decision D3, production approval, O1–O9 passed (file list approved 2026-12-27; do not merge before the iPhone checks) | PR #214 |
 
 ## Owner checklist
 
