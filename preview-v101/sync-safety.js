@@ -22,13 +22,16 @@ export function syncPause() {
 }
 
 // The records as the safety rules must see them. If the devices disagree about a symptom entry it counts as a concern, and
-// if they disagree about a clearance that exercise counts as not cleared, until the owner chooses.
+// if they disagree about a clearance that exercise counts as not cleared, until the owner chooses. A disputed entry also
+// counts as unsure, so a general one pauses every lift.
 export function carefulState(state) {
   const symptoms = disputes('symptom'), clearances = new Set(disputes('clearance').flat().map(exerciseOf));
   if (!symptoms.length && !clearances.size) return state;
-  const worst = versions => versions.filter(isConcern).sort((a, b) =>
-    SERIOUS.includes(b.functionChange) - SERIOUS.includes(a.functionChange) || b.severity - a.severity)[0]
-    ?? { ...versions[0], functionChange: 'unsure' };
+  const worst = versions => {
+    const entry = versions.filter(isConcern).sort((a, b) =>
+      SERIOUS.includes(b.functionChange) - SERIOUS.includes(a.functionChange) || b.severity - a.severity)[0] ?? versions[0];
+    return SERIOUS.includes(entry.functionChange) ? entry : { ...entry, functionChange: 'unsure' };
+  };
   const entries = new Map((state.symptomLogs ?? []).map(e => [scope(e), e]));
   for (const versions of symptoms) entries.set(scope(versions[0]), worst(versions));
   return { ...state, symptomLogs: [...entries.values()],

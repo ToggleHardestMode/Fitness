@@ -17,6 +17,7 @@ export function symptomPanel(date, state, selectedTemplate, listed = state.templ
   return `<div class="section-label"><h2>Symptom response journal</h2><span>Optional · Private on this device</span></div>
     <section class="card"><div class="notice warn"><strong>[PT Review] remains required for lower-body templates.</strong> This journal records observations; it never approves a movement or increases loads. New saddle numbness, bladder/bowel problems, or rapidly worsening weakness require urgent medical evaluation.</div>
     <p class="hint">Entries are attached to the selected <strong>workout date</strong>, including next-day/48-hour follow-up. Select each observation time explicitly. If an entry already exists for that scope and time, no data is overwritten.</p>
+    <p class="hint"><strong>What pauses targets:</strong> an entry for a workout or exercise pauses that workout or exercise. A general entry pauses lower-body and PT-review lifts. Weakness, a walking change or “unsure” pauses every lift.</p>
     <form id="symptom-form" class="stack">
       <div class="metrics-grid">
         <label><span class="form-label">When did you check?</span><select required class="field" name="timepoint">${options(SYMPTOM_TIMEPOINTS,'time')}</select></label>

@@ -14,16 +14,26 @@ const ptReview = (template, exercise) =>
 export const isConcern = row => row.severity !== 0 || row.tingling !== false ||
   row.numbness !== false || row.location !== "none" || row.functionChange !== "none";
 
-// General entries apply to every exercise; workout and exercise entries only to their own.
+// General entries can apply to every exercise; workout and exercise entries only to their own.
 const inScope = (row, templateId, exerciseIndex) => row.templateId == null || (row.templateId === templateId &&
   (row.exerciseIndex == null || row.exerciseIndex === exerciseIndex));
+
+// Owner decision 2026-12-27 (B116): a general entry pauses targets for lower-body and PT-review lifts, not for upper-body ones.
+// Weakness, walking changes or an unsure answer still pause every lift, and so does any lift not clearly upper-body.
+const WHOLE_BODY = ["new_weakness", "worse_weakness", "walking_change", "unsure"];
+const UPPER = /^(chest|back|upper back|lats|shoulders|arms|biceps|triceps|forearms)$/i;
+const NOT_UPPER = new RegExp("\\b(deadlifts?|rdls?|romanian|good mornings?|squats?|lunges?|step-?ups?|hips?|glutes?|legs?|calf|calves|" +
+  "hamstrings?|back extensions?|hyperextensions?|rack pulls?|swings?|cleans?|snatch(es)?|carry|carries)\\b", "i");
+const upperBody = exercise => UPPER.test(String(exercise.muscle ?? "").trim()) && !NOT_UPPER.test(String(exercise.name ?? ""));
+const pauses = (row, template, exercise) => isConcern(row) && (row.templateId != null ||
+  WHOLE_BODY.includes(row.functionChange) || ptReview(template, exercise) || !upperBody(exercise));
 const daysBetween = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
 // Owner decision 2026-12-25: a longer break never leads to more weight or reps.
 export const MAX_BREAK_DAYS = 21;
 
-function responseDetails(state, date, templateId, exerciseIndex) {
+function responseDetails(state, date, templateId, exerciseIndex, concerns = isConcern) {
   const rows = (state.symptomLogs || []).filter(row => row.date === date && inScope(row, templateId, exerciseIndex));
-  if (rows.some(isConcern)) return {status:"concerning", reason:"Concerning symptoms were recorded."};
+  if (rows.some(concerns)) return {status:"concerning", reason:"Concerning symptoms were recorded."};
   const missing = ["before", "after", "next_day"].filter(timepoint =>
     !rows.some(row => row.timepoint === timepoint));
   if (!missing.length) return {status:"complete"};
@@ -92,7 +102,17 @@ export function getExerciseJourney(state, templateId, exerciseIndex) {
   return {template, exercise, day1, firstExerciseDay:first?.date || null, sessions, linkedSessions, allSessions, calibrated};
 }
 
-export function recommendNextExercise(state, {templateId, exerciseIndex, date}) {
+export function recommendNextExercise(state, selection) {
+  const plan = nextPlan(state, selection), {templateId, exerciseIndex, date} = selection;
+  if (!plan.targets.length) return plan;
+  // Say so when a target is shown although a general symptom entry exists.
+  const noted = (state.symptomLogs || []).filter(row => row.templateId == null && row.date >= plan.priorDate && row.date <= date &&
+    inScope(row, templateId, exerciseIndex) && isConcern(row)).map(row => row.date).sort().at(-1);
+  return noted ? {...plan, reason:plan.reason + " You logged a general symptom on " + noted +
+    ". It does not pause upper-body lifts. Stop if this lift brings symptoms on or makes them worse."} : plan;
+}
+
+function nextPlan(state, {templateId, exerciseIndex, date}) {
   if (!DATE.test(date)) throw Error("Next workout date must be YYYY-MM-DD.");
   const journey = getExerciseJourney(state, templateId, exerciseIndex);
   const {template, exercise} = journey;
@@ -121,11 +141,12 @@ export function recommendNextExercise(state, {templateId, exerciseIndex, date}) 
   }
   const repeat = latest.sets.map(row => ({set:row.set, kg:row.kg, reps:row.reps}));
   const hold = reason => ({...base, status:"hold", targets:repeat, reason});
-  const response = responseDetails(state, latest.date, templateId, exerciseIndex);
+  const concerns = row => pauses(row, template, exercise);
+  const response = responseDetails(state, latest.date, templateId, exerciseIndex, concerns);
   if (response.status === "concerning")
     return {...base, status:"symptom-review", reason:"Concerning symptoms were recorded. No target is suggested."};
   const since = (state.symptomLogs || []).filter(row => row.date > latest.date && row.date <= date &&
-    inScope(row, templateId, exerciseIndex) && isConcern(row)).map(row => row.date).sort().at(-1);
+    inScope(row, templateId, exerciseIndex) && concerns(row)).map(row => row.date).sort().at(-1);
   if (since) return {...base, status:"symptom-review",
     reason:"Concerning symptoms were recorded " + (since === date ? "on this workout date" : "on " + since) +
       ", after your last session of this exercise. No target is suggested."};

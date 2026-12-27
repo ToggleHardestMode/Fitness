@@ -83,8 +83,8 @@ Starts after step 1.4 and after the owner's iPhone session (findings from it go 
 | 4.3 | B105 | Calendar export: event UIDs are derived from weekday and workout, not from the export time, so re-importing updates instead of duplicating. | Two exports a day apart give identical UIDs (test). | — | PR #211 |
 | 4.4 | B068, B069 | Show the metric dictionary on the Dashboard: each number has a "how is this counted" disclosure with direct and indirect set maths, and missing inputs are shown as missing. | Uses `metric-selectors.js` (ties to 2.5). | 2.2 | Open |
 | 4.5 | B064 | A plain `export.html` page with no dependency on `app.js` that downloads the raw contents of both storage keys as one JSON file. | Works in the browser job with `app.js` deleted from the served folder. | 1.2 | In source (#182) |
-| 4.6 | B113 | Pulldown logging units. | — | Owner decision D2 | Blocked |
-| 4.7 | B116 | Scope of a general symptom entry. Current behaviour stays until decided. | — | Owner decision D1 | Blocked |
+| 4.6 | B113 | Pulldown logging units: kg, already labelled in the app. | — | — | In source (#210) |
+| 4.7 | B116 | A general symptom entry pauses lower-body and PT-review lifts, not every lift. Rules: `docs/decisions/2026-12-27-symptom-scope-pulldowns-root-app.md`. | — | — | PR #213 |
 
 ### Stage 5 — make the preview the app
 
@@ -118,9 +118,9 @@ Write the date and pass/fail for each step under "Device log" below.
 
 | # | Question | Blocks |
 |---|---|---|
-| D1 | Should a general symptom entry block progression for every exercise that day, or only lower-body and PT-review ones? (B116) | 4.7 |
-| D2 | What do you use for pulldowns: cable/plates in kg, or a band? (B113) | 4.6 |
-| D3 | Retire the old root app in favour of the preview? (B101) | 5.1 |
+| D1 | Should a general symptom entry block progression for every exercise that day, or only lower-body and PT-review ones? (B116) **Answered 2026-12-27: not every exercise.** | 4.7 |
+| D2 | What do you use for pulldowns: cable/plates in kg, or a band? (B113) **Answered 2026-12-27: kg.** | 4.6 |
+| D3 | Retire the old root app in favour of the preview? (B101) **Answered 2026-12-27: yes; the file list still needs approval.** | 5.1 |
 | D4 | Cosmetics freeze (B089–B091): keep frozen, or pick a review date? | nothing |
 
 ### Device log

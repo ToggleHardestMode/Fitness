@@ -27,7 +27,7 @@ function liftsCard(lifts, nice) {
 function checkCard(state, id, date, today) {
   const after = workoutCheck(state, id, date, 'after');
   const paused = concerningSymptoms(state, id, date) ? `<section class="card st-card"><h2>Recovery first</h2>
-    <p>You logged symptoms for this workout, so increases are paused. Your sets still count.</p></section>` : '';
+    <p>Symptoms are logged for this day, so no increases are suggested here. Your sets still count.</p></section>` : '';
   if (paused && (after || (state.symptomLogs || []).some(row => row.date === date && row.templateId === id && row.timepoint === 'after'))) return paused;
   if (after) return '<section class="card st-card"><h2>After check saved</h2><p>No symptoms recorded right after this workout.</p></section>';
   if (date !== today) return paused;
