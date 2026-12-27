@@ -4,8 +4,9 @@
 entry attached to one workout never paused the others, although the form said it pauses every lift.
 
 **Rule.** The latest such entry pauses every lift and "Can I add a set?", whichever workout or exercise it was logged for. It ends only
-when the owner saves a **later General entry** with "No change noticed" and confirms that it was assessed or has resolved. Checks attached
-to a workout, such as the finish screen's "No symptoms" button, never end it.
+when the owner saves a **later General entry** with "No change noticed" and confirms that it was assessed or has resolved. The
+confirmation is written into that entry's notes. Without it nothing ends the pause: not an ordinary check, not weakness added
+after a newer check, and not a sync from the other device.
 
 - The record format, sync format and PT-review and clearance rules do not change. Other symptom findings keep their earlier rule.
 - The app cannot check whether an assessment took place. This is an app rule, not medical advice.

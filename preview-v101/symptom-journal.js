@@ -8,12 +8,15 @@ export const FUNCTION_CHANGES = Object.freeze({none: 'No change noticed', walkin
 
 // Weakness and walking changes pause every lift, whichever workout they were logged for, until the owner settles them.
 export const SERIOUS_CHANGES = Object.freeze(['new_weakness', 'worse_weakness', 'walking_change']);
-// Only a later general entry marked "No change noticed" settles one. Routine checks belong to a workout, so they cannot.
-export const settlesWeakness = entry => (entry.templateId ?? null) === null && entry.functionChange === 'none';
+// Only the owner's confirmation settles one. It is written into the notes of a later general entry with "No change noticed", so an
+// ordinary check, an entry added afterwards or a sync from the other device can never settle it by accident.
+export const settledNote = date => `Weakness or walking change of ${date} was assessed or has resolved.`;
+const settledDates = entry => [...String(entry.notes ?? '').matchAll(/Weakness or walking change of (\d{4}-\d{2}-\d{2}) was assessed or has resolved\./g)].map(m => m[1]);
+export const canSettleWeakness = (entry, weakness) => (entry.templateId ?? null) === null && entry.functionChange === 'none' && entry.date > weakness;
 export function openWeakness(state, date) {
   const upTo = (state.symptomLogs ?? []).filter(e => e.date <= date);
   const latest = upTo.filter(e => SERIOUS_CHANGES.includes(e.functionChange)).map(e => e.date).sort().at(-1);
-  return latest && !upTo.some(e => e.date > latest && settlesWeakness(e)) ? latest : null;
+  return latest && !upTo.some(e => canSettleWeakness(e, latest) && settledDates(e).some(d => d >= latest)) ? latest : null;
 }
 
 const fail = message => { throw new Error(message); };

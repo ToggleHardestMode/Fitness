@@ -133,7 +133,7 @@ function nextPlan(state, {templateId, exerciseIndex, date}) {
   const weakness = openWeakness(state, date);
   if (weakness) return {...base, status:"symptom-review",
     reason:"Weakness or a walking change was recorded on " + weakness + ". Every lift stays paused. New or worsening weakness " +
-      "needs prompt medical assessment. Once it has been assessed or has resolved, save a General symptom entry with “No change noticed”."};
+      "needs prompt medical assessment. Once it has been assessed or has resolved, save a General symptom entry with “No change noticed” and confirm."};
   if (!latest) {
     const linked = journey.linkedSessions.filter(row => row.date < date).at(-1);
     if (!linked) return {...base, status:"no-history",

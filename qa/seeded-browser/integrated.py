@@ -2006,14 +2006,14 @@ def check_weakness_pause(context, base, errors):
     assert "Private on this device" not in page.locator("#main").inner_text()
     asked = []
 
-    def save(workout, accept):
+    def save(workout, accept, time="before"):
         def answer(dialog):
             asked.append(dialog.message)
             dialog.accept() if accept else dialog.dismiss()
         page.once("dialog", answer)
         form = page.locator("#symptom-form")
         form.locator('[name="templateId"]').select_option(workout)
-        for name, value in (("timepoint", "before"), ("side", "none"), ("location", "none"), ("functionChange", "none")):
+        for name, value in (("timepoint", time), ("side", "none"), ("location", "none"), ("functionChange", "none")):
             form.locator(f'[name="{name}"]').select_option(value)
         form.locator('[name="severity"]').fill("0")
         form.locator('button[type="submit"]').click()
@@ -2021,9 +2021,10 @@ def check_weakness_pause(context, base, errors):
         return len(get_store(page, WORKOUT_KEY)["symptomLogs"])
 
     assert save("fixture-upper-001", True) == 2 and asked == [] and paused.count() > 0
-    assert save("", False) == 2 and len(asked) == 1 and paused.count() > 0
-    assert "2026-10-20" in asked[0] and "assessed or has resolved" in asked[0]
-    assert save("", True) == 3 and len(asked) == 2 and paused.count() == 0
+    assert save("", False, "before") == 3 and len(asked) == 1 and paused.count() > 0
+    assert "2026-10-20" in asked[0] and "keep the pause" in asked[0]
+    assert save("", True, "after") == 4 and len(asked) == 2 and paused.count() == 0
+    assert "2026-10-20 was assessed or has resolved" in get_store(page, WORKOUT_KEY)["symptomLogs"][-1]["notes"]
     page.close()
 
 

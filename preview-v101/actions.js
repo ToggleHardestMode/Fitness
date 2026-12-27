@@ -4,7 +4,7 @@ import { muscleWeek } from './muscle-stats.js';
 import { impactTable } from './v-taper-plan.js';
 import { esc } from './html.js';
 import { resetTrackingData } from './tracking-reset.js';
-import { addSymptomEntry, openWeakness, settlesWeakness } from './symptom-journal.js';
+import { addSymptomEntry, canSettleWeakness, openWeakness, settledNote } from './symptom-journal.js';
 import { V101_CSV, V101_VERSION, V101_EQUIPMENT } from './v101-data.js';
 import { V102_CSV, V102_VERSION, V102_EQUIPMENT } from './v102-data.js';
 import { V103_CSV, v103Templates } from './v103-data.js';
@@ -46,7 +46,7 @@ import {
   requestPersistentStorage
 } from './backup-reminder.js';
 import { SYNC_SERVER } from './sync-config.js';
-import { setSyncSafety } from './sync-safety.js';
+import { carefulState, setSyncSafety } from './sync-safety.js';
 import { createSync } from './sync-ui.js';
 import { syncPanel, syncTime } from './sync-view.js';
 import { loadWorkoutState, saveWorkoutState, storedElsewhere } from './state.js';
@@ -1768,13 +1768,14 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
           functionChange: form.elements.functionChange.value,
           notes: form.elements.notes.value
         };
-        const saved = addSymptomEntry(state, draft), weakness = openWeakness(state, draft.date);
-        if (weakness && draft.date > weakness && settlesWeakness(draft) && !confirm(
-          `This ends the pause from the weakness or walking change you recorded on ${weakness}.\n\n` +
-            'Continue only if it has been assessed or has resolved. The app cannot check this, and a saved entry cannot be edited.'
-        )) return;
+        const weakness = openWeakness(carefulState(state), draft.date);
+        const settles = weakness && canSettleWeakness(draft, weakness) && confirm(
+          `Has the weakness or walking change you recorded on ${weakness} been assessed, or has it resolved?\n\n` +
+            'OK: end the pause on your lifts. The app cannot check this, and a saved entry cannot be edited.\n\n' +
+            'Cancel: save this entry and keep the pause.');
+        if (settles) draft.notes = [draft.notes.trim(), settledNote(weakness)].filter(Boolean).join(' ');
         commit(
-          saved,
+          addSymptomEntry(state, draft),
           'Symptom observation saved locally and included in full backups.'
         );
       }
