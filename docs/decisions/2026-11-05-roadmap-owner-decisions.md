@@ -138,3 +138,9 @@ workout, set, schedule or food record is changed by it.
 
 The finish screen shows next targets only from `recommendNextExercise`, assuming a clear
 next-morning check and recovery of 4, and says so. The assumption is never saved.
+
+### Amendment · 2026-12-26 · optional two-way sync, approved when this change is merged
+
+In decision 1, "No two-way sync" and "The phone is the single logging device" are replaced by the
+[optional two-way sync record](2026-12-26-optional-two-way-sync.md). So is the "Two-way sync or automatic
+cross-device merging" line under "Out of scope". The encrypted backup stays. Nothing is built yet, and sync is off by default.

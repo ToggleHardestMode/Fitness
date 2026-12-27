@@ -1,5 +1,6 @@
 import { esc as escapeHtml } from './html.js';
-import {getExerciseJourney, recommendNextExercise} from './strength-journey.js';
+import {getExerciseJourney} from './strength-journey.js';
+import {nextExercise, syncNote} from './sync-safety.js';
 
 // Presentation only. Every point and set comes from persisted completed-workout logs.
 const fmt = number => Number(number).toLocaleString('en-SG', {maximumFractionDigits:2});
@@ -162,7 +163,7 @@ function sessionHistoryMarkup(sessions,range,templateName) {
 function recommendationMarkup(state,journey,today) {
   const latest=journey.sessions.at(-1);
   const date=latest && latest.date>=today?datePlusOne(latest.date):today;
-  const plan=recommendNextExercise(state,{templateId:journey.template.id,
+  const plan=nextExercise(state,{templateId:journey.template.id,
     exerciseIndex:journey.template.exercises.indexOf(journey.exercise),date});
   const candidate=plan.status==='load'||plan.status==='rep';
   const rows=plan.targets;
@@ -170,10 +171,10 @@ function recommendationMarkup(state,journey,today) {
   const repRange=rows.length>0 ? (Math.min(...rows.map(row=>row.reps))===
     Math.max(...rows.map(row=>row.reps))?String(rows[0].reps):
     Math.min(...rows.map(row=>row.reps))+'–'+Math.max(...rows.map(row=>row.reps))):'—';
-  const primary=candidate && sameLoad ? fmt(rows[0].kg)+' kg' : candidate ? 'Per set' : 'Not cleared';
-  const target=candidate ? rows.length+' × '+repRange : 'Review first';
+  const primary=candidate && sameLoad ? fmt(rows[0].kg)+' kg' : candidate ? 'Per set' : plan.status==='sync-wait' ? 'Paused' : 'Not cleared';
+  const target=candidate ? rows.length+' × '+repRange : plan.status==='sync-wait' ? 'Sync first' : 'Review first';
   const status=candidate ? plan.status==='load'?'Weight progression candidate':'Rep progression candidate':
-    plan.status==='pt-review'?'PT review required':
+    plan.status==='sync-wait'?'Targets are paused':plan.status==='pt-review'?'PT review required':
     plan.status==='symptom-review'?'Symptom review required':'Hold / review';
   const detail=candidate?'<div class="sj-candidate-sets">'+rows.map(row=>
     '<span>Set '+row.set+': '+fmt(row.kg)+' kg × '+row.reps+'</span>').join('')+'</div>':
@@ -184,7 +185,7 @@ function recommendationMarkup(state,journey,today) {
     (candidate?'Suggested recorded load':'Suggested load')+'</small><strong>'+
     escapeHtml(primary)+'</strong></div><div><small>Set × rep target</small><strong>'+
     escapeHtml(target)+'</strong></div></div>'+detail+
-    '<p class="sj-recommend-why"><strong>Why: </strong>'+escapeHtml(plan.reason)+'</p>'+
+    '<p class="sj-recommend-why"><strong>Why: </strong>'+escapeHtml(plan.reason)+'</p>'+syncNote()+
     '<div class="sj-next-footer"><small>For '+escapeHtml(date)+' · recorded kg units; per hand or total is not inferred. '+
     'Suggestions never count as completed sets.</small>'+
     '<button class="btn secondary" type="button" data-page="train">Open Train →</button></div></section>';

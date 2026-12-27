@@ -1,0 +1,11 @@
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:0 20px}
+.pair input{min-width:0}
+#report{overflow-wrap:anywhere}#report:focus{outline:none}
+#report .table{overflow-x:auto}
+#report table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}
+#report th,#report td{padding:9px 4px;border-bottom:1px solid #4a4335;text-align:left;vertical-align:top;color:#e6dfd5}
+#report summary{min-height:44px;padding:11px 0;cursor:pointer;color:#f5d89b;font-weight:700}
+#report li{margin:8px 0;line-height:1.5;color:#d8d2cb}#report ul{padding-left:20px;margin:0 0 12px}
+#report h3{margin:14px 0 4px;font-size:15px;color:#eadfcd}
+a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #ffe8b1;outline-offset:2px}
+#report table{overflow-wrap:normal}
