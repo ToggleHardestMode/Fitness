@@ -1057,7 +1057,7 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
         if (storageError) throw Error('Saved data is locked. V10.3 import preview cannot continue.');
         pendingV103 = { workouts: v103Templates(), snapshot: localStorage.getItem(STORAGE_KEY) };
         render();
-        document.querySelector('#v103-import [role=status]')?.scrollIntoView({ behavior: 'instant', block: 'center' });
+        document.querySelector('#v103-import [role=status]')?.scrollIntoView({ behavior: 'instant', block: 'end' });
         return;
       }
       if (act === 'v103-apply') {
