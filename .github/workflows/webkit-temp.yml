@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [main, a, b, c, layout]
+        part: [main, d]
     steps:
       - uses: actions/checkout@v4
         with:

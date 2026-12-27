@@ -19,7 +19,12 @@ class UpgradeHandler(QuietHandler):
     use_upgrade = False
     silent = None  # An Event while testing a connection that opens but sends nothing.
 
+    down = False
+
     def do_GET(self):
+        if self.down:
+            self.close_connection = True
+            return
         if self.silent is not None:
             self.silent.wait(30)
             self.close_connection = True
@@ -75,14 +80,14 @@ def check_offline_upgrade(browser, base, fixtures, errors):
             cache_names = page.evaluate("async () => caches.keys()")
             original = [name for name in cache_names if name.startswith("fitnesspilot-preview-")]
             assert len(original) == 1, "Expected exactly one installed preview cache."
-            context.set_offline(True)
+            setattr(UpgradeHandler, "down", True)
             try:
                 page.reload(wait_until="domcontentloaded")
                 page.locator("nav.bottom-tabs button[data-page='train']").wait_for()
                 assert get_store(page, WORKOUT_KEY) == fixtures[WORKOUT_KEY]
                 assert get_store(page, FOOD_KEY) == fixtures[FOOD_KEY]
             finally:
-                context.set_offline(False)
+                setattr(UpgradeHandler, "down", False)
             findings.append("Real service worker reopens cached app while offline and preserves two stores.")
 
             # Weak signal: the network accepts connections and never answers.
@@ -136,7 +141,7 @@ def check_offline_upgrade(browser, base, fixtures, errors):
             assert get_store(page, WORKOUT_KEY) == fixtures[WORKOUT_KEY]
             assert get_store(page, FOOD_KEY) == fixtures[FOOD_KEY]
 
-            context.set_offline(True)
+            setattr(UpgradeHandler, "down", True)
             try:
                 response = page.reload(wait_until="domcontentloaded")
                 assert response is not None and response.from_service_worker, (
@@ -146,7 +151,7 @@ def check_offline_upgrade(browser, base, fixtures, errors):
                 assert get_store(page, WORKOUT_KEY) == fixtures[WORKOUT_KEY]
                 assert get_store(page, FOOD_KEY) == fixtures[FOOD_KEY]
             finally:
-                context.set_offline(False)
+                setattr(UpgradeHandler, "down", False)
             findings.append("Replacement service worker reopens the app offline and preserves both stores.")
     finally:
         UpgradeHandler.use_upgrade = False

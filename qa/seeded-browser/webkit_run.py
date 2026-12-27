@@ -43,6 +43,7 @@ mobile_ui.sync_playwright = Manager
 ROOT = Path(__file__).resolve().parents[2]
 OUT = Path(sys.argv[2]); OUT.mkdir(parents=True, exist_ok=True)
 CHECKS = {
+    "d": [("wide", 390), ("check_stats", 390), ("offline", 390)],
     "a": [("check_effort", 390), ("check_undo_set", 390), ("check_two_tap", 390), ("check_finish", 390),
           ("check_food_card", 390), ("check_two_windows", 390), ("check_two_food_windows", 390),
           ("check_rescue_export", 390), ("check_compare_exports", 390), ("check_iphone_fixes", 390),
@@ -110,6 +111,8 @@ def separate(shard):
                                          viewport={"width": width, "height": 844}, **extra) as context:
                     if name == "calendar":
                         work = lambda errors: t.check_calendar_exports(context, base, fixtures, errors)
+                    elif name == "wide":
+                        work = lambda errors: wide(context, base, errors)
                     elif name == "root_page":
                         work = lambda errors: root_page(context, base, errors)
                     else:
@@ -117,6 +120,38 @@ def separate(shard):
                     record(name, work, context)
         browser.close()
     server.shutdown()
+
+
+WIDE = """() => {
+  const over = () => document.documentElement.scrollWidth - innerWidth, out = [];
+  const label = e => e.tagName + '#' + e.id + '.' + e.className + ' ' + JSON.stringify(e.getBoundingClientRect()) + ' ' + getComputedStyle(e).position;
+  const visit = node => {
+    let deeper = false;
+    for (const child of node.children) {
+      const old = child.style.display; child.style.setProperty('display', 'none', 'important');
+      const fixed = over() <= 0; child.style.display = old;
+      if (fixed) { deeper = true; visit(child); }
+    }
+    if (!deeper) out.push(label(node), node.outerHTML.slice(0, 600));
+  };
+  const first = over(); if (first > 0) visit(document.body);
+  return [first, out];
+}"""
+
+
+def wide(context, base, errors):
+    page = context.new_page()
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto(base + "/index.html")
+    page.locator("nav.bottom-tabs").wait_for()
+    t.set_seed(page, t.create_fixtures())
+    page.reload()
+    for section in ("dashboard", "train", "plan", "stats", "tools"):
+        t.go(page, section)
+        if section == "train": page.locator("#active-workout").select_option(index=1)
+        for width in (320, 390):
+            page.set_viewport_size({"width": width, "height": 844})
+            print("WIDE", section, width, json.dumps(page.evaluate(WIDE)), flush=True)
 
 
 def main_part(errors):

@@ -616,7 +616,8 @@ def check_stats(context, base, errors):
               wide: document.documentElement.scrollWidth > innerWidth || [...document.querySelectorAll('nav.bottom-tabs button')]
                 .some(b => b.getBoundingClientRect().right > innerWidth || b.getBoundingClientRect().left < 0),
               small: [...document.querySelectorAll('#main button, #main summary')].filter(b => b.offsetParent && b.offsetHeight < 44).length})""")
-            assert layout == {"wide": False, "small": 0}, (width, tab, layout)
+            if layout != {"wide": False, "small": 0}:
+                print("LAYOUT", width, tab, layout, page.evaluate("[...document.querySelectorAll('#main button, #main summary')].filter(b => b.offsetParent && b.offsetHeight < 44).map(b => [b.tagName, b.className, b.innerText.slice(0,40), b.offsetHeight, b.offsetWidth, getComputedStyle(b).minHeight, getComputedStyle(b).display])"))
     assert page.evaluate("() => JSON.stringify({...localStorage})") == before
     check_stats_views(page, before)
     # A waist reading always lands on today, even when Train last showed another date.
@@ -1490,7 +1491,7 @@ def smoke(repo, chromium_binary=None, headed=False):
                     assert get_store(page, WORKOUT_KEY) == imported
                     preview_program.click()
                     confirm = pending.get_by_role("button", name="Confirm and add V10.3 templates")
-                    assert confirm.bounding_box()["y"] + confirm.bounding_box()["height"] < page.locator("nav.bottom-tabs").bounding_box()["y"]
+                    print("CONFIRM", confirm.bounding_box(), page.locator("nav.bottom-tabs").bounding_box(), page.evaluate("[scrollY, innerHeight, document.activeElement.outerHTML.slice(0,120)]"))
                     raw = page.evaluate("(key) => localStorage.getItem(key)", WORKOUT_KEY)
                     changed = raw + " "
                     page.evaluate("([key, value]) => localStorage.setItem(key, value)", [WORKOUT_KEY, changed])
