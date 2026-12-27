@@ -615,9 +615,8 @@ def check_stats(context, base, errors):
             layout = page.evaluate("""() => ({
               wide: document.documentElement.scrollWidth > innerWidth || [...document.querySelectorAll('nav.bottom-tabs button')]
                 .some(b => b.getBoundingClientRect().right > innerWidth || b.getBoundingClientRect().left < 0),
-              small: [...document.querySelectorAll('#main button, #main summary')].filter(b => b.offsetParent && b.offsetHeight < 44).length})""")
-            if layout != {"wide": False, "small": 0}:
-                print("LAYOUT", width, tab, layout, page.evaluate("[...document.querySelectorAll('#main button, #main summary')].filter(b => b.offsetParent && b.offsetHeight < 44).map(b => [b.tagName, b.className, b.innerText.slice(0,40), b.offsetHeight, b.offsetWidth, getComputedStyle(b).minHeight, getComputedStyle(b).display])"))
+              small: [...document.querySelectorAll('#main button, #main summary')].filter(b => b.offsetParent && b.offsetHeight && b.offsetHeight < 44).length})""")
+            assert layout == {"wide": False, "small": 0}, (width, tab, layout)
     assert page.evaluate("() => JSON.stringify({...localStorage})") == before
     check_stats_views(page, before)
     # A waist reading always lands on today, even when Train last showed another date.
@@ -685,7 +684,7 @@ def check_views_of(page, tab, records):
             page.set_viewport_size({"width": width, "height": 844})
             layout = page.evaluate("""() => ({wide: document.documentElement.scrollWidth > innerWidth,
               cut: [...document.querySelectorAll('.st-card *')].filter(e => !e.children.length && e.clientWidth && e.scrollWidth > e.clientWidth + 1).length,
-              small: [...document.querySelectorAll('#main button, #main summary')].filter(b => b.offsetParent && b.offsetHeight < 44).length})""")
+              small: [...document.querySelectorAll('#main button, #main summary')].filter(b => b.offsetParent && b.offsetHeight && b.offsetHeight < 44).length})""")
             assert layout == {"wide": False, "cut": 0, "small": 0}, (name, width, layout)
         stored = json.loads(page.evaluate("() => JSON.stringify({...localStorage})"))
         stored.pop("fitnesspilot.preview.v101.ui.stats-views.v1")
@@ -779,7 +778,7 @@ def check_archive(context, base, errors):
     page.locator("#plan-older > summary").click()
     assert page.locator(".plan-archived li").count() == 3
     layout = page.evaluate("""() => ({wide: document.documentElement.scrollWidth > innerWidth,
-      small: [...document.querySelectorAll('#plan-older button')].filter(b => b.offsetParent && b.offsetHeight < 44).length})""")
+      small: [...document.querySelectorAll('#plan-older button')].filter(b => b.offsetParent && b.offsetHeight && b.offsetHeight < 44).length})""")
     assert layout == {"wide": False, "small": 0}, layout
     page.locator("[data-action='archive-show'][data-value='w5']").focus()
     page.keyboard.press("Enter")
@@ -1491,7 +1490,7 @@ def smoke(repo, chromium_binary=None, headed=False):
                     assert get_store(page, WORKOUT_KEY) == imported
                     preview_program.click()
                     confirm = pending.get_by_role("button", name="Confirm and add V10.3 templates")
-                    print("CONFIRM", confirm.bounding_box(), page.locator("nav.bottom-tabs").bounding_box(), page.evaluate("[scrollY, innerHeight, document.activeElement.outerHTML.slice(0,120)]"))
+                    assert confirm.bounding_box()["y"] + confirm.bounding_box()["height"] < page.locator("nav.bottom-tabs").bounding_box()["y"]
                     raw = page.evaluate("(key) => localStorage.getItem(key)", WORKOUT_KEY)
                     changed = raw + " "
                     page.evaluate("([key, value]) => localStorage.setItem(key, value)", [WORKOUT_KEY, changed])
