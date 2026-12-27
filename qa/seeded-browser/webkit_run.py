@@ -140,25 +140,32 @@ WIDE = """() => {
 
 
 def wide(context, base, errors):
+    """Where does the import summary land, straight after the tap and later?"""
     page = context.new_page()
-    page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(base + "/index.html")
     page.locator("nav.bottom-tabs").wait_for()
     t.set_seed(page, t.create_fixtures())
     page.reload()
-    for section in ("dashboard", "train", "plan", "stats", "tools"):
-        t.go(page, section)
-        if section == "train": page.locator("#active-workout").select_option(index=1)
-        for width in (320, 390):
-            page.set_viewport_size({"width": width, "height": 844})
-            if section != "train": continue
-            for css in ("", "select{overflow:hidden!important}", "select{overflow:clip!important}", "select{text-overflow:ellipsis!important}",
-                        ".metrics-grid label{min-width:0}", ".metrics-grid select{min-width:0;max-width:100%}", ".symptom-form{overflow:clip}",
-                        "select{contain:paint}", "select{position:relative}", "select{appearance:none!important}", ".metrics-grid select{display:none}", ".metrics-grid input{display:none}"):
-                page.evaluate("css => { const s = new CSSStyleSheet(); s.replaceSync(css); document.adoptedStyleSheets = [s]; }", css)
-                print("WIDE", width, css or "as is", page.evaluate("document.documentElement.scrollWidth - innerWidth"), flush=True)
-            page.evaluate("document.adoptedStyleSheets = []")
-            print("WIDE selects", page.evaluate("[...document.querySelectorAll('select')].map(s => [s.name||s.id, Math.round(s.getBoundingClientRect().left), s.clientWidth, s.scrollWidth, getComputedStyle(s).overflowX, Math.max(...[...s.options].map(o=>o.text.length))])"), flush=True)
+    t.go(page, "plan")
+    page.locator("#plan-older > summary").click()
+    page.evaluate("""() => {
+      window.seen = [];
+      const note = why => { const n = document.querySelector('#v103-import [role=status]'), b = document.querySelector('[data-action="v103-apply"]'), r = e => e && [Math.round(e.getBoundingClientRect().top), Math.round(e.getBoundingClientRect().bottom)];
+        seen.push([Math.round(performance.now()), why, 'scrollY', Math.round(scrollY), 'summary', r(n), 'button', r(b), 'page', document.documentElement.scrollHeight, 'behavior', getComputedStyle(document.documentElement).scrollBehavior]); };
+      const real = Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView = function (o) { note('before scrollIntoView'); real.call(this, o); note('after scrollIntoView ' + JSON.stringify(o)); };
+      addEventListener('scroll', () => note('scroll event'));
+      new ResizeObserver(() => note('page resized')).observe(document.body);
+      window.note = note;
+    }""")
+    for turn in range(2):
+        page.get_by_role("button", name="Preview V10.3 import").click()
+        page.wait_for_timeout(1200)
+        page.evaluate("note('1.2 s later')")
+        for line in page.evaluate("seen.splice(0)"): print("WIDE", turn, json.dumps(line))
+        if turn == 0: page.locator("[data-action='v103-cancel']").click()
+        page.wait_for_timeout(300)
+        page.evaluate("seen.splice(0)")
 
 
 def main_part(errors):
