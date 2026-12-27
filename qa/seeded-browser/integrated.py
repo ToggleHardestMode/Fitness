@@ -2567,12 +2567,32 @@ def check_sync_engine(context, base, errors):
 
 
 def check_sync_screens(context, base, errors):
-    """Sync with a made-up server on the same address. The real app ships with no server, so this swaps in its settings."""
+    """Sync with a made-up server on the same address. The real one is never contacted: its settings are swapped out here."""
     from urllib.parse import parse_qsl, urlsplit
 
-    server, fixtures = MadeUpSyncServer(), create_fixtures()
+    server, fixtures, real = MadeUpSyncServer(), create_fixtures(), []
     page = context.new_page()
     page.goto(base + "/index.html", wait_until="domcontentloaded")
+    set_seed(page, fixtures)
+
+    # As shipped: offered in Tools, off, and nothing is sent before the owner signs in, not even after a save.
+    context.on("request", lambda request: real.append(request.url) if "supabase" in request.url else None)
+    page.reload(wait_until="networkidle")
+    go(page, "tools")
+    page.locator("#sync-panel").get_by_text("Sync is off on this device").wait_for()
+    assert "NO DEVICE SYNC" in page.locator(".preview-banner").inner_text()
+    go(page, "train")
+    page.locator("#metrics-form [name=weight]").fill("80")
+    page.locator("#metrics-form [type=submit]").click()
+    page.wait_for_function("key => JSON.parse(localStorage.getItem(key)).metrics.some(m => m.weight === 80)", arg=WORKOUT_KEY)
+    page.evaluate("window.dispatchEvent(new Event('online'))")
+    page.wait_for_timeout(2500)  # Longer than the wait between a save and its sync.
+    assert real == [], real
+
+    # With no server set, sync is not part of the app at all.
+    context.route("**/sync-config.js", lambda route: route.fulfill(body="export const SYNC_SERVER = null;", content_type="text/javascript"))
+    page.evaluate("name => new Promise((done, fail) => { const r = indexedDB.deleteDatabase(name); r.onsuccess = done; r.onerror = r.onblocked = fail; })"
+                  ".then(() => 0)", "fitnesspilot.preview.v101.sync.v1")
     set_seed(page, fixtures)
     page.reload(wait_until="networkidle")
     go(page, "tools")
@@ -2715,6 +2735,7 @@ def check_sync_screens(context, base, errors):
     assert json.dumps(server.rows) == rows and stored()["logs"] == []
     go(page, "tools")
     page.locator("#sync-login-form").wait_for()
+    assert real == [], real
     page.close()
 
 

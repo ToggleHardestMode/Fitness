@@ -75,3 +75,14 @@ The end of S2, the end of the S5 trial, or any lost or duplicated record.
   `validateBackup`, and the held record is tried again at the next sync.
 - **One missing workout is enough to stop and ask,** in addition to more than three missing records or all sets. The app
   has no button that removes a workout.
+
+## Amendment · 2026-12-27 · start of S5, approved when this change is merged
+
+- **The app may connect to one address,** `https://qadfiookgtwnesmygfjl.supabase.co`, from `preview-v101/index.html` only.
+  Sync stays off on each device, and nothing is sent, until the owner signs in there. That sign-in is the owner's yes to
+  storing that device's records on the server.
+- **S4 ended with the owner's own iPhone and PC,** at a separate test address: both ways, offline, one conflict, and closing
+  the app after a save. Disconnecting, missing records and paused targets were checked by automated tests only.
+- **Before the first device connects:** a fresh backup from both devices, a comparison of the two, and the test records
+  cleared from the server. Clearing gives the server a new ID, so a device from the test stops instead of mixing in.
+- **To stop at any time:** press "Disconnect this device", or set `SYNC_SERVER` to `null`. Records stay on each device.

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import { SYNC_SERVER } from '../preview-v101/sync-config.js';
 import { syncLogin } from '../preview-v101/sync-login.js';
@@ -12,10 +12,20 @@ const info = more => ({ connected: true, busy: false, error: null, lastSync: '20
 const panel = (more, state = start({})) => syncPanel(state, info(more), () => 'today');
 const name = (...parts) => JSON.stringify(parts);
 
-test('without a sync server there is no section, no connection and no change to the browser policy', () => {
-  assert.equal(SYNC_SERVER, null);
+test('only the main page may reach the one sync address, and nothing secret is in the app', () => {
+  const { origin, hostname } = new URL(SYNC_SERVER.url);
+  assert.equal(SYNC_SERVER.url, origin);
+  assert.match(origin, /^https:\/\/[a-z0-9]{20}\.supabase\.co$/);
+  assert.match(SYNC_SERVER.key, /^sb_publishable_[\w-]+$/);
+  assert.equal(read('index.html').match(/connect-src ([^;"]*)/)[1], `'self' ${origin}`);
+  for (const file of readdirSync(new URL('../preview-v101/', import.meta.url)).filter(f => /\.(html|js)$/.test(f))) {
+    if (!['index.html', 'sync-config.js'].includes(file)) assert.ok(!read(file).includes(hostname), file);
+    assert.doesNotMatch(read(file), /sb_secret_|service_role/, file);
+  }
+});
+
+test('without a sync server the app has no sync section, storage or connection', () => {
   assert.equal(syncPanel(start({}), null, () => ''), '');
-  assert.match(read('index.html'), /connect-src 'self'"/);
   assert.match(read('actions.js'), /sync: startSync = SYNC_SERVER && createSync/);
   assert.match(read('encrypted-backup-ui.js'), /if\(SYNC_SERVER\)await disconnectSync/);
 });
