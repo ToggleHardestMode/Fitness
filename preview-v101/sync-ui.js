@@ -13,10 +13,10 @@ export function createSync({ config, onSaved, changed, message, confirm = global
   store = syncStore(), locks = navigator.locks, fetch, after = AFTER_SAVE }) {
   const login = syncLogin({ ...config, store, fetch }), records = localRecords(storage, onSaved);
   const engine = syncEngine({ server: syncServer({ ...config, token: login.token, fetch }), store, records, locks });
-  let info = { ...OFF, busy: true, error: null, problems: [] }, running = null, again = false, timer = null;
+  let info = { ...OFF, known: false, busy: true, error: null, problems: [] }, running = null, again = false, timer = null;
   const update = next => { info = { ...info, ...next }; changed(); };
   const explain = error => error instanceof SyncError ? error : new SyncError('unknown', 'Sync could not continue. Your records are saved on this device.');
-  const refresh = async next => { const status = await engine.status(); update({ ...OFF, ...status, ...next }); };
+  const refresh = async next => { const status = await engine.status(); update({ ...OFF, ...status, known: true, ...next }); };
 
   // One action at a time in this window. Every failure ends as a message, never as a lost record.
   async function act(work) {

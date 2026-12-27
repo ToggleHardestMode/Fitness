@@ -1,6 +1,7 @@
 import { DAYS, weekDates } from './core.js';
 import { activeSetKey, expectedSetCount } from './active-sets.js';
 import { activeClearance } from './exercise-clearance.js';
+import { carefulState } from './sync-safety.js';
 import { responseStatus } from './strength-journey.js';
 import { isV103OverlapTemplate } from './v103-data.js';
 import { isV102OverlapTemplate, parseV102Coefficients, parseV103Coefficients } from './v102-overlap.js';
@@ -45,7 +46,8 @@ function trend(state, group, recent) {
   return 'flat';
 }
 
-export function weeklyReview(state, monday, today) {
+export function weeklyReview(saved, monday, today) {
+  const state = carefulState(saved);
   const dates = weekDates(monday);
   if (monday !== dates[0]) throw Error('Choose a Monday for the weekly review.');
   const end = dates[6] < today ? dates[6] : today;

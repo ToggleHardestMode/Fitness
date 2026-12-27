@@ -1,5 +1,6 @@
 import {activeSetKey} from "./active-sets.js";
-import {getExerciseJourney, recommendNextExercise} from "./strength-journey.js";
+import {getExerciseJourney} from "./strength-journey.js";
+import {nextExercise, syncNote} from "./sync-safety.js";
 import {renderStrengthJourney} from "./strength-journey-visual.js";
 
 const esc = value => String(value ?? "").replace(/[&<>"']/g,
@@ -34,7 +35,7 @@ function targetComparison(plan, journey) {
     (suggest ? 'Suggested' : 'Effort') + '</th></tr></thead><tbody>' + rows + '</tbody></table>';
 }
 
-export function strengthNextSession(state, selection, plan = recommendNextExercise(state,selection)) {
+export function strengthNextSession(state, selection, plan = nextExercise(state,selection)) {
   const journey = getExerciseJourney(state,selection.templateId,selection.exerciseIndex);
   const key = activeSetKey(selection.templateId, selection.exerciseIndex);
   const step = state.exerciseStepsKg?.[key] ?? "";
@@ -42,10 +43,11 @@ export function strengthNextSession(state, selection, plan = recommendNextExerci
     "use your previous default of " + fmt(state.progressionStepKg) + " kg";
   const title = plan.status === "rep" ? "Add reps at the same weight" :
     plan.status === "load" ? "Increase weight and reset reps" :
-    plan.status === "hold" ? "Hold progression" : "No suggested increase";
+    plan.status === "hold" ? "Hold progression" :
+    plan.status === "sync-wait" ? "Targets are paused" : "No suggested increase";
   return '<section id="strength-target" class="strength-target" aria-label="Next session targets" tabindex="-1">' +
     '<h3>' + title + '</h3><p class="hint">For ' + esc(selection.date) +
-    ' · ' + plan.sampleSessions + ' earlier session' + (plan.sampleSessions === 1 ? '' : 's') + '</p>' +
+    ' · ' + plan.sampleSessions + ' earlier session' + (plan.sampleSessions === 1 ? '' : 's') + '</p>' + syncNote() +
     (plan.reference ? '' : '<p class="strength-reason">' + esc(plan.reason) + '</p>') +
     targetComparison(plan, journey) +
     (plan.status === "rep" ? '<details class="strength-rule"><summary>When to add weight</summary>' +
@@ -79,12 +81,13 @@ export function strengthWorkoutDay(state, {templateId, date}) {
   const template = (state.templates || []).find(item => item.id === templateId);
   if (!template) return '';
   const rows = template.exercises.map((exercise, exerciseIndex) => {
-    const plan = recommendNextExercise(state, {templateId, exerciseIndex, date});
+    const plan = nextExercise(state, {templateId, exerciseIndex, date});
     const safeTarget = plan.status === 'rep' || plan.status === 'load';
     const target = safeTarget
       ? plan.targets.map(set => 'Set ' + set.set + ': ' + fmt(set.kg) + ' kg × ' +
           set.reps + ' reps').join(' · ')
       : plan.status === 'timed' ? 'Record actual seconds per side'
+      : plan.status === 'sync-wait' ? 'No target until this device has synced'
       : plan.status === 'pt-review' || plan.status === 'symptom-review'
         ? 'On hold — review first'
         : plan.status === 'hold' ? 'Repeat or adjust manually; no increase'
@@ -93,6 +96,7 @@ export function strengthWorkoutDay(state, {templateId, date}) {
       plan.status === 'rep' ? 'Possible rep increase' :
       plan.status === 'pt-review' ? 'PT review required' :
       plan.status === 'symptom-review' ? 'Symptom review required' :
+      plan.status === 'sync-wait' ? 'Targets are paused' :
       plan.status === 'hold' ? 'Hold / repeat' :
       plan.status === 'timed' ? 'Timed exercise' : 'No comparable history';
     return '<tr><th scope="row">' + esc(exercise.name) +
@@ -103,7 +107,7 @@ export function strengthWorkoutDay(state, {templateId, date}) {
   return '<details class="card fp-workout-next" aria-label="Full workout next-session guide">' +
     '<summary><strong>Next-session guide · all exercises</strong><span>' +
     template.exercises.length + ' exercises · ' + esc(template.name) + '</span></summary>' +
-    '<p class="hint">For ' + esc(date) + ' · Nothing here is automatically saved or counted as completed.</p>' +
+    '<p class="hint">For ' + esc(date) + ' · Nothing here is automatically saved or counted as completed.</p>' + syncNote() +
     '<div class="fp-workout-next-scroll"><table><thead><tr><th>Exercise</th>' +
     '<th>Next attempt</th><th>Reason</th></tr></thead><tbody>' + rows +
     '</tbody></table></div>' +
