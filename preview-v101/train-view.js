@@ -5,6 +5,7 @@ import { equivalencePanel } from './exercise-equivalence-ui.js';
 import { effortHint, effortQuickLabel } from './floating-rest.js';
 import { controlledSaveLabel, EFFORT_CHOICES, effortSummary, QUICK_RPE } from './focus-quick-entry.js';
 import { esc } from './html.js';
+import { countLabel, weightLabel } from './set-units.js';
 import { repeatLastSessionSet } from './quick-repeat.js';
 import { recommendNextExercise } from './strength-journey.js';
 import { strengthNextSession, strengthWorkoutDay } from './strength-journey-ui.js';
@@ -76,11 +77,11 @@ function setFieldsMarkup(ex, current, previous, focusMode, focusSet, plan) {
     const old = current.find(l => l.set === i + 1);
     const prior = previous.find(l => l.set === i + 1);
     const target = ex.setTargets?.[i] ?? { min: ex.min, max: ex.max };
-    const unit = ex.repUnit === 'seconds_per_side' ? 'seconds per side' : 'reps';
+    const unit = countLabel(ex), weight = weightLabel(ex);
     const goal = plan.targets.find(row => row.set === i + 1);
-    const reference = !focusMode && !old && prior ? `Last · ${esc(prior.kg)} kg × ${esc(prior.reps)} ${unit}` : '';
+    const reference = !focusMode && !old && prior ? `Last · ${esc(prior.kg)} ${weight} × ${esc(prior.reps)} ${unit}` : '';
     const suggestion = goal && !old && ['rep', 'load'].includes(plan.status)
-      ? `Suggested · ${esc(goal.kg)} kg × ${esc(goal.reps)} reps <a href="#strength-target">Why?</a>` : '';
+      ? `Suggested · ${esc(goal.kg)} ${weight} × ${esc(goal.reps)} reps <a href="#strength-target">Why?</a>` : '';
     const context = [reference, suggestion].filter(Boolean).join(' · ');
     const completion = focusMode
       ? `<span class="v152-set-status">${old ? 'Saved' : 'New'}</span>`
@@ -88,7 +89,7 @@ function setFieldsMarkup(ex, current, previous, focusMode, focusSet, plan) {
     return `<div class="log-grid set-row ${focusMode ? 'v152-focused-row' : ''}">` +
       `<strong class="tiny set-target-label">${i + 1}<small>${target.min}–${target.max}</small></strong>` +
       `<input class="field" inputmode="decimal" type="number" min="0" max="500" step="0.01" name="kg${i}" ` +
-      `aria-label="Set ${i + 1} kilograms" value="${esc(old?.kg ?? prior?.kg ?? '')}">` +
+      `aria-label="Set ${i + 1} ${weight}" value="${esc(old?.kg ?? prior?.kg ?? '')}">` +
       `<input class="field" inputmode="numeric" type="number" min="1" max="100" step="1" name="reps${i}" ` +
       `aria-label="Set ${i + 1} ${unit}" value="${esc(old?.reps ?? prior?.reps ?? '')}">` +
       `${completion}</div>` +
@@ -114,11 +115,11 @@ function focusControls(state, selection, ex, current, previous) {
      </div>`;
   const selectedOld = current.find(l => l.set === focusSet + 1);
   const selectedPrior = previous.find(l => l.set === focusSet + 1);
-  const unit = ex.repUnit === 'seconds_per_side' ? 'seconds/side' : 'reps';
+  const unit = countLabel(ex);
   const history = selectedOld
     ? 'Saved today — values below are editable.'
     : selectedPrior
-      ? `Previous: ${esc(selectedPrior.kg)} kg × ${esc(selectedPrior.reps)} ${unit} (${esc(selectedPrior.date)}). Review before saving.`
+      ? `Previous: ${esc(selectedPrior.kg)} ${weightLabel(ex)} × ${esc(selectedPrior.reps)} ${unit} (${esc(selectedPrior.date)}). Review before saving.`
       : '';
   const intro = `<div class="v152-focus-header"><strong>Set ${focusSet + 1} of ${ex.sets}</strong>` +
     `<span>${selectedOld ? 'Editing a saved set' : 'Not logged yet'}</span></div>` +
@@ -139,8 +140,8 @@ function logForm(ex, current, fields, focus) {
   const feedback = focus?.selectedOld;
   const keep = !focus && current.length
     ? '<option value="keep" selected>Keep saved ratings · new sets unrated</option>' : '';
-  const headers = '<div class="log-grid"><span class="micro">SET</span><span class="micro">KG</span>' +
-    `<span class="micro">${ex.repUnit === 'seconds_per_side' ? 'SEC/SIDE' : 'REPS'}</span>` +
+  const headers = '<div class="log-grid"><span class="micro">SET</span>' +
+    `<span class="micro">${weightLabel(ex).toUpperCase()}</span><span class="micro">${countLabel(ex).toUpperCase()}</span>` +
     `<span class="micro">${focus ? 'STATE' : 'DONE'}</span></div>`;
   const standardHint = '<p class="hint">Check the sets you completed. ' +
     'Saving updates existing checked sets for this day, not historical sets. Untick a saved set to remove it. Use 0 kg for unweighted movements.</p>';
