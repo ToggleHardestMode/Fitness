@@ -208,7 +208,9 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
     const typed = Array.from(document.querySelectorAll('#main form[id] :is(input, select, textarea)'))
       .filter((field) => field.name && field.type !== 'file' && chosen(field))
       .map((field) => ({ form: field.form.id, name: field.name, type: field.type, value: field.value, checked: field.checked }));
+    const note = $('#draft-note'); // Entries that came back after a reload are still unsaved.
     render();
+    if (note && sameSet && typed.some(({ form }) => form === 'sets-form')) $('#sets-form')?.prepend(note);
     for (const { form, name, type, value, checked } of typed) {
       if (form === 'sets-form' && !sameSet) continue;
       const field = Array.from(document.getElementById(form)?.elements ?? [])

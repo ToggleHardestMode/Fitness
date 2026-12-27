@@ -135,7 +135,7 @@ Not started unless the owner asks. Listed so nothing is lost.
 - **Safety copy:** B009 suspend an exercise, B010 stop/hold prompts.
 - **Analytics:** B070 weight trend, B071 four-week deficit review, B074 personal bests, B075 separate trend views, B083 edited-food audit.
 - **Interface:** B017 exercise picker layout.
-- **Optional two-way sync (approved 2026-12-26, not built):** B008, B054, B060, B061, B062, B065. Steps S1–S5 are in the [sync decision](docs/decisions/2026-12-26-optional-two-way-sync.md); each starts only when the owner asks.
+- **Optional two-way sync (approved 2026-12-26; S1–S4 done, S5 trial starts when the owner connects):** B008, B054, B060, B061, B062, B065. Steps S1–S5 are in the [sync decision](docs/decisions/2026-12-26-optional-two-way-sync.md); each starts only when the owner asks.
 - **Calendar publishing:** B107.
 - **Process tooling:** B108.
 - **Cosmetics (frozen):** B089, B090, B091.

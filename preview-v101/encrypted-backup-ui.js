@@ -1,7 +1,7 @@
 import {readBothStores,encryptBoth,decryptBoth,restoreBothToEmpty} from './encrypted-backup-core.js';
 import {SYNC_SERVER} from './sync-config.js';
 import {disconnectSync} from './sync-engine.js';
-import {syncStore} from './sync-store.js';
+import {markSyncUsed,syncStore,syncUsed} from './sync-store.js';
 const $=id=>document.getElementById(id);
 const inform=(message,error=false)=>{const el=$('vault-status');el.textContent=message;el.style.borderColor=error?'#ef9b8d':'#75623f';};
 async function busy(button,fn){
@@ -36,7 +36,7 @@ $('restore-button').addEventListener('click',()=>busy($('restore-button'),async(
     preview.checkins+' check-ins and '+preview.foods+
     ' Food Diary entries into this EMPTY browser profile?'))return;
  // Leftover sync notes would send the restored records to the other device.
- if(SYNC_SERVER)await disconnectSync({store:syncStore()});
+ if(SYNC_SERVER&&syncUsed()){await disconnectSync({store:syncStore()});markSyncUsed(false);}
  restoreBothToEmpty(localStorage,stores,{apply:true,confirmed:true});
  $('restore-file').value='';
  inform('Both stores restored. Reopen FitnessPilot and Food Diary and compare saved records with the original device.');

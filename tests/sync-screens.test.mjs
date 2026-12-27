@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import { SYNC_SERVER } from '../preview-v101/sync-config.js';
 import { syncLogin } from '../preview-v101/sync-login.js';
 import { describe, syncPanel, syncTime } from '../preview-v101/sync-view.js';
+import { SYNC_MARK } from '../preview-v101/sync-store.js';
 import { createSync } from '../preview-v101/sync-ui.js';
 import { set, start, symptom, workout } from './support/sync-devices.mjs';
 
@@ -12,12 +13,22 @@ const info = more => ({ connected: true, busy: false, error: null, lastSync: '20
 const panel = (more, state = start({})) => syncPanel(state, info(more), () => 'today');
 const name = (...parts) => JSON.stringify(parts);
 
-test('without a sync server there is no section, no connection and no change to the browser policy', () => {
-  assert.equal(SYNC_SERVER, null);
+test('only the main page may reach the one sync address, and nothing secret is in the app', () => {
+  const { origin, hostname } = new URL(SYNC_SERVER.url);
+  assert.equal(SYNC_SERVER.url, origin);
+  assert.match(origin, /^https:\/\/[a-z0-9]{20}\.supabase\.co$/);
+  assert.match(SYNC_SERVER.key, /^sb_publishable_[\w-]+$/);
+  assert.equal(read('index.html').match(/connect-src ([^;"]*)/)[1], `'self' ${origin}`);
+  for (const file of readdirSync(new URL('../preview-v101/', import.meta.url)).filter(f => /\.(html|js)$/.test(f))) {
+    if (!['index.html', 'sync-config.js'].includes(file)) assert.ok(!read(file).includes(hostname), file);
+    assert.doesNotMatch(read(file), /sb_secret_|service_role/, file);
+  }
+});
+
+test('without a sync server the app has no sync section, storage or connection', () => {
   assert.equal(syncPanel(start({}), null, () => ''), '');
-  assert.match(read('index.html'), /connect-src 'self'"/);
   assert.match(read('actions.js'), /sync: startSync = SYNC_SERVER && createSync/);
-  assert.match(read('encrypted-backup-ui.js'), /if\(SYNC_SERVER\)await disconnectSync/);
+  assert.match(read('encrypted-backup-ui.js'), /if\(SYNC_SERVER&&syncUsed\(\)\)\{await disconnectSync/);
 });
 
 test('signed out, the section says what is stored where and offers sign-in', () => {
@@ -105,34 +116,107 @@ test('sign-in keeps no password, renews early, and explains each failure', async
   assert.equal(kept.access, 'a2', 'a failed sign-in keeps the earlier login');
 });
 
-test('while a device joins, the app is told at once that its first sync is not finished', async t => {
-  const page = { addEventListener() {}, hidden: false }, had = [globalThis.document, globalThis.window];
-  let submit;
-  globalThis.window = page;
-  globalThis.document = { ...page, addEventListener: (type, run) => { if (type === 'submit') submit = run; } };
+// One window of the app with a made-up server and storage. log: what touched the sync notes, in order.
+function appWindow(t, { mark = false, notes = null, password = 200, held = null } = {}) {
+  const on = {}, listen = (type, run) => { on[type] = run; }, had = [globalThis.document, globalThis.window];
+  globalThis.window = { addEventListener: listen };
+  globalThis.document = { addEventListener: listen, hidden: false };
   t.after(() => { [globalThis.document, globalThis.window] = had; });
-  let saved = null, login = null, release;
-  const held = new Promise(resolve => { release = resolve; });
-  const store = { load: async () => saved, save: async (_, next) => { saved = next; }, clear: async () => { saved = login = null; },
-    login: async () => login, saveLogin: async next => { login = next; } };
-  const json = data => new Response(JSON.stringify(data));
+  const kept = new Map(mark ? [[SYNC_MARK, '1']] : []), log = [], seen = [], own = { notes, login: null };
+  const touch = (name, work) => async (...args) => { log.push(`${name} ${kept.has(SYNC_MARK) ? 'marked' : 'unmarked'}`); return work(...args); };
+  const store = { load: touch('load', () => own.notes), save: touch('save', (_, next) => { own.notes = next; }),
+    clear: touch('clear', () => { own.notes = own.login = null; }), login: async () => own.login, saveLogin: async next => { own.login = next; } };
+  const storage = { getItem: key => kept.get(key) ?? null, setItem: (key, value) => { kept.set(key, value); }, removeItem: key => { kept.delete(key); } };
+  const json = (data, status = 200) => new Response(JSON.stringify(data), { status });
   const fetch = async url => {
-    if (url.includes('/auth/')) return json({ access_token: 'a', refresh_token: 'r', expires_in: 3600 });
+    if (url.includes('/auth/')) return json({ access_token: 'a', refresh_token: 'r', expires_in: 3600 }, password);
     if (url.includes('sync_state')) return json([{ copy_id: 'copy', format: 1, change: 0 }]);
     await held;
     return url.includes('save_records') ? json({ results: [], change: 0 }) : json([]);
   };
-  const seen = [], wait = async done => { for (let i = 0; i < 200 && !done(); i++) await new Promise(r => setTimeout(r, 5)); assert.ok(done()); };
-  const sync = createSync({ config: { url: 'https://sync.example.test', key: 'public' }, onSaved() {}, message() {}, store, fetch,
-    changed: () => seen.push(sync.info), storage: { getItem: () => null, setItem() {} }, locks: { request: async (name, options, run) => run() } });
-  await wait(() => !sync.info.busy);
+  const sync = createSync({ config: { url: 'https://sync.example.test', key: 'public' }, onSaved() {}, message() {}, store, fetch, confirm: () => true,
+    changed: () => seen.push(sync.info), storage, locks: { request: async (name, options, run) => run() } });
+  const wait = async done => { for (let i = 0; i < 200 && !done(); i++) await new Promise(r => setTimeout(r, 5)); assert.ok(done()); };
+  const press = name => on.click({ target: { closest: () => ({ dataset: { sync: name } }) } });
+  const signIn = () => on.submit({ target: { id: 'sync-login-form', elements: { email: { value: 'owner@example.test' }, password: { value: 'made-up' } } }, preventDefault() {} });
+  return { sync, kept, log, seen, own, wait, press, signIn, on };
+}
+const oldNotes = () => ({ link: { copy: 'copy', format: 1, cursor: 9, lastSync: '2026-12-01T06:05:00.000Z' }, memory: { synced: new Map(), held: new Map() } });
+
+test('while a device joins, the app is told at once that its first sync is not finished', async t => {
+  let release;
+  const { sync, own, wait, signIn } = appWindow(t, { held: new Promise(resolve => { release = resolve; }) });
   assert.equal(sync.info.connected, false);
-  submit({ target: { id: 'sync-login-form', elements: { email: { value: 'owner@example.test' }, password: { value: 'made-up' } } }, preventDefault() {} });
-  await wait(() => saved);
+  signIn();
+  await wait(() => own.notes);
   await wait(() => sync.info.connected);
   assert.deepEqual([sync.info.lastSync, sync.info.busy], [null, true]);
   release();
   await wait(() => !sync.info.busy);
   assert.ok(sync.info.lastSync);
   assert.equal(sync.info.error, null);
+});
+
+test('a device that never connected does no sync work, and restores at once', async t => {
+  const { sync, log, seen, on } = appWindow(t);
+  assert.deepEqual([sync.info.known, sync.info.connected, sync.info.busy], [true, false, false]);
+  let applied = false;
+  void sync.replaceRecords(() => { applied = true; });
+  assert.equal(applied, true);
+  sync.saved();
+  on.online();
+  on.visibilitychange();
+  await new Promise(r => setTimeout(r, 20));
+  assert.deepEqual([log, seen], [[], []]);
+});
+
+test('the mark is there before any sync notes and goes after them', async t => {
+  const { sync, kept, log, own, wait, press, signIn } = appWindow(t);
+  signIn();
+  await wait(() => sync.info.lastSync && !sync.info.busy);
+  assert.ok(kept.has(SYNC_MARK));
+  assert.ok(log.filter(l => l.startsWith('save')).every(l => l === 'save marked'), log.join());
+  log.length = 0;
+  press('disconnect');
+  await wait(() => !sync.info.connected && !sync.info.busy);
+  assert.deepEqual([kept.has(SYNC_MARK), own.notes, log.includes('clear marked')], [false, null, true]);
+});
+
+test('a refused sign-in leaves the device as if it never tried', async t => {
+  const { sync, kept, own, wait, signIn } = appWindow(t, { password: 400 });
+  signIn();
+  await wait(() => sync.info.error && !sync.info.busy && !kept.has(SYNC_MARK));
+  assert.deepEqual([sync.info.known, sync.info.connected, sync.info.error.code, own.notes, own.login], [true, false, 'signin', null, null]);
+});
+
+test('a marked device is unknown until its notes are read, and lets go before a restore', async t => {
+  const { sync, kept, own, wait } = appWindow(t, { mark: true, notes: oldNotes() });
+  assert.equal(sync.info.known, false);
+  let applied = false;
+  await sync.replaceRecords(() => { applied = own.notes === null && !kept.has(SYNC_MARK); });
+  assert.equal(applied, true);
+  await wait(() => !sync.info.busy);
+});
+
+test('notes left without a mark are forgotten, never taken as the last sync', async t => {
+  const { sync, own, wait, signIn } = appWindow(t, { notes: oldNotes() });
+  assert.equal(sync.info.connected, false);
+  signIn();
+  await wait(() => sync.info.connected && !sync.info.busy);
+  assert.equal(sync.info.error, null);
+  assert.notEqual(own.notes.link.cursor, 9);
+});
+
+test('a window learns at once that another one connected this device', async t => {
+  const { sync, kept, own, seen, wait, on } = appWindow(t);
+  kept.set(SYNC_MARK, '1');
+  own.notes = oldNotes();
+  own.notes.link.cursor = 0;
+  own.login = { access: 'a', refresh: 'r', until: Infinity };
+  on.storage({ key: 'something else' });
+  assert.equal(sync.info.known, true);
+  on.storage({ key: SYNC_MARK });
+  assert.equal(sync.info.known, false);
+  await wait(() => sync.info.connected && !sync.info.busy);
+  assert.ok(seen.length);
 });

@@ -10,6 +10,7 @@ from http.server import ThreadingHTTPServer
 import json
 from pathlib import Path
 import threading
+import traceback
 
 from fixture import FOOD_KEY, WORKOUT_KEY, LAST_DAY, create_fixtures, validate_fixture
 from verify import check_repo, get_store, select_day, set_seed
@@ -2567,12 +2568,31 @@ def check_sync_engine(context, base, errors):
 
 
 def check_sync_screens(context, base, errors):
-    """Sync with a made-up server on the same address. The real app ships with no server, so this swaps in its settings."""
+    """Sync with a made-up server on the same address. The real one is never contacted: its settings are swapped out here."""
     from urllib.parse import parse_qsl, urlsplit
 
-    server, fixtures = MadeUpSyncServer(), create_fixtures()
+    server, fixtures, real = MadeUpSyncServer(), create_fixtures(), []
     page = context.new_page()
     page.goto(base + "/index.html", wait_until="domcontentloaded")
+    set_seed(page, fixtures)
+
+    # As shipped: offered in Tools, off, and nothing is sent before the owner signs in, not even after a save.
+    context.on("request", lambda request: real.append(request.url) if "supabase" in request.url else None)
+    page.reload(wait_until="networkidle")
+    go(page, "tools")
+    page.locator("#sync-panel").get_by_text("Sync is off on this device").wait_for()
+    assert "NO DEVICE SYNC" in page.locator(".preview-banner").inner_text()
+    go(page, "train")
+    page.locator("#metrics-form [name=weight]").fill("80")
+    page.locator("#metrics-form [type=submit]").click()
+    page.wait_for_function("key => JSON.parse(localStorage.getItem(key)).metrics.some(m => m.weight === 80)", arg=WORKOUT_KEY)
+    page.evaluate("window.dispatchEvent(new Event('online'))")
+    page.wait_for_timeout(2500)  # Longer than the wait between a save and its sync.
+    assert real == [], real
+    assert page.evaluate("async () => (await indexedDB.databases()).length") == 0
+
+    # With no server set, sync is not part of the app at all.
+    context.route("**/sync-config.js", lambda route: route.fulfill(body="export const SYNC_SERVER = null;", content_type="text/javascript"))
     set_seed(page, fixtures)
     page.reload(wait_until="networkidle")
     go(page, "tools")
@@ -2685,6 +2705,19 @@ def check_sync_screens(context, base, errors):
     page.wait_for_function("() => !document.querySelector('.sync-conflicts')")
     ready()
 
+    # Entries that were not saved come back after a reload, and stay marked as unsaved once the sync state is known.
+    go(page, "train")
+    page.locator("#active-workout").select_option(log["templateId"])
+    page.locator("#sets-form [name^=kg]").first.fill("27")
+    page.reload(wait_until="networkidle")
+    page.locator("#strength-target").wait_for()
+    page.wait_for_function("() => document.querySelector('.preview-banner').textContent.includes('SYNC ON')")
+    assert page.locator("#draft-note").is_visible()
+    assert page.locator("#sets-form [name^=kg]").first.input_value() == "27"
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.locator("[data-action='draft-discard']").click()
+    go(page, "tools")
+
     # Offline is explained, and nothing is lost.
     server.online = False
     sync_now()
@@ -2715,6 +2748,7 @@ def check_sync_screens(context, base, errors):
     assert json.dumps(server.rows) == rows and stored()["logs"] == []
     go(page, "tools")
     page.locator("#sync-login-form").wait_for()
+    assert real == [], real
     page.close()
 
 
@@ -2762,6 +2796,7 @@ def main():
     try:
         report = smoke(root, args.chromium, args.headed)
     except (AssertionError, RuntimeError, ValueError) as error:
+        traceback.print_exc()
         parser.exit(1, "B096 BROWSER SMOKE FAILED: " + str(error) + "\n")
     print(json.dumps(report, indent=2, sort_keys=True))
 

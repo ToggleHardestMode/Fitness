@@ -3,7 +3,7 @@ import { STORAGE_KEY } from './core.js';
 import { localRecords, syncEngine } from './sync-engine.js';
 import { syncLogin } from './sync-login.js';
 import { SyncError, syncServer } from './sync-server.js';
-import { syncStore } from './sync-store.js';
+import { SYNC_MARK, markSyncUsed, syncStore, syncUsed } from './sync-store.js';
 
 const AFTER_SAVE = 2000; // Several quick saves go out together.
 const OFF = { connected: false, lastSync: null, conflicts: [], missing: [] };
@@ -13,10 +13,11 @@ export function createSync({ config, onSaved, changed, message, confirm = global
   store = syncStore(), locks = navigator.locks, fetch, after = AFTER_SAVE }) {
   const login = syncLogin({ ...config, store, fetch }), records = localRecords(storage, onSaved);
   const engine = syncEngine({ server: syncServer({ ...config, token: login.token, fetch }), store, records, locks });
-  let info = { ...OFF, known: false, busy: true, error: null, problems: [] }, running = null, again = false, timer = null;
+  const used = () => syncUsed(storage);
+  let info = { ...OFF, known: !used(), busy: used(), error: null, problems: [] }, running = null, again = false, timer = null;
   const update = next => { info = { ...info, ...next }; changed(); };
   const explain = error => error instanceof SyncError ? error : new SyncError('unknown', 'Sync could not continue. Your records are saved on this device.');
-  const refresh = async next => { const status = await engine.status(); update({ ...OFF, ...status, known: true, ...next }); };
+  const refresh = async next => { const status = used() ? await engine.status() : OFF; update({ ...OFF, ...status, known: true, ...next }); };
 
   // One action at a time in this window. Every failure ends as a message, never as a lost record.
   async function act(work) {
@@ -48,6 +49,10 @@ export function createSync({ config, onSaved, changed, message, confirm = global
   async function connect(email, password) {
     const joining = !info.connected;
     const error = await act(async () => {
+      if (!used()) {
+        await engine.disconnect(); // Notes left from an earlier time must not count as this device's last sync.
+        try { markSyncUsed(true, storage); } catch { throw new SyncError('full', 'This device has no room to connect. Your records were left as they were.'); }
+      }
       await login.signIn(email, password);
       if (joining) {
         await engine.connect();
@@ -55,11 +60,11 @@ export function createSync({ config, onSaved, changed, message, confirm = global
       }
       await exchange();
     });
-    if (error && !info.connected) await store.clear().catch(() => {});
+    if (error && !info.connected) await store.clear().then(() => markSyncUsed(false, storage)).catch(() => {});
   }
   async function disconnect() {
     await login.signOut();
-    return act(() => engine.disconnect());
+    return act(async () => { await engine.disconnect(); markSyncUsed(false, storage); });
   }
   const buttons = {
     now: () => act(() => exchange()),
@@ -86,8 +91,14 @@ export function createSync({ config, onSaved, changed, message, confirm = global
   });
   window.addEventListener('online', () => { void sync(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void sync(); });
-  // After the app has drawn itself once.
-  void Promise.resolve().then(() => act(async () => { if ((await engine.status()).connected) await exchange(); }));
+  const open = () => act(async () => { if (used() && (await engine.status()).connected) await exchange(); });
+  // Another window connected or disconnected this device. Until its state is read here, no target may show.
+  window.addEventListener('storage', event => {
+    if (event.key !== SYNC_MARK) return;
+    if (used()) update({ known: false });
+    void open();
+  });
+  if (used()) void Promise.resolve().then(open); // After the app has drawn itself once.
 
   return {
     get info() { return info; },
@@ -95,6 +106,7 @@ export function createSync({ config, onSaved, changed, message, confirm = global
     saved() { if (info.connected) { clearTimeout(timer); timer = setTimeout(() => { void sync(); }, after); } },
     // A restore or reset must stay on this device, so sync is disconnected before it is saved.
     async replaceRecords(apply) {
+      if (!used()) return apply();
       const before = storage.getItem(STORAGE_KEY);
       if (info.connected) message('Stopping sync first…');
       const error = await disconnect();
