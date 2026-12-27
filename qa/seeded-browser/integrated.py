@@ -1661,6 +1661,8 @@ def smoke(repo, chromium_binary=None, headed=False):
                         clean_page.locator("#restore-word").fill("REPLACE")
                         clean_page.on("dialog", lambda dialog: dialog.accept())
                         clean_page.locator("[data-action='restore-confirm']").click()
+                        # Sync is let go first, so the records are saved a moment after the click.
+                        clean_page.wait_for_function("key => localStorage.getItem(key) !== null", arg=WORKOUT_KEY)
                         assert get_store(clean_page, WORKOUT_KEY) == before_export
                         clean_page.reload(wait_until="domcontentloaded")
                         assert get_store(clean_page, WORKOUT_KEY) == before_export
@@ -2249,6 +2251,7 @@ def check_rescue_export(context, base, errors):
     upload_bytes(page, "#backup-file", "workouts.json", workouts.encode(), "application/json")
     page.locator("#restore-word").fill("REPLACE")
     page.locator('[data-action="restore-confirm"]').click()
+    page.wait_for_function("key => localStorage.getItem(key) !== null", arg=WORKOUT_KEY)
     assert get_store(page, WORKOUT_KEY)["logs"] == fixtures[WORKOUT_KEY]["logs"]
     page.goto(base + "/food-diary.html", wait_until="domcontentloaded")
     upload_bytes(page, "#fd-import", "food.json", foods.encode(), "application/json")
