@@ -15,6 +15,7 @@ export function verifyPreviewAssets(root) {
   const banner = html.match(/FITNESSPILOT (V\d+\.\d+(?:\.\d+)*)/);
   if (!banner) errors.push('Preview HTML banner lacks a version.');
   else if (!manifest.name?.includes(banner[1])) errors.push('Manifest version differs from the HTML banner.');
+  if (/preview/i.test(`${manifest.name} ${manifest.short_name}`)) errors.push('The app name still says preview.');
   // Every page shows the same version, so an old number never looks like an old app.
   for (const file of readdirSync(directory).filter(name => name.endsWith('.html'))) {
     for (const shown of matches(source(join(directory, file)), /(\bV\d+\.\d+(?:\.\d+)*)/g)) {

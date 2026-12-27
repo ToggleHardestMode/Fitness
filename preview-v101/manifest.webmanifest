@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "FitnessPilot V15.26.105",
-  "short_name": "FP Preview",
-  "description": "Food Diary and Nutrition Journey alongside the isolated workout preview.",
+  "name": "FitnessPilot V15.26.106",
+  "short_name": "FitnessPilot",
+  "description": "Workout log, Food Diary and nutrition trends, saved on this device.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
