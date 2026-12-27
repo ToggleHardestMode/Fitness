@@ -1,10 +1,20 @@
-// Optional local-only symptom observations. Missing observations mean unknown, not symptom-free.
+// Optional symptom observations. They sync when the owner turns sync on. Missing observations mean unknown, not symptom-free.
 export const SYMPTOM_TIMEPOINTS = Object.freeze({
   before: 'Before exercise', after: 'Immediately after', next_day: 'Next morning', after_48h: '48-hour follow-up'
 });
 export const SYMPTOM_SIDES = Object.freeze({none: 'None', left: 'Left', right: 'Right', both: 'Both', unsure: 'Unsure'});
 export const SYMPTOM_LOCATIONS = Object.freeze({none: 'None', back: 'Back', buttock: 'Buttock', thigh: 'Thigh', calf: 'Calf', foot: 'Foot', multiple: 'Multiple areas', unsure: 'Unsure'});
 export const FUNCTION_CHANGES = Object.freeze({none: 'No change noticed', walking_change: 'Walking changed', new_weakness: 'New weakness', worse_weakness: 'Weakness worsened', unsure: 'Unsure'});
+
+// Weakness and walking changes pause every lift, whichever workout they were logged for, until the owner settles them.
+export const SERIOUS_CHANGES = Object.freeze(['new_weakness', 'worse_weakness', 'walking_change']);
+// Only a later general entry marked "No change noticed" settles one. Routine checks belong to a workout, so they cannot.
+export const settlesWeakness = entry => (entry.templateId ?? null) === null && entry.functionChange === 'none';
+export function openWeakness(state, date) {
+  const upTo = (state.symptomLogs ?? []).filter(e => e.date <= date);
+  const latest = upTo.filter(e => SERIOUS_CHANGES.includes(e.functionChange)).map(e => e.date).sort().at(-1);
+  return latest && !upTo.some(e => e.date > latest && settlesWeakness(e)) ? latest : null;
+}
 
 const fail = message => { throw new Error(message); };
 const own = (dict, key) => Object.prototype.hasOwnProperty.call(dict, key);

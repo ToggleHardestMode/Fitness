@@ -4,7 +4,7 @@ import { muscleWeek } from './muscle-stats.js';
 import { impactTable } from './v-taper-plan.js';
 import { esc } from './html.js';
 import { resetTrackingData } from './tracking-reset.js';
-import { addSymptomEntry } from './symptom-journal.js';
+import { addSymptomEntry, openWeakness, settlesWeakness } from './symptom-journal.js';
 import { V101_CSV, V101_VERSION, V101_EQUIPMENT } from './v101-data.js';
 import { V102_CSV, V102_VERSION, V102_EQUIPMENT } from './v102-data.js';
 import { V103_CSV, v103Templates } from './v103-data.js';
@@ -1768,8 +1768,13 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
           functionChange: form.elements.functionChange.value,
           notes: form.elements.notes.value
         };
+        const saved = addSymptomEntry(state, draft), weakness = openWeakness(state, draft.date);
+        if (weakness && draft.date > weakness && settlesWeakness(draft) && !confirm(
+          `This ends the pause from the weakness or walking change you recorded on ${weakness}.\n\n` +
+            'Continue only if it has been assessed or has resolved. The app cannot check this, and a saved entry cannot be edited.'
+        )) return;
         commit(
-          addSymptomEntry(state, draft),
+          saved,
           'Symptom observation saved locally and included in full backups.'
         );
       }

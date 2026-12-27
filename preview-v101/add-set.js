@@ -4,7 +4,8 @@ import { esc } from './html.js';
 import { expectedSetCount, setActiveSets } from './active-sets.js';
 import { concerningSymptoms } from './finish-summary.js';
 import { planLimits } from './muscle-stats.js';
-import { syncNote, syncPause } from './sync-safety.js';
+import { carefulState, syncNote, syncPause } from './sync-safety.js';
+import { openWeakness } from './symptom-journal.js';
 import { mappedMoves, musclesOf } from './v-taper.js';
 
 const exact = n => Number(n).toLocaleString('en-SG', {maximumFractionDigits:3});
@@ -33,9 +34,10 @@ export function checkAddSet(state, week, today, key) {
   });
   // Any workout's symptoms pause every answer: this is about doing more, so it errs on the careful side.
   const recent = Array.from({length:7}, (_, back) => addDays(today, -back));
-  const paused = state.templates.some(t => recent.some(day => concerningSymptoms(state, t.id, day)));
+  const weakness = openWeakness(carefulState(state), today);
+  const paused = weakness || state.templates.some(t => recent.some(day => concerningSymptoms(state, t.id, day)));
   const answer = syncPause() ? 'sync' : paused ? 'wait' : now < move.ceiling && effects.every(e => e.after <= e.limit) ? 'yes' : 'no';
-  return {lifts, lift, effects, answer};
+  return {lifts, lift, effects, answer, weakness};
 }
 
 // One more set for one lift, only when the answer is yes. Saved sets are never touched.
@@ -52,7 +54,7 @@ export function addOneSet(state, week, today, key, options) {
 
 const ICONS = {yes:'<path d="M5 12l5 5 9-10"/>', no:'<path d="M7 7l10 10M17 7L7 17"/>', wait:'<path d="M9 6v12M15 6v12"/>', sync:'<path d="M9 6v12M15 6v12"/>'};
 export function addSetView(state, week, today, key) {
-  const {lifts, lift, effects, answer} = checkAddSet(state, week, today, key), title = '<h2>Can I add a set?</h2>';
+  const {lifts, lift, effects, answer, weakness} = checkAddSet(state, week, today, key), title = '<h2>Can I add a set?</h2>';
   if (!lifts) return title + '<p>Set limits come from V10.4. They work only when every workout on your weekly schedule is an unedited V10.4 workout.</p>' +
     '<button type="button" class="btn secondary" data-page="plan">Open Plan</button>';
   if (!lifts.length) return title + '<p>Your schedule has only workouts marked for PT review, so there is nothing to check here.</p>';
@@ -67,7 +69,8 @@ export function addSetView(state, week, today, key) {
       `Only add it if you have stopped improving. If you are still improving, stay at ${now}.`],
     no:[`No, keep it at ${sets(now)}`, `You do ${sets(now)} on ${days(lift.days)}${each}, and that is the most your plan allows.`,
       'To do more for this muscle, pick a lift that still has room.'],
-    wait:['Not now', 'Symptoms of concern were logged in the last 7 days.', 'Follow your clinician’s advice before adding any work.'],
+    wait:['Not now', weakness ? `Weakness or a walking change was recorded on ${esc(weakness)} and is not settled yet.` :
+      'Symptoms of concern were logged in the last 7 days.', 'Follow your clinician’s advice before adding any work.'],
     sync:['No answer yet', esc(syncPause() ?? ''), 'Your plan stays as it is.']
   }[answer];
   const yes = answer === 'yes', room = !yes ? '' :

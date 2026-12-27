@@ -4,6 +4,7 @@ import { linkedSources } from "./exercise-equivalence.js";
 import { exerciseStep } from "./progression-steps.js";
 import { expectedSetCount } from "./active-sets.js";
 import { activeClearance } from "./exercise-clearance.js";
+import { openWeakness } from "./symptom-journal.js";
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const isWorking = row => row && row.isWarmup !== true && row.kind !== "warmup";
 const isValid = row => isWorking(row) && DATE.test(row.date) &&
@@ -129,6 +130,10 @@ function nextPlan(state, {templateId, exerciseIndex, date}) {
     reason:"[PT Review]: previous sets are reference only. No loading recommendation."};
   if (exercise.repUnit === "seconds_per_side") return {...base, status:"timed",
     reason:"Timed holds use seconds/side and cannot receive a kilogram progression target."};
+  const weakness = openWeakness(state, date);
+  if (weakness) return {...base, status:"symptom-review",
+    reason:"Weakness or a walking change was recorded on " + weakness + ". Every lift stays paused. New or worsening weakness " +
+      "needs prompt medical assessment. Once it has been assessed or has resolved, save a General symptom entry with “No change noticed”."};
   if (!latest) {
     const linked = journey.linkedSessions.filter(row => row.date < date).at(-1);
     if (!linked) return {...base, status:"no-history",

@@ -106,8 +106,8 @@ export function toolsView(state, options, { shellHeading, heading, today, timerR
   return `${shellHeading()}${intro}
   ${featureList()}
   <div class="codex-utility-intro"><strong>Keep your journey safe</strong>` +
-    `<span>Your logs stay on this device. Download a backup before testing restores or changing devices.</span></div>
-  <div class="section-label" id="tools-backup"><h2>Data vault</h2><span>Local to this browser</span></div>` +
+    `<span>Your logs are saved on this device, and on your sync server if sync is on. Download a backup before testing restores or changing devices.</span></div>
+  <div class="section-label" id="tools-backup"><h2>Data vault</h2><span>${sync?.connected ? 'This device and your sync server' : 'Local to this browser'}</span></div>` +
     `${dataVault(backupStatus, pendingBackup, storagePersistenceStatusLabel, sync?.connected)}
   ${sync ? `<div class="section-label" id="tools-sync"><h2>Phone and PC sync</h2><span>Optional</span></div>
   <section class="card stack" id="sync-panel">${syncPanel(state, sync, syncTime)}</section>` : ''}
@@ -122,7 +122,7 @@ export function toolsView(state, options, { shellHeading, heading, today, timerR
   <section class="card stack v158-logbook"><div class="card-head"><div><h2>Your training archive</h2>` +
     '<p>Past workout versions and their actual logged sets</p></div>' +
     `<button type="button" class="btn secondary small-btn" data-action="logbook-export">Download full history (.csv)</button></div>
-    <p class="hint">All records stay on this device. Downloading CSV creates a local file containing your workout details and notes. ` +
+    <p class="hint">Downloading CSV creates a local file containing your workout details and notes. ` +
     `It does not change your saved workouts.</p>
     ${workoutLogbookHtml(state)}</section>
   <div class="section-label" id="tools-sound"><h2>Button sound</h2></div><section class="card codex-sound"><label class="ro-sound-switch">` +
