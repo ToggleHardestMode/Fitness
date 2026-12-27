@@ -3,6 +3,15 @@
 export const SYNC_DB = 'fitnesspilot.preview.v101.sync.v1';
 const PARTS = ['link', 'synced', 'held'];
 
+// Set just before this device connects and removed after it disconnects. It can be read at once, so a device that does not
+// use sync works exactly as without it: nothing is opened, checked or drawn again. If it is lost, connecting starts afresh.
+export const SYNC_MARK = 'fitnesspilot.preview.v101.sync.used.v1';
+export const syncUsed = (storage = globalThis.localStorage) => storage.getItem(SYNC_MARK) !== null;
+export function markSyncUsed(used, storage = globalThis.localStorage) {
+  if (used) storage.setItem(SYNC_MARK, '1');
+  else storage.removeItem(SYNC_MARK);
+}
+
 const open = idb => new Promise((resolve, reject) => {
   const request = idb.open(SYNC_DB, 1);
   request.onupgradeneeded = () => { for (const part of PARTS) request.result.createObjectStore(part); };

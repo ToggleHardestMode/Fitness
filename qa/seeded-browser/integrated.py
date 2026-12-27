@@ -1662,8 +1662,6 @@ def smoke(repo, chromium_binary=None, headed=False):
                         clean_page.locator("#restore-word").fill("REPLACE")
                         clean_page.on("dialog", lambda dialog: dialog.accept())
                         clean_page.locator("[data-action='restore-confirm']").click()
-                        # Sync is let go first, so the records are saved a moment after the click.
-                        clean_page.wait_for_function("key => localStorage.getItem(key) !== null", arg=WORKOUT_KEY)
                         assert get_store(clean_page, WORKOUT_KEY) == before_export
                         clean_page.reload(wait_until="domcontentloaded")
                         assert get_store(clean_page, WORKOUT_KEY) == before_export
@@ -2252,7 +2250,6 @@ def check_rescue_export(context, base, errors):
     upload_bytes(page, "#backup-file", "workouts.json", workouts.encode(), "application/json")
     page.locator("#restore-word").fill("REPLACE")
     page.locator('[data-action="restore-confirm"]').click()
-    page.wait_for_function("key => localStorage.getItem(key) !== null", arg=WORKOUT_KEY)
     assert get_store(page, WORKOUT_KEY)["logs"] == fixtures[WORKOUT_KEY]["logs"]
     page.goto(base + "/food-diary.html", wait_until="domcontentloaded")
     upload_bytes(page, "#fd-import", "food.json", foods.encode(), "application/json")
@@ -2592,11 +2589,10 @@ def check_sync_screens(context, base, errors):
     page.evaluate("window.dispatchEvent(new Event('online'))")
     page.wait_for_timeout(2500)  # Longer than the wait between a save and its sync.
     assert real == [], real
+    assert page.evaluate("async () => (await indexedDB.databases()).length") == 0
 
     # With no server set, sync is not part of the app at all.
     context.route("**/sync-config.js", lambda route: route.fulfill(body="export const SYNC_SERVER = null;", content_type="text/javascript"))
-    page.evaluate("name => new Promise((done, fail) => { const r = indexedDB.deleteDatabase(name); r.onsuccess = done; r.onerror = r.onblocked = fail; })"
-                  ".then(() => 0)", "fitnesspilot.preview.v101.sync.v1")
     set_seed(page, fixtures)
     page.reload(wait_until="networkidle")
     go(page, "tools")
@@ -2708,6 +2704,18 @@ def check_sync_screens(context, base, errors):
     page.locator(".sync-conflicts").get_by_role("button", name="Use the other one").click()
     page.wait_for_function("() => !document.querySelector('.sync-conflicts')")
     ready()
+
+    # Entries that were not saved come back after a reload, and stay marked as unsaved once the sync state is known.
+    go(page, "train")
+    page.locator("#active-workout").select_option(log["templateId"])
+    page.locator("#sets-form [name^=kg]").first.fill("27")
+    page.reload(wait_until="networkidle")
+    page.locator("#strength-target").wait_for()
+    page.wait_for_function("() => document.querySelector('.preview-banner').textContent.includes('SYNC ON')")
+    assert page.locator("#draft-note").is_visible()
+    assert page.locator("#sets-form [name^=kg]").first.input_value() == "27"
+    page.locator("[data-action='draft-discard']").click()
+    go(page, "tools")
 
     # Offline is explained, and nothing is lost.
     server.online = False
