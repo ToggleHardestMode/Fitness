@@ -2655,8 +2655,6 @@ Keep chart labels readable and preserve real controls / saved-set behavior. */
   max-width: 9rem;
   display: block;
 }
-/* The confirm button stays above the bottom tabs, however tall the summary is. */
-#v103-import [role=status] { scroll-margin-bottom: calc(96px + env(safe-area-inset-bottom)); }
 /* Keep focused controls between the fixed preview banner and bottom tabs. */
 html:has(#sets-form) {
   scroll-behavior: auto;
