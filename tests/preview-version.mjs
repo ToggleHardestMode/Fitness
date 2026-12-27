@@ -4,7 +4,7 @@ import {readFileSync,existsSync} from 'node:fs';
 const root=new URL('../preview-v101/',import.meta.url);
 export const read=filename=>readFileSync(new URL(filename,root),'utf8');
 export function previewVersion(){
-  const m=read('index.html').match(/FITNESSPILOT (V\d+\.\d+\.\d+) PREVIEW/);
+  const m=read('index.html').match(/FITNESSPILOT (V\d+\.\d+\.\d+)/);
   if(!m)throw new Error('index.html banner lacks a version');
   return m[1];
 }

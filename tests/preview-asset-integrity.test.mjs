@@ -10,8 +10,8 @@ function fixture(callback) {
   const directory = join(root, 'preview-v101');
   mkdirSync(directory);
   const put = (file, contents) => writeFileSync(join(directory, file), contents);
-  put('index.html', 'FITNESSPILOT V15.11 PREVIEW<link href="./theme.css"><script src="./app.js"></script>');
-  put('manifest.webmanifest', JSON.stringify({name: 'FitnessPilot V15.11 Preview'}));
+  put('index.html', 'FITNESSPILOT V15.11<link href="./theme.css"><script src="./app.js"></script>');
+  put('manifest.webmanifest', JSON.stringify({name: 'FitnessPilot V15.11'}));
   put('sw.js', "const CACHE = 'fitnesspilot-preview-v1511-test'; const ASSETS = ['./index.html', './theme.css', './app.js', './lib.js', './manifest.webmanifest', './core.js'];");
   put('app.js', "import { sum } from './lib.js'; console.log(sum(1, 1));");
   put('lib.js', 'export const sum = (a, b) => a + b;');
@@ -61,11 +61,20 @@ test('manifest and banner disagreeing fails', () => {
 
 test('three-part release banners and cache naming are accepted', () => {
   fixture(({root,put}) => {
-    put('index.html', 'FITNESSPILOT V15.11.1 PREVIEW<link href="./theme.css"><script src="./app.js"></script>');
-    put('manifest.webmanifest', JSON.stringify({name:'FitnessPilot V15.11.1 Preview'}));
+    put('index.html', 'FITNESSPILOT V15.11.1<link href="./theme.css"><script src="./app.js"></script>');
+    put('manifest.webmanifest', JSON.stringify({name:'FitnessPilot V15.11.1'}));
     put('sw.js', "const CACHE = 'fitnesspilot-preview-v15111-test'; const ASSETS = ['./index.html', './theme.css', './app.js', './lib.js', './manifest.webmanifest', './core.js'];");
     const result = verifyPreviewAssets(root);
     assert.equal(result.ok, true, JSON.stringify(result.errors));
     assert.equal(result.version, 'V15.11.1');
+  });
+});
+
+test('a page left behind on an older version is rejected', () => {
+  fixture(({root,put}) => {
+    put('food-diary.html', 'FITNESSPILOT V15.11 · DAILY FOOD DIARY');
+    assert.equal(verifyPreviewAssets(root).ok, true);
+    put('food-diary.html', 'FITNESSPILOT V15.10.3 · DAILY FOOD DIARY');
+    assert.deepEqual(verifyPreviewAssets(root).errors, ['food-diary.html shows V15.10.3 instead of V15.11.']);
   });
 });

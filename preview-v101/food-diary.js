@@ -289,7 +289,7 @@ export function initFoodDiary(storage=localStorage){
   }
   $('fd-staple-six').addEventListener('click',()=>prefillStaple(6));
   $('fd-staple-three').addEventListener('click',()=>prefillStaple(3));
-  reset();render();renderCsvPreview();initSgFoodLookup();inform('Food Diary is saved only in this preview browser. Export a backup regularly.');
+  reset();render();renderCsvPreview();initSgFoodLookup();inform('Food Diary is saved only in this browser. Export a backup regularly.');
   // Another window saved, or this one was frozen or in the background while it did.
   window.addEventListener('storage',syncStored);
   window.addEventListener('pageshow',event=>{if(event.persisted)syncStored();});

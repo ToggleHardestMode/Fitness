@@ -8,10 +8,10 @@ A Git tag fixes a **source commit**, not a copy of the user's locally stored wor
 
 | Tag | Meaning | Required before tagging |
 | --- | --- | --- |
-| `preview-ci-vX.Y.Z` | Source checkpoint, **not** device-approved | The exact commit is on `main`, the preview banner says `VX.Y.Z`, and required GitHub CI jobs on that commit passed |
+| `preview-ci-vX.Y.Z` | Source checkpoint, **not** device-approved | The exact commit is on `main`, the app banner says `VX.Y.Z`, and required GitHub CI jobs on that commit passed |
 | `vX.Y.Z` | Owner-approved release | All applicable gates in `docs/decisions/2026-11-05-roadmap-owner-decisions.md` (including real-device and recovery checks) are recorded as passed or not applicable, plus explicit owner release approval |
 
-The version comes from the `FITNESSPILOT Vx.y.z PREVIEW` banner in `preview-v101/index.html`. The manifest and service-worker cache must agree as required by `AGENTS.md` §4. Do not infer a version from the directory name.
+The version comes from the `FITNESSPILOT Vx.y.z` banner in `preview-v101/index.html`, and every page shows the same number. The manifest and service-worker cache must agree as required by `AGENTS.md` §4. Do not infer a version from the directory name.
 
 - Use **annotated** tags that point to the exact tested commit SHA, never to a moving branch name.
 - Never reuse, force-update, or delete an existing published version tag as part of a normal release. A fix gets a new version and new tag.

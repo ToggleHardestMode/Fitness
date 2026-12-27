@@ -774,7 +774,7 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
         if (act === 'week-current') selectedWeekStart = null;
         else if (act === 'week-latest') {
           const recent = latestLoggedWeek(state);
-          if (!recent) throw Error('No saved working sets found in this preview yet.');
+          if (!recent) throw Error('No saved working sets found in this app yet.');
           selectedWeekStart = recent;
         } else
           selectedWeekStart = shiftWeek(selectedWeekStart || mondayOf(today()), act === 'week-prev' ? -1 : 1);
