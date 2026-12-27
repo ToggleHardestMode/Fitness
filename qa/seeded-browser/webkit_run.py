@@ -1,0 +1,146 @@
+"""Temporary: run the disposable browser checks in WebKit. Every check runs even if another fails."""
+import json
+import sys
+import threading
+import time
+import traceback
+from functools import partial
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+import playwright.sync_api as api
+
+real = api.sync_playwright
+
+
+class Swap:
+    """Give the existing tests WebKit where they ask for Chromium."""
+    def __init__(self, inner): self.inner = inner
+    def __getattr__(self, name): return getattr(self.inner, name)
+    @property
+    def chromium(self):
+        engine = self.inner.webkit
+        class Engine:
+            @staticmethod
+            def launch(**options):
+                options.pop("args", None)
+                return engine.launch(**options)
+        return Engine
+
+
+class Manager:
+    def __enter__(self):
+        self.manager = real()
+        return Swap(self.manager.__enter__())
+    def __exit__(self, *details): return self.manager.__exit__(*details)
+
+
+api.sync_playwright = Manager
+import integrated as t  # noqa: E402
+import mobile_ui  # noqa: E402
+mobile_ui.sync_playwright = Manager
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = Path(sys.argv[2]); OUT.mkdir(parents=True, exist_ok=True)
+CHECKS = {
+    "a": [("check_effort", 390), ("check_undo_set", 390), ("check_two_tap", 390), ("check_finish", 390),
+          ("check_food_card", 390), ("check_two_windows", 390), ("check_two_food_windows", 390),
+          ("check_rescue_export", 390), ("check_compare_exports", 390), ("check_iphone_fixes", 390),
+          ("check_last_note", 390), ("check_sync_engine", 390), ("root_page", 390), ("calendar", 390)],
+    "b": [("check_taper", 320), ("check_food_csv", 390), ("check_target_comparison", 320), ("check_sync_screens", 390),
+          ("check_archive", 320), ("check_add_set", 320), ("check_keep_awake", 390), ("check_set_draft", 390),
+          ("check_load_help", 390), ("check_stats", 390), ("check_batch_csv", 390)],
+    "c": [("offline", 390), ("train_standard", 390), ("train_focus", 390),
+          ("check_roaming_duck", 390), ("check_duck_emotions", 390)],
+}
+results = []
+
+
+def record(name, work, context=None):
+    errors, started = [], time.monotonic()
+    try:
+        work(errors)
+        problem = "Page errors: " + " | ".join(errors[:5]) if errors else ""
+    except Exception:
+        problem = traceback.format_exc()[-3500:] + ("\nPage errors: " + " | ".join(errors[:5]) if errors else "")
+        for number, page in enumerate(context.pages if context else []):
+            try: page.screenshot(path=str(OUT / f"{name}-{number}.png"))
+            except Exception: pass
+    results.append((name, not problem))
+    print(f"\n##### {'PASS' if not problem else 'FAIL'} {name} ({time.monotonic() - started:.0f}s)\n{problem}", flush=True)
+
+
+def root_page(context, base, errors):
+    page = context.new_page()
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    root = base.removesuffix("preview-v101")
+    page.goto(root)
+    assert page.locator("#old-download").is_disabled()
+    text = '{"logs":[{"id":"made-up"}],  "x":"ø"}'
+    page.evaluate("text => localStorage.setItem('fitnesspilot.web.v1', text)", text)
+    page.reload()
+    assert "1 saved set found" in page.locator("#old-found").inner_text()
+    with page.expect_download() as download:
+        page.locator("#old-download").click()
+    assert Path(download.value.path()).read_text("utf-8") == text
+    assert page.evaluate("localStorage.getItem('fitnesspilot.web.v1')") == text
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.get_by_role("link", name="Open FitnessPilot").click()
+    page.locator("nav.bottom-tabs").wait_for()
+
+
+def separate(shard):
+    fixtures, reference = t.create_fixtures(), t.reference_fixture(ROOT)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(t.UpgradeHandler, directory=str(ROOT)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    origin = f"http://127.0.0.1:{server.server_port}"
+    base = origin + "/preview-v101"
+    with Manager() as playwright:
+        browser = playwright.chromium.launch(headless=True)
+        print("WebKit", browser.version, flush=True)
+        for name, width in CHECKS[shard]:
+            if name == "offline":
+                record(name, lambda errors: print(t.check_offline_upgrade(browser, base, fixtures, errors)))
+                t.UpgradeHandler.use_upgrade = False
+            elif name.startswith("train_"):
+                record(name, lambda errors: print(t.run_mode(browser, origin, reference, name.removeprefix("train_"))))
+            else:
+                extra = {"timezone_id": "Asia/Singapore"} if name == "calendar" else {}
+                with browser.new_context(accept_downloads=True, service_workers="block",
+                                         viewport={"width": width, "height": 844}, **extra) as context:
+                    if name == "calendar":
+                        work = lambda errors: t.check_calendar_exports(context, base, fixtures, errors)
+                    elif name == "root_page":
+                        work = lambda errors: root_page(context, base, errors)
+                    else:
+                        work = lambda errors: getattr(t, name)(context, base, errors)
+                    record(name, work, context)
+        browser.close()
+    server.shutdown()
+
+
+def main_part(errors):
+    for names in CHECKS.values():
+        for name, _ in names:
+            if name.startswith("check_"): setattr(t, name, lambda *args: None)
+    t.check_calendar_exports = lambda *args: None
+    t.check_offline_upgrade = lambda *args: []
+    t.run_mode = lambda *args: None
+    print("\n".join(t.smoke(ROOT)["checks"]))
+
+
+def layout(errors):
+    report = mobile_ui.run(ROOT, OUT / "mobile", "local")
+    problems = [f"{s['screen']}@{s['width']}: {p}" for s in report["screens"] for p in s["problems"]]
+    print(len(report["screens"]), "phone screens")
+    assert report["result"] == "PASS", json.dumps([report.get("error"), problems, report["browserErrors"]])
+
+
+if sys.argv[1] == "main":
+    record("main", main_part)
+elif sys.argv[1] == "layout":
+    record("layout", layout)
+else:
+    separate(sys.argv[1])
+print("\nSUMMARY", sum(ok for _, ok in results), "passed,", [name for name, ok in results if not ok], "failed")
+sys.exit(not all(ok for _, ok in results))
