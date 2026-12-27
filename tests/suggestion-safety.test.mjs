@@ -65,6 +65,13 @@ test('a general symptom still pauses lower-body, PT-review and unclear lifts', (
   }
 });
 
+test('a general symptom on the older of the two sessions follows the same rule', () => {
+  const older = extra => [entry('2026-12-01','after_48h',extra)];
+  for (const muscle of ['Chest','Back','Shoulders','Arms']) assert.equal(lift({muscle}, older({severity:1})).status, 'load', muscle);
+  for (const [change, extra] of [[{muscle:'Quads'},{severity:1}], [{},{functionChange:'new_weakness'}], [{},{severity:1,templateId:'a'}]])
+    assert.equal(lift(change, older(extra)).status, 'hold', JSON.stringify([change,extra]));
+});
+
 test('weakness, a walking change or an unsure answer pauses every lift', () => {
   for (const functionChange of ['new_weakness','worse_weakness','walking_change','unsure'])
     for (const date of ['2026-12-08','2026-12-09','2026-12-15']) for (const muscle of ['Chest','Back','Shoulders','Arms','Quads'])

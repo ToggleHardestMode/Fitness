@@ -204,7 +204,7 @@ function nextPlan(state, {templateId, exerciseIndex, date}) {
   const earlier = "On " + previous.date + ", ";
   if (previous.sets.length !== expected)
     return hold(needTwo + earlier + previous.sets.length + " of " + expected + " active sets were recorded.");
-  const priorResponse = responseDetails(state, previous.date, templateId, exerciseIndex);
+  const priorResponse = responseDetails(state, previous.date, templateId, exerciseIndex, concerns);
   if (priorResponse.status !== "complete")
     return hold(needTwo + (priorResponse.status === "concerning" ?
       earlier + "concerning symptoms were recorded." : priorResponse.reason));
