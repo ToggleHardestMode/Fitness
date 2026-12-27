@@ -21,6 +21,7 @@ Merging the pull request that adds this file confirms that reading.
 - "Clearly upper-body" means the muscle is chest, back, shoulders or arms, and the name is not a hinge, squat, carry or similar.
 - When a target is shown despite a general entry, its reason names the entry and says to stop if the lift brings symptoms on.
 - "Can I add a set?", the finish screen and the weekly review stay as careful as before: any general finding still counts there.
+- Weakness and walking changes were tightened later the same day: see `2026-12-27-weakness-pause.md`.
 - The PT-review and clearance rules do not change. This is an app rule, not medical advice.
 
 ## D2: pulldowns

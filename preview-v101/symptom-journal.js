@@ -1,10 +1,24 @@
-// Optional local-only symptom observations. Missing observations mean unknown, not symptom-free.
+// Optional symptom observations. They sync when the owner turns sync on. Missing observations mean unknown, not symptom-free.
 export const SYMPTOM_TIMEPOINTS = Object.freeze({
   before: 'Before exercise', after: 'Immediately after', next_day: 'Next morning', after_48h: '48-hour follow-up'
 });
 export const SYMPTOM_SIDES = Object.freeze({none: 'None', left: 'Left', right: 'Right', both: 'Both', unsure: 'Unsure'});
 export const SYMPTOM_LOCATIONS = Object.freeze({none: 'None', back: 'Back', buttock: 'Buttock', thigh: 'Thigh', calf: 'Calf', foot: 'Foot', multiple: 'Multiple areas', unsure: 'Unsure'});
 export const FUNCTION_CHANGES = Object.freeze({none: 'No change noticed', walking_change: 'Walking changed', new_weakness: 'New weakness', worse_weakness: 'Weakness worsened', unsure: 'Unsure'});
+
+// Weakness and walking changes pause every lift, whichever workout they were logged for, until the owner settles them.
+export const SERIOUS_CHANGES = Object.freeze(['new_weakness', 'worse_weakness', 'walking_change']);
+// Only the owner's confirmation settles one. It is written into the notes of a later general entry with "No change noticed", so an
+// ordinary check, an entry added afterwards or a sync from the other device can never settle it by accident.
+export const SYMPTOM_NOTES_MAX = 500;
+export const settledNote = date => `Weakness or walking change of ${date} was assessed or has resolved.`;
+const settledDates = entry => [...String(entry.notes ?? '').matchAll(/Weakness or walking change of (\d{4}-\d{2}-\d{2}) was assessed or has resolved\./g)].map(m => m[1]);
+export const canSettleWeakness = (entry, weakness) => (entry.templateId ?? null) === null && entry.functionChange === 'none' && entry.date > weakness;
+export function openWeakness(state, date) {
+  const upTo = (state.symptomLogs ?? []).filter(e => e.date <= date);
+  const latest = upTo.filter(e => SERIOUS_CHANGES.includes(e.functionChange)).map(e => e.date).sort().at(-1);
+  return latest && !upTo.some(e => canSettleWeakness(e, latest) && settledDates(e).some(d => d >= latest)) ? latest : null;
+}
 
 const fail = message => { throw new Error(message); };
 const own = (dict, key) => Object.prototype.hasOwnProperty.call(dict, key);
@@ -42,7 +56,7 @@ export function validateSymptomLogs(state) {
     choose(FUNCTION_CHANGES,entry.functionChange,'functional change');
     if (!Number.isInteger(entry.severity) || entry.severity < 0 || entry.severity > 10) fail('Symptom severity must be a whole number from 0 to 10.');
     if (typeof entry.tingling !== 'boolean' || typeof entry.numbness !== 'boolean') fail('Symptom tingling/numbness must be checked or unchecked.');
-    if (typeof entry.notes !== 'string' || entry.notes.length > 500) fail('Symptom notes must be no more than 500 characters.');
+    if (typeof entry.notes !== 'string' || entry.notes.length > SYMPTOM_NOTES_MAX) fail(`Symptom notes must be no more than ${SYMPTOM_NOTES_MAX} characters.`);
     if (entry.templateId !== null) {
       if (typeof entry.templateId !== 'string' || !state.templates.some(t => t.id === entry.templateId)) fail('Symptom entry refers to a missing workout.');
       if (entry.exerciseIndex !== null) {

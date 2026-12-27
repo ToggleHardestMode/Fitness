@@ -1984,6 +1984,54 @@ def check_finish(context, base, errors):
     text = page.locator("#main").inner_text()
     assert "Recovery first" in text and "Any symptoms right now?" not in text and page.locator("#fn-next").count() == 0
     page.close()
+    check_weakness_pause(context, base, errors)
+
+
+def check_weakness_pause(context, base, errors):
+    """Weakness keeps every lift paused until the owner confirms a later general entry."""
+    page = context.new_page()
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    fixtures = create_fixtures()
+    weak = dict(id="synthetic-weak", date="2026-10-20", timepoint="after", templateId="fixture-upper-001", exerciseIndex=0, side="none",
+                location="none", severity=0, tingling=False, numbness=False, functionChange="new_weakness", notes="")
+    fixtures[WORKOUT_KEY]["symptomLogs"] = [weak]
+    page.clock.set_fixed_time("2026-10-29T12:00:00")
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    set_seed(page, fixtures)
+    page.reload(wait_until="domcontentloaded")
+    go(page, "train")
+    page.locator("#active-workout").select_option("fixture-upper-001")
+    paused = page.get_by_text("Weakness or a walking change was recorded on 2026-10-20")
+    assert paused.count() > 0
+    assert "Private on this device" not in page.locator("#main").inner_text()
+    asked = []
+
+    def save(workout, accept, time="before"):
+        def answer(dialog):
+            asked.append(dialog.message)
+            dialog.accept() if accept else dialog.dismiss()
+        page.once("dialog", answer)
+        form = page.locator("#symptom-form")
+        form.locator('[name="templateId"]').select_option(workout)
+        for name, value in (("timepoint", time), ("side", "none"), ("location", "none"), ("functionChange", "none")):
+            form.locator(f'[name="{name}"]').select_option(value)
+        form.locator('[name="severity"]').fill("0")
+        form.locator('button[type="submit"]').click()
+        page.remove_listener("dialog", answer) if len(asked) == 0 else None
+        return len(get_store(page, WORKOUT_KEY)["symptomLogs"])
+
+    assert save("fixture-upper-001", True) == 2 and asked == [] and paused.count() > 0
+    assert save("", False, "before") == 3 and len(asked) == 1 and paused.count() > 0
+    assert "2026-10-20" in asked[0] and "keep the pause" in asked[0]
+    # Notes that leave no room for the confirmation are kept in the form, and the limit is named.
+    page.locator('#symptom-form [name="notes"]').fill("x" * 450)
+    assert save("", True, "after") == 3 and len(asked) == 2 and paused.count() > 0
+    assert page.get_by_text("shorten them to 429 characters").count() > 0
+    assert page.locator('#symptom-form [name="notes"]').input_value() == "x" * 450
+    page.locator('#symptom-form [name="notes"]').fill("y" * 429)
+    assert save("", True, "after") == 4 and len(asked) == 3 and paused.count() == 0
+    assert "2026-10-20 was assessed or has resolved" in get_store(page, WORKOUT_KEY)["symptomLogs"][-1]["notes"]
+    page.close()
 
 
 def check_food_card(context, base, errors):
