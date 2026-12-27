@@ -72,7 +72,7 @@ test('"Can I add a set?" gives no answer and adds nothing while paused, and wait
 test('a stricter answer is never replaced by the sync message', () => {
   setSyncSafety(info({ lastSync: null }));
   assert.equal(status(ready({ templates: [workout('w1', 'Lower [PT Review]')] })), 'pt-review');
-  assert.equal(status(ready({ symptomLogs: [...checks.slice(1), symptom(4, { timepoint: 'before' })] })), 'symptom-review');
+  assert.equal(status(ready({ symptomLogs: [...checks.slice(1), symptom(4, { timepoint: 'before', templateId: 'w1' })] })), 'symptom-review');
 });
 
 test('a disputed symptom entry counts as a concern, whichever device has it, and nothing is saved', () => {
