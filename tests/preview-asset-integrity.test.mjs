@@ -78,3 +78,12 @@ test('a page left behind on an older version is rejected', () => {
     assert.deepEqual(verifyPreviewAssets(root).errors, ['food-diary.html shows V15.10.3 instead of V15.11.']);
   });
 });
+
+test('an app name that still says preview is rejected', () => {
+  for (const name of [{name:'FitnessPilot V15.11 Preview'}, {name:'FitnessPilot V15.11', short_name:'FP Preview'}]) {
+    fixture(({root,put}) => {
+      put('manifest.webmanifest', JSON.stringify(name));
+      assert.ok(verifyPreviewAssets(root).errors.includes('The app name still says preview.'), JSON.stringify(name));
+    });
+  }
+});
