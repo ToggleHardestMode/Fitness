@@ -86,3 +86,5 @@ The end of S2, the end of the S5 trial, or any lost or duplicated record.
 - **Before the first device connects:** a fresh backup from both devices, a comparison of the two, and the test records
   cleared from the server. Clearing gives the server a new ID, so a device from the test stops instead of mixing in.
 - **To stop at any time:** press "Disconnect this device", or set `SYNC_SERVER` to `null`. Records stay on each device.
+- **One small mark is kept beside the records:** `fitnesspilot.preview.v101.sync.used.v1`, set while a device uses sync. A
+  device without it does no sync work and behaves exactly as before. It holds no record and is not part of a backup.
