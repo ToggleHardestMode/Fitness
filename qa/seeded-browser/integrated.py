@@ -8,6 +8,7 @@ import argparse
 from functools import partial
 from http.server import ThreadingHTTPServer
 import json
+import re
 from pathlib import Path
 import threading
 import traceback
@@ -150,7 +151,7 @@ def check_nutrition_navigation(context, base, errors):
         shortcuts = page.get_by_role("navigation", name="Nutrition quick links")
         shortcuts.get_by_role("link", name="Nutrition", exact=True).click()
         page.wait_for_url(base + "/nutrition.html")
-        expect(page.locator(".preview-banner")).to_contain_text("PREVIEW")
+        expect(page.locator(".preview-banner")).to_contain_text("FITNESSPILOT V")
         page.go_back(wait_until="domcontentloaded")
         shortcuts.get_by_role("link", name="Log food", exact=True).click()
         page.wait_for_url(base + "/food-diary.html")
@@ -159,7 +160,7 @@ def check_nutrition_navigation(context, base, errors):
         page.go_back(wait_until="domcontentloaded")
         shortcuts.get_by_role("link", name="Cheatsheet", exact=True).click()
         page.wait_for_url(base + "/nutrition-cheatsheet.html")
-        expect(page.locator(".preview-banner")).to_contain_text("PREVIEW")
+        expect(page.locator(".preview-banner")).to_contain_text("FITNESSPILOT V")
         table = page.locator("#vitamin-table-body")
         vitamin_d = table.get_by_role("row").filter(has_text="Vitamin D")
         expect(vitamin_d).to_contain_text("2.5 µg (100 IU)")
@@ -1719,7 +1720,7 @@ def smoke(repo, chromium_binary=None, headed=False):
                     expected_workout = get_store(page, WORKOUT_KEY)
                     expected_food = get_store(page, FOOD_KEY)
                     banner = page.locator(".preview-banner").inner_text().split()
-                    assert banner[0] == "FITNESSPILOT" and banner[2] == "PREVIEW"
+                    assert banner[0] == "FITNESSPILOT" and re.fullmatch(r"V\d+\.\d+\.\d+", banner[1])
                     assert page.get_by_role("link", name="Open iPhone QA checklist").get_attribute("href") == "./qa.html"
                     check_iphone_qa(context, base, banner[1], expected_workout, expected_food, errors)
                     findings.append("iPhone QA renders O1–O11, downloads the banner version, and rejects export without it; both stores are unchanged.")

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve, dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -12,9 +12,15 @@ export function verifyPreviewAssets(root) {
   const manifest = JSON.parse(source(join(directory, 'manifest.webmanifest')));
   const worker = source(join(directory, 'sw.js'));
   const errors = [];
-  const banner = html.match(/FITNESSPILOT (V\d+\.\d+(?:\.\d+)*) PREVIEW/);
+  const banner = html.match(/FITNESSPILOT (V\d+\.\d+(?:\.\d+)*)/);
   if (!banner) errors.push('Preview HTML banner lacks a version.');
   else if (!manifest.name?.includes(banner[1])) errors.push('Manifest version differs from the HTML banner.');
+  // Every page shows the same version, so an old number never looks like an old app.
+  for (const file of readdirSync(directory).filter(name => name.endsWith('.html'))) {
+    for (const shown of matches(source(join(directory, file)), /(\bV\d+\.\d+(?:\.\d+)*)/g)) {
+      if (banner && shown !== banner[1]) errors.push(`${file} shows ${shown} instead of ${banner[1]}.`);
+    }
+  }
   if (!worker.includes("fitnesspilot-preview-v")) errors.push('Service worker is not using a preview-scoped cache.');
   if (banner && !worker.includes(`fitnesspilot-preview-${banner[1].toLowerCase().replaceAll('.', '')}`)) {
     errors.push('Service worker cache version differs from the HTML banner.');

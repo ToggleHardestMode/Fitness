@@ -15,13 +15,13 @@ test('preview keeps the Fantasy Codex cascade and workout-only styles scoped',()
   assert.equal(/<html[^>]*\bdata-workout-preview\b/.test(html),workout,page);
   if(workout){
    assert.deepEqual(links,workoutLinks);
-   assert.ok(html.includes('FITNESSPILOT '+previewVersion()+' PREVIEW'));
+   assert.ok(html.includes('FITNESSPILOT '+previewVersion()));
   }else{
    assert.equal(links.filter(link=>link==='./theme.css').length,1,page);
    assert.equal(links.filter(link=>link==='./pages.css').length,1,page);
    assert.equal(links.at(-1),'./pages.css',page+' must load the shared Fantasy Codex rules last');
   }
-  assert.match(html,/FITNESSPILOT V\d+\.\d+\.\d+ PREVIEW/);
+  assert.ok(html.includes('FITNESSPILOT '+previewVersion()),page);
  }
  const pages=read('pages.css');
  const fantasy=pages.indexOf('/* Fantasy Codex refinements */');
@@ -40,5 +40,5 @@ test('isolated cache contains new style and vitamin modules with synchronized pr
   assert.ok(existsSync(new URL(file,root)),file+' missing');
   assert.ok(sw.includes("'./"+file+"'"),file+' not precached');
  }
- assert.equal(JSON.parse(read('manifest.webmanifest')).name,`FitnessPilot ${previewVersion()} Preview`);
+ assert.equal(JSON.parse(read('manifest.webmanifest')).name,`FitnessPilot ${previewVersion()}`);
 });

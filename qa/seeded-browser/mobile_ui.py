@@ -22,7 +22,7 @@ WIDTHS = (320, 390, 428)
 PAGES_ORIGIN = "https://togglehardestmode.github.io/Fitness/preview-v101"
 APP_SCREENS = ("dashboard", "train", "plan", "tools")
 SCREENS = (*APP_SCREENS, "food-diary", "backup-vault")
-VERSION_PATTERN = r"FITNESSPILOT (V\d+\.\d+\.\d+) PREVIEW"
+VERSION_PATTERN = r"FITNESSPILOT (V\d+\.\d+\.\d+)(?: PREVIEW)?"
 COMPARISON_VERSION = "V0.00.00"
 CAPTURE_FLAGS = [
     "--disable-gpu",
@@ -146,12 +146,12 @@ def capture(page, label, width, directory, controls, version=None):
     if version is not None:
         banner = page.locator(".preview-banner")
         original = banner.text_content()
-        prefix = f"FITNESSPILOT {version} PREVIEW"
-        assert original is not None and original.count(prefix) == 1
+        shown = re.findall(rf"FITNESSPILOT {re.escape(version)}(?: PREVIEW)?", original or "")
+        assert len(shown) == 1
         assert banner.evaluate("(el) => el.childNodes.length === 1 && el.firstChild.nodeType === Node.TEXT_NODE"), (
             "Cannot normalize the preview version without changing banner markup."
         )
-        comparison = original.replace(prefix, f"FITNESSPILOT {COMPARISON_VERSION} PREVIEW")
+        comparison = original.replace(shown[0], f"FITNESSPILOT {COMPARISON_VERSION}")
         banner.evaluate("(el, text) => { el.firstChild.nodeValue = text; }", comparison)
         try:
             page.screenshot(path=str(directory / "same-version" / screenshot),

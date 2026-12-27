@@ -136,8 +136,8 @@ export function dashboardView(state, selection, helpers, storage) {
     ? `<p class="hint fp-week-hint">No sets in this selected week, but ${outsideWeek} saved set(s) exist in other weeks. ` +
       'Tap <strong>Latest logged week</strong> to find them.</p>'
     : analysis.completed === 0
-      ? '<p class="hint fp-week-hint">No sets logged for these dates in this preview. Imported templates are plans, ' +
-        'not completed sets; the production app uses separate browser storage.</p>'
+      ? '<p class="hint fp-week-hint">No sets logged for these dates in this app. Imported templates are plans, ' +
+        'not completed sets.</p>'
       : `<p class="hint fp-week-hint">${analysis.completed} saved set(s) on ${loggedDays} date(s) in this week.` +
         (outsideWeek ? ` ${outsideWeek} other saved set(s) are outside this week.` : '') + '</p>';
   const best = bestSets(state)

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { CHECKS, STATES, summarize, makeReport, extractBannerVersion } from '../preview-v101/qa-checklist.js';
 import {readFileSync} from 'node:fs';
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
-const banner=read('../preview-v101/index.html').match(/FITNESSPILOT V\d+\.\d+\.\d+ PREVIEW/)[0];
+const banner=read('../preview-v101/index.html').match(/FITNESSPILOT V\d+\.\d+\.\d+/)[0];
 const version=extractBannerVersion(banner);
 
 test('eleven roadmap checks O1–O11 exist', () => {
