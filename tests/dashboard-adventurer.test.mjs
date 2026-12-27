@@ -38,7 +38,7 @@ test('versioned preview caches all new assets',() => {
     assert.match(worker, new RegExp("'\\./" + file.replaceAll('.', '\\.') + "'"));
   }
   assert.match(page, /href="\.\/pages\.css"/);
-  assert.equal(JSON.parse(read('manifest.webmanifest')).name, `FitnessPilot ${version} Preview`);
+  assert.equal(JSON.parse(read('manifest.webmanifest')).name, `FitnessPilot ${version}`);
   const missing = loadedAssets().filter(file => !worker.includes("'./" + file + "'"));
   assert.deepEqual(missing, [], 'every asset and module the preview loads must be precached');
 });

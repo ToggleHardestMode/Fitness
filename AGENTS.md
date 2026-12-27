@@ -41,13 +41,13 @@ CI (`.github/workflows/ci.yml`) runs both on every pull request and on pushes to
 
 ## 4. Preview version bumps
 
-The banner in `preview-v101/index.html` (`FITNESSPILOT Vx.y.z PREVIEW`) is the single source for the preview version. Tests derive the other strings from it. When you bump the version, update together:
+The banner in `preview-v101/index.html` (`FITNESSPILOT Vx.y.z`) is the single source for the app version. Tests derive the other strings from it. When you bump the version, update together:
 
 - `preview-v101/index.html` — the banner.
 - `preview-v101/manifest.webmanifest` — `name` must contain the same `Vx.y.z`.
 - `preview-v101/sw.js` — `const CACHE = 'fitnesspilot-preview-v<digits>…'`, where `<digits>` is the version with the `V` and dots removed (V15.26.0 → `v15260`). A suffix after the digits is allowed.
 
-`food-diary.html`, `nutrition.html` and `nutrition-cheatsheet.html` must each keep a `FITNESSPILOT Vx.y.z PREVIEW` banner; it need not match `index.html`.
+Every other page in `preview-v101/` that shows a version must show the same one. The verify script and CI fail if one is left behind. Workout plans keep their own names, such as V10.4; do not put them in the app title.
 
 Any new CSS, JS or SVG that `preview-v101/index.html` loads must be added to the precache list in `preview-v101/sw.js`. Preview modules must not import from outside `preview-v101/`. The verify script checks all of this.
 

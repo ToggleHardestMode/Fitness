@@ -14,8 +14,8 @@ export const CHECKS = Object.freeze([
 ]);
 export const STATES = Object.freeze(['not-run','pass','fail','blocked']);
 export function extractBannerVersion(text) {
-  const m=typeof text==='string'&&text.match(/FITNESSPILOT (V\d+\.\d+\.\d+) PREVIEW/);
-  if(!m)throw Error('Current preview version unavailable from the main app banner.');
+  const m=typeof text==='string'&&text.match(/FITNESSPILOT (V\d+\.\d+\.\d+)/);
+  if(!m)throw Error('Current version unavailable from the main app banner.');
   return m[1];
 }
 export function summarize(responses) {
@@ -29,7 +29,7 @@ export function summarize(responses) {
 }
 export function makeReport(responses, at, version) {
   if(typeof version!=='string'||!/^V\d+\.\d+\.\d+$/.test(version))
-    throw Error('Preview version not read from the main banner.');
+    throw Error('App version not read from the main banner.');
   const counts=summarize(responses);
   return {
     schema:'fitnesspilot-qa-v1',

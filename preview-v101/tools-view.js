@@ -53,7 +53,7 @@ function resetPanel(counts, backupReady) {
     ? 'The Strength Journey start date would be cleared. ' : 'No Strength Journey start date is set. ';
   const match = backupReady ? '<strong>Current backup file matches.</strong>' : '<strong>No matching backup verified yet.</strong>';
   return '<section class="card stack"><div class="notice warn"><strong>Destructive reset — no automatic undo.</strong> ' +
-    'Remove saved working sets, daily weight/nutrition/sleep/recovery check-ins and symptom observations from this preview. ' +
+    'Remove saved working sets, daily weight/nutrition/sleep/recovery check-ins and symptom observations from this app. ' +
     'The Strength Journey start date is also cleared. Preserve all uploaded workout templates, exercise targets, ' +
     `weekday assignments and reminder settings.</div>
     <p class="hint">Preview: ${counts.setsRemoved} saved sets, ${counts.checkinsRemoved} daily check-ins and ` +
@@ -113,7 +113,7 @@ export function toolsView(state, options, { shellHeading, heading, today, timerR
   <section class="card stack" id="sync-panel">${syncPanel(state, sync, syncTime)}</section>` : ''}
   <div class="section-label"><h2>Reset tracking records</h2><span>Keep uploaded workouts</span></div>
   ${resetPanel(resetCounts, resetBackupReady)}
-  <div class="section-label"><h2>iPhone QA · preview only</h2></div>` +
+  <div class="section-label"><h2>iPhone QA</h2></div>` +
     '<section class="card stack"><strong>Check this test build before using real records.</strong>' +
     '<p class="hint">Open the manual acceptance checklist in another tab. Mark Pass, Fail, Blocked or Not run, ' +
     'then download a JSON report. The checklist does not inspect or change your saved workouts.</p>' +
