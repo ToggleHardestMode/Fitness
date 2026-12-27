@@ -28,6 +28,10 @@ button:disabled {
 input,select {
   min-width: 0;
 }
+/* Safari adds the hidden text of a narrow menu to the page width, so the page scrolls sideways. */
+select {
+  contain: paint;
+}
 a {
   color: var(--lime);
 }
