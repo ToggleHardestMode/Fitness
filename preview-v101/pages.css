@@ -2931,30 +2931,31 @@ svg .st-assist { fill: #5d8fd6; }
 #sync-panel h3 { margin: 0; font-size: 15px; }
 #sync-login-form { display: grid; gap: 10px; }
 
-/* The Week tab's calm look, light and dark. It applies only while the Week tab is on screen (:has(.wk)). */
+/* The Week tab's calm look, light and dark. It applies only while the Week tab is on screen (:has(.wk-page)). */
 @font-face { font-family: 'Instrument Sans'; font-weight: 400 700; font-display: swap; src: url('./assets/instrument-sans.woff2') format('woff2'); }
-:root:has(.wk) {
+:root:has(.wk-page) {
   color-scheme: light dark;
+  --wk-font: 'Instrument Sans', system-ui, sans-serif;
   --wk-paper: #f2f3f1; --wk-surface: #fff; --wk-ink: #15171a; --wk-muted: #5a5f66; --wk-line: #d8dad6; --wk-track: #e4e6e2;
   --wk-mark: #1c5d7c; --wk-half: #7fb0c8; --wk-on: #fff; --wk-low: #a3421a; --wk-mid: #7a5600; --wk-good: #2c6b4c;
 }
 @media (prefers-color-scheme: dark) {
-  :root:has(.wk) {
+  :root:has(.wk-page) {
     --wk-paper: #101214; --wk-surface: #191c1f; --wk-ink: #eceeeb; --wk-muted: #a0a5ab; --wk-line: #2f3337; --wk-track: #2a2e32;
     --wk-mark: #82c3e0; --wk-half: #40748c; --wk-on: #101214; --wk-low: #f29a68; --wk-mid: #e5c069; --wk-good: #86cfa8;
   }
 }
 /* The page around the tab, so it does not sit in a dark frame. */
-:root:has(.wk), :root:has(.wk) body { background: var(--wk-paper); color: var(--wk-ink); }
-:root:has(.wk) body, :root:has(.wk) :is(button, .wordmark, h1, h2, h3) { font-family: 'Instrument Sans', system-ui, sans-serif; }
-:root:has(.wk) :is(.preview-banner, .side-head, .bottom-tabs, .date-pill, .st-tabs) { background: var(--wk-surface); border-color: var(--wk-line); color: var(--wk-muted); box-shadow: none; }
-:root:has(.wk) :is(.wordmark, .wordmark span, .brand strong, h1.st-title) { color: var(--wk-ink); font-weight: 600; }
-:root:has(.wk) :is(.tab, .side-tag, .side-bottom, .brand small, main > .hint, .st-tabs button) { color: var(--wk-muted); }
-:root:has(.wk) :is(.bottom-tabs, .desktop-tabs) .tab.active { background: none; border-color: transparent; box-shadow: none; color: var(--wk-ink); }
-:root:has(.wk) .tab.active svg { color: var(--wk-mark); }
-:root:has(.wk) .st-tabs button[aria-pressed="true"] { background: var(--wk-mark); color: var(--wk-on); }
-:root:has(.wk) #main .btn { background: var(--wk-surface); border: 1px solid var(--wk-line); color: var(--wk-ink); box-shadow: none; text-shadow: none; }
-:root:has(.wk) :is(button, .btn):focus-visible { outline: 3px solid var(--wk-mark); outline-offset: 2px; }
+:root:has(.wk-page), :root:has(.wk-page) body { background: var(--wk-paper); color: var(--wk-ink); }
+:root:has(.wk-page) body, :root:has(.wk-page) :is(button, .wordmark, h1, h2, h3) { font-family: var(--wk-font); }
+:root:has(.wk-page) :is(.preview-banner, .side-head, .bottom-tabs, .date-pill, .st-tabs) { background: var(--wk-surface); border-color: var(--wk-line); color: var(--wk-muted); box-shadow: none; }
+:root:has(.wk-page) :is(.wordmark, .wordmark span, .brand strong, h1.st-title) { color: var(--wk-ink); font-weight: 600; }
+:root:has(.wk-page) :is(.tab, .side-tag, .side-bottom, .brand small, main > .hint, .st-tabs button) { color: var(--wk-muted); }
+:root:has(.wk-page) :is(.bottom-tabs, .desktop-tabs) .tab.active { background: none; border-color: transparent; box-shadow: none; color: var(--wk-ink); }
+:root:has(.wk-page) .tab.active svg { color: var(--wk-mark); }
+:root:has(.wk-page) .st-tabs button[aria-pressed="true"] { background: var(--wk-mark); color: var(--wk-on); }
+:root:has(.wk-page) #main .btn { background: var(--wk-surface); border: 1px solid var(--wk-line); color: var(--wk-ink); box-shadow: none; text-shadow: none; }
+:root:has(.wk-page) :is(button, .btn):focus-visible { outline: 3px solid var(--wk-mark); outline-offset: 2px; }
 
 .wk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; font-size: 16px; line-height: 1.45; }
 .wk .st-week { margin: 12px 0 0; }
@@ -2964,8 +2965,10 @@ svg .st-assist { fill: #5d8fd6; }
 .wk :is(h2, h3) { color: var(--wk-ink); font-weight: 560; letter-spacing: normal; }
 .wk h2 { font-size: 19px; line-height: 1.25; }
 .wk h3 { margin: 18px 0 8px; font-size: 15px; }
-.wk .wk-card { margin: 0; padding: 17px; border: 0; border-radius: 16px; background: var(--wk-surface); box-shadow: none; color: var(--wk-ink); }
-.wk .wk-card::before { display: none; }
+.wk .wk-card { margin: 0; padding: 17px; color: var(--wk-ink); }
+/* The App look keeps the app's own panels. */
+.wk:not([data-look="app"]) .wk-card { border: 0; border-radius: 16px; background: var(--wk-surface); box-shadow: none; }
+.wk:not([data-look="app"]) .wk-card::before { display: none; }
 .wk .wk-answer { font-size: 20px; text-wrap: balance; }
 .wk .wk-big { margin: 12px 0 10px; }
 .wk-big strong { font-size: 60px; font-weight: 560; line-height: 1; }
@@ -2991,6 +2994,7 @@ h3 + .wk-days { margin-top: 0; }
 .wk :is(strong, b) { font-weight: 590; }
 .wk-names b { color: var(--wk-ink); }
 .wk-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.wk-head .btn { flex: none; white-space: nowrap; }
 .wk-list { list-style: none; margin: 6px 0 0; padding: 0; }
 .wk-list li { padding: 11px 0; border-top: 1px solid var(--wk-line); }
 .wk-line { display: flex; align-items: baseline; gap: 10px; }
@@ -3043,6 +3047,7 @@ h3 + .wk-days { margin-top: 0; }
 .wk-design summary::-webkit-details-marker { display: none; }
 .wk-design summary:focus-visible { outline: 3px solid var(--wk-mark); outline-offset: 2px; border-radius: 16px; }
 .wk-design div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 12px 12px; }
+.wk-design div:has([data-tab="look"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .wk .wk-design p { grid-column: 1 / -1; padding: 0 5px; font-size: 13px; color: var(--wk-muted); }
 .wk-design button { min-height: 44px; padding: 6px 4px; border: 2px solid var(--wk-line); border-radius: 12px; background: none; color: var(--wk-ink); font-size: 14px; }
 .wk-design button[aria-pressed="true"] { border-color: var(--wk-mark); background: var(--wk-mark); color: var(--wk-on); }
@@ -3067,3 +3072,87 @@ h3 + .wk-days { margin-top: 0; }
   .wk > :not(.wk-card, .wk-stack), .wk-wide, .wk-card:has(+ .wk-wide):first-of-type { grid-column: 1 / -1; }
   .wk-lifts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+@media (max-width: 360px) { .wk-days small { white-space: normal; text-align: center; } }
+
+/* The other looks. App, Blend and Bold keep the app's own dark frame; the rest restyle the page like Calm, in light and dark. */
+.wk[data-look="app"], .wk[data-look="blend"], .wk[data-look="bold"] {
+  --wk-surface: #1d2130; --wk-ink: #f5ecdd; --wk-muted: #cfc5c2; --wk-line: #55506a; --wk-track: #34364b;
+  --wk-mark: #e6c587; --wk-half: #5d8fd6; --wk-on: #241e24; --wk-low: #ffb59e; --wk-mid: #ffe1a0; --wk-good: #9be1c1;
+}
+.wk[data-look="blend"] { --wk-surface: #1b2030; --wk-line: #343a52; --wk-track: #2b3045; }
+.wk[data-look="bold"] {
+  --wk-surface: #05070c; --wk-ink: #fff; --wk-muted: #d5d8e4; --wk-line: #4a5170; --wk-track: #262b3d;
+  --wk-mark: #ffd15c; --wk-half: #6fa8ff; --wk-on: #000; --wk-low: #ff9d80; --wk-mid: #ffe08a; --wk-good: #7ff0b4; font-size: 17px;
+}
+.wk:is([data-look="blend"], [data-look="bold"]) :is(h2, h3) { font-family: inherit; }
+.wk[data-look="bold"] :is(.wk-card, .wk-design) { border: 2px solid var(--wk-line); }
+.wk[data-look="bold"] :is(h2, h3, .wk-big strong, .wk-num, .wk-left strong) { font-weight: 800; }
+.wk[data-look="bold"] h2 { font-size: 23px; }
+.wk[data-look="bold"] .wk-answer { font-size: 26px; }
+.wk[data-look="bold"] .wk-big strong { font-size: 84px; }
+.wk[data-look="bold"] .wk-num { font-size: 50px; }
+.wk[data-look="bold"] .wk-left strong { font-size: 76px; }
+.wk[data-look="bold"] .wk-bar { height: 14px; }
+.wk[data-look="bold"] .wk-tally .done { stroke-width: 3.8; }
+.wk[data-look="bold"] .wk-tally .plan { stroke-width: 1.4; }
+
+:root:has([data-look="blue"]) {
+  --wk-paper: #f3f4f6; --wk-ink: #14171a; --wk-muted: #586069; --wk-line: #dcdfe4; --wk-track: #e6e9ee;
+  --wk-mark: #2453c9; --wk-half: #9db5ee; --wk-low: #b42318; --wk-mid: #8a4500; --wk-good: #17703a;
+}
+:root:has([data-look="gold"]) {
+  --wk-paper: #e9ecef; --wk-surface: #e9ecef; --wk-ink: #17202b; --wk-muted: #4b5765; --wk-line: #b4bcc6; --wk-track: #d0d6dd;
+  --wk-mark: #17202b; --wk-half: #7b8695; --wk-low: #9c2f14; --wk-mid: #6a4e00; --wk-good: #1c5f3c; --wk-gold: #e2a700; --wk-on-gold: #17202b;
+}
+:root:has([data-look="orange"]) {
+  --wk-paper: #f4f6f9; --wk-ink: #0f172a; --wk-muted: #4b5768; --wk-line: #dde3ea; --wk-track: #e6eaf0;
+  --wk-mark: #c2410c; --wk-half: #fdba74; --wk-low: #b91c1c; --wk-mid: #854d0e; --wk-good: #15703a;
+}
+:root:has([data-look="green"]) {
+  --wk-paper: #f3f4f1; --wk-ink: #16191a; --wk-muted: #5b6163; --wk-line: #d9dcd7; --wk-track: #e4e7e2;
+  --wk-mark: #1d6a57; --wk-half: #8fbfae; --wk-low: #a8401b; --wk-mid: #7a5600; --wk-good: #1d6a57;
+}
+:root:has([data-look="lime"]) {
+  --wk-paper: #f6f9fd; --wk-surface: #f6f9fd; --wk-ink: #020a30; --wk-muted: #505b6a; --wk-line: #b9c2cd; --wk-track: #dde4ec;
+  --wk-mark: #020a30; --wk-half: #7f8db5; --wk-low: #a3181a; --wk-mid: #7a5600; --wk-good: #2c661e; --wk-lime: #c5ec2f;
+}
+@media (prefers-color-scheme: dark) {
+  :root:has([data-look="blue"]) {
+    --wk-paper: #0e1013; --wk-ink: #eceef1; --wk-muted: #a3aab4; --wk-line: #2f353d; --wk-track: #262b33;
+    --wk-mark: #84a8ff; --wk-half: #41599a; --wk-low: #ff8f84; --wk-mid: #ffb766; --wk-good: #74d394;
+  }
+  :root:has([data-look="gold"]) {
+    --wk-paper: #1b2129; --wk-surface: #1b2129; --wk-ink: #e8ebee; --wk-muted: #a9b3bf; --wk-line: #3d4652; --wk-track: #323b46;
+    --wk-mark: #e8ebee; --wk-half: #8c96a3; --wk-on: #1b2129; --wk-low: #ff9d80; --wk-mid: #f2c230; --wk-good: #86cfa8; --wk-gold: #f2c230;
+  }
+  :root:has([data-look="orange"]) {
+    --wk-paper: #0a0d13; --wk-surface: #141922; --wk-ink: #f1f5f9; --wk-muted: #a3aebe; --wk-line: #2b3444; --wk-track: #222a38;
+    --wk-mark: #fda769; --wk-half: #9a5424; --wk-on: #1a0e05; --wk-low: #fca5a5; --wk-mid: #fde047; --wk-good: #4ade80;
+  }
+  :root:has([data-look="green"]) {
+    --wk-paper: #101312; --wk-surface: #181c1b; --wk-ink: #e9ece8; --wk-muted: #a3aaa7; --wk-line: #2c3230; --wk-track: #262c2a;
+    --wk-mark: #6fc4a8; --wk-half: #33715e; --wk-low: #f0946a; --wk-mid: #e5c069; --wk-good: #6fc4a8;
+  }
+  :root:has([data-look="lime"]) {
+    --wk-paper: #0b0f18; --wk-surface: #0b0f18; --wk-ink: #eaeef4; --wk-muted: #a9b3c0; --wk-line: #2f3849; --wk-track: #232b3a;
+    --wk-mark: #c5ec2f; --wk-half: #6d8420; --wk-on: #020a30; --wk-low: #ff8f84; --wk-mid: #f2c230; --wk-good: #86d98f;
+  }
+}
+:root:has(.wk-page:not([data-look="calm"])) { --wk-font: -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; }
+/* Ink and gold: heavy rules instead of cards. */
+.wk:is([data-look="gold"], [data-look="lime"]) .wk-card { padding: 14px 0 10px; border-top: 3px solid var(--wk-ink); border-radius: 0; }
+.wk:is([data-look="gold"], [data-look="lime"]) :is(.wk-design, .wk-design button, .wk-cards button) { border-radius: 6px; }
+.wk:is([data-look="gold"], [data-look="lime"]) .wk-design { border: 1px solid var(--wk-line); }
+.wk[data-look="gold"] :is(h2, h3, .wk-big strong, .wk-num, .wk-left strong) { font-weight: 750; }
+.wk[data-look="gold"] .wk-days li { border-radius: 4px; }
+.wk[data-look="gold"] .wk-days :is(.on, .on b), .wk[data-look="gold"] .wk-design button[aria-pressed="true"], :root:has([data-look="gold"]) .st-tabs button[aria-pressed="true"] { background: var(--wk-gold); color: var(--wk-on-gold); }
+.wk[data-look="gold"] .wk-design button[aria-pressed="true"] { border-color: var(--wk-ink); }
+/* Lime: a navy panel for the answer, and sporty capitals for headings that hold no workout names. */
+.wk[data-look="lime"] .wk-card:has(> .wk-answer) {
+  --wk-surface: #020a30; --wk-ink: #f3f6fb; --wk-muted: #b9c4d6; --wk-line: #2f3a66; --wk-track: #1c2750; --wk-mark: var(--wk-lime); --wk-on: #020a30;
+  padding: 18px; border: 0; border-radius: 4px;
+}
+.wk[data-look="lime"] :is(h2, h3, .wk-big strong, .wk-num, .wk-left strong) { font-weight: 800; }
+.wk[data-look="lime"] .wk-head h2, .wk[data-look="lime"] .wk-stack h2, :root:has([data-look="lime"]) h1.st-title { font-size: 22px; font-weight: 800; letter-spacing: -.01em; text-transform: uppercase; }
+:root:has([data-look="lime"]) h1.st-title { font-size: 30px; }

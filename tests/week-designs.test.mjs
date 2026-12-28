@@ -5,7 +5,7 @@ import { addTaper } from '../preview-v101/v-taper.js';
 import { requiresPtReview } from '../preview-v101/exercise-clearance.js';
 import { STATS_VIEWS, VIEWS_KEY, readViews, saveView } from '../preview-v101/stats-charts.js';
 import { statsView } from '../preview-v101/stats-view.js';
-import { weekSummary } from '../preview-v101/week-summary.js';
+import { weekAnswer, weekSummary } from '../preview-v101/week-summary.js';
 
 const MONDAY = '2026-12-21', FRIDAY = '2026-12-25', SUNDAY = '2026-12-27', LATER = '2027-01-05';
 const IDS = STATS_VIEWS.week.map(([id]) => id);
@@ -45,6 +45,8 @@ test('every layout shows the counted numbers for every kind of week', () => {
       assert.match(said, new RegExp(`\\b${w.finished} of ${w.workouts} workouts`), at);
     }
     for (const day of w.byDay.values()) for (const workout of day.names) assert.ok(html.includes(`<b>${workout}`) || html.includes(workout), at);
+    const gapFirst = id === 'left' && w.open && !w.pause && !w.closed && !w.upcoming;
+    assert.ok(said.startsWith(gapFirst ? 'Not yet' + (w.lastDay ? ', and the week ends today.' : '.') : weekAnswer(w)), at + ': opens with the answer');
     const toGo = said.match(/(\d+) sets? to go/);
     assert.equal(toGo ? Number(toGo[1]) : 0, w.pause || w.closed || w.upcoming ? 0 : w.open, at + ': only open sets are to go');
     if (id === 'chart') {
@@ -81,6 +83,19 @@ test('the design is remembered with the other views, and a damaged choice shows 
   assert.throws(() => saveView(storage, chosen, 'week', 'gone'), /listed view/);
   for (const bad of [undefined, 'gone', {}, '<img>']) assert.equal(page(plan(), bad), page(plan(), 'tally'));
   const html = page(plan(), 'left');
-  assert.equal(html.split('aria-pressed="true"').length - 1, 2, 'one tab and one layout are pressed');
+  assert.equal(html.split('aria-pressed="true"').length - 1, 3, 'one tab, one look and one layout are pressed');
   assert.match(html, /data-tab="week" data-value="left" aria-pressed="true"/);
+});
+
+test('a look changes only the styling, never a word or number', () => {
+  const plain = html => html.replace(/<div class="wk[^>]*>/, '').replace(/ aria-pressed="(true|false)"/g, '');
+  for (const week of IDS) for (const [state, today = FRIDAY] of [weeks.unmet, weeks.paused]) {
+    const show = look => statsView(state, {statsTab:'week', statsViews:{week, look}}, {shellHeading:() => '', nice:d => d, today:() => today});
+    const calm = show('calm');
+    assert.match(calm, /<div class="wk wk-page" data-look="calm">/);
+    for (const [look] of STATS_VIEWS.look) assert.equal(plain(show(look)), plain(calm), look);
+    for (const bad of ['gone', '"><img>', {}]) assert.equal(show(bad), calm);
+  }
+  for (const look of ['app', 'blend', 'bold']) assert.match(statsView(plan(), {statsTab:'week', statsViews:{look}}, {shellHeading:() => '', nice:d => d, today:() => FRIDAY}),
+    new RegExp(`<div class="wk" data-look="${look}">`), 'keeps the app frame');
 });

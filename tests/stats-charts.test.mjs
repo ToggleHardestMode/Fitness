@@ -77,7 +77,7 @@ test('all views keep the notes, sorting and records; the original design is the 
   assert.deepEqual(state, before);
 });
 
-const DESIGN = {week:'tally'}; // The Week tab's design is kept in the same place.
+const DESIGN = {week:'tally', look:'calm'}; // The Week tab's design is kept in the same place.
 test('the chosen view is remembered apart from records, and bad values fall back', () => {
   const store = new Map(), storage = {getItem:k => store.get(k) ?? null, setItem:(k,v) => store.set(k,v)};
   assert.deepEqual(readViews(storage), {muscles:'bars', overlap:'bars', ...DESIGN});

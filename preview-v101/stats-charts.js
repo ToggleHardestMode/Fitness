@@ -11,7 +11,10 @@ export const STATS_VIEWS = {
     ['balance','Direct or borrowed','Two-sided bars for every muscle'], ['body','Body map','Front and back, coloured by how much is borrowed'],
     ['add','Can I add a set?','Checks one lift against your plan limits']],
   week:[['tally','Full tally','Every set as a mark'], ['line','One-line answer','The shortest version'], ['chart','Week as a chart','Marks for each day'],
-    ['left',"What's left",'Starts with the gap']]
+    ['left',"What's left",'Starts with the gap']],
+  look:[['calm','Calm','Grey, white and blue'], ['app','App','The app\'s own dark look'], ['blend','Blend','Calm, in the app\'s dark colours'], ['bold','Bold','Largest numbers'],
+    ['blue','Blue','White cards, bright blue'], ['gold','Ink and gold','Heavy rules, no cards'], ['orange','Orange','White cards, orange'], ['green','Green','Soft paper, green'],
+    ['lime','Lime','Navy and lime']]
 };
 const listed = (tab, id) => STATS_VIEWS[tab].some(([known]) => known === id);
 export const viewOf = (tab, views) => listed(tab, views?.[tab]) ? views[tab] : STATS_VIEWS[tab][0][0];
