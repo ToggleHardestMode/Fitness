@@ -12,3 +12,28 @@
   --radius: 19px;
   --shadow: var(--look-shadow, 0 18px 50px #0002);
 }
+
+/* Calm, in light and dark. The Week tab always uses these; the whole app does when the chosen app look is Calm. */
+:root:has(.wk-page), :root[data-app-look="calm"] {
+  color-scheme: light dark;
+  --wk-font: 'Instrument Sans', system-ui, sans-serif;
+  --wk-paper: #f2f3f1; --wk-surface: #fff; --wk-ink: #15171a; --wk-muted: #5a5f66; --wk-line: #d8dad6; --wk-track: #e4e6e2;
+  --wk-mark: #1c5d7c; --wk-half: #7fb0c8; --wk-on: #fff; --wk-low: #a3421a; --wk-mid: #7a5600; --wk-good: #2c6b4c;
+}
+@media (prefers-color-scheme: dark) {
+  :root:has(.wk-page), :root[data-app-look="calm"] {
+    --wk-paper: #101214; --wk-surface: #191c1f; --wk-ink: #eceeeb; --wk-muted: #a0a5ab; --wk-line: #2f3337; --wk-track: #2a2e32;
+    --wk-mark: #82c3e0; --wk-half: #40748c; --wk-on: #101214; --wk-low: #f29a68; --wk-mid: #e5c069; --wk-good: #86cfa8;
+  }
+}
+/* Every fixed colour in the app is var(--look-slot, its dark and gold colour). Without the values below, the app is dark and gold.
+   Blend and Bold on the Week tab keep the dark frame, so Calm steps aside for them. */
+:root[data-app-look="calm"]:not(:has([data-look="blend"], [data-look="bold"])) {
+  --look-scheme: light dark; --look-font: var(--wk-font); --look-text-shadow: none; --look-shadow: none; --look-frame: transparent;
+  --look-paper: var(--wk-paper); --look-card: var(--wk-surface); --look-raised: color-mix(in srgb, var(--wk-paper) 55%, var(--wk-surface));
+  --look-ink: var(--wk-ink); --look-muted: var(--wk-muted); --look-line: var(--wk-line); --look-edge: color-mix(in srgb, var(--wk-muted) 78%, var(--wk-surface));
+  --look-mark: var(--wk-mark); --look-half: var(--wk-half); --look-on: var(--wk-on); --look-good: var(--wk-good); --look-warn: var(--wk-mid); --look-low: var(--wk-low);
+  --look-tint: color-mix(in srgb, var(--wk-ink) 5%, transparent); --look-track: color-mix(in srgb, var(--wk-ink) 14%, var(--wk-surface));
+  --look-sel: color-mix(in srgb, var(--wk-mark) 15%, var(--wk-surface)); --look-good-bg: color-mix(in srgb, var(--wk-good) 12%, var(--wk-surface));
+  --look-warn-bg: color-mix(in srgb, var(--wk-mid) 13%, var(--wk-surface)); --look-low-bg: color-mix(in srgb, var(--wk-low) 13%, var(--wk-surface));
+}
