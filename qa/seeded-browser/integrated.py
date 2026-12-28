@@ -1557,6 +1557,10 @@ def smoke(repo, chromium_binary=None, headed=False):
                     assert "Nothing here is automatically saved" in guide.inner_text()
                     assert get_store(page, WORKOUT_KEY) == before_focus
                     toggle = page.locator("[data-action='focus-toggle']")
+                    # On some weekdays the Home shortcuts above already opened Focus Mode. Start from standard logging.
+                    if toggle.get_attribute("aria-pressed") == "true":
+                        toggle.click()
+                    assert toggle.get_attribute("aria-pressed") == "false"
                     toggle.click()
                     assert toggle.get_attribute("aria-pressed") == "true"
                     kg = form.locator("input[name=kg0]")
