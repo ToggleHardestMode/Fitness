@@ -14,7 +14,9 @@ export const PT = '[PT Review]';
 // The plan's own prefix is dropped to fit a phone. The PT label always stays.
 export function workoutLabel(template) {
   const name = template.name.replace(/^V\d[\w.]* V-taper · /, '');
-  return template.requiresClinicalReview && !name.includes(PT) ? name + ' ' + PT : name;
+  if (name.includes(PT)) return name;
+  if (template.requiresClinicalReview) return name + ' ' + PT;
+  return template.exercises.some(exercise => requiresPtReview(template, exercise)) ? name + ' · includes ' + PT : name;
 }
 
 export function weekSummary(state, monday, today) {

@@ -91,7 +91,12 @@ test('[PT Review] sets are never "to go", and the label always shows', () => {
   state.logs.pop();
   assert.match(text(page(state)), /sets marked \[PT Review\] are not counted as to go\. PT Review is not medical clearance\./);
   assert.match(page(state), /Mon <b>Lower [AB] \[PT Review\]<\/b>/);
-  assert.equal(workoutLabel({name:'Legs', requiresClinicalReview:true}), 'Legs [PT Review]');
+  assert.equal(workoutLabel({name:'Legs', requiresClinicalReview:true, exercises:[]}), 'Legs [PT Review]');
+  // One marked exercise in an ordinary workout keeps its label after every set is saved.
+  const mixed = plan(), [upper] = uppers(mixed);
+  upper.exercises[0].name += ' [PT]';
+  doAll(mixed, upper, MONDAY);
+  assert.match(page(mixed), /Mon <b>Upper [AB] · includes \[PT Review\]<\/b>/);
   for (const day of Object.keys(state.assignments)) if (state.assignments[day] !== lower.id) state.assignments[day] = null;
   state.logs = [];
   assert.equal(say(state), 'All planned sets are marked [PT Review].');
