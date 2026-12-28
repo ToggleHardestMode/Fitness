@@ -1,14 +1,14 @@
 :root {
-  --bg: #101827;
-  --panel: #192334;
-  --panel2: #202e41;
-  --text: #f4f7fc;
-  --muted: #a0adc1;
-  --line: #2e3b50;
-  --lime: #b8ff71;
-  --lime-dark: #213925;
-  --orange: #ffc282;
-  --red: #ff9797;
+  --bg: var(--look-paper, #101827);
+  --panel: var(--look-card, #192334);
+  --panel2: var(--look-raised, #202e41);
+  --text: var(--look-ink, #f4f7fc);
+  --muted: var(--look-muted, #a0adc1);
+  --line: var(--look-line, #2e3b50);
+  --lime: var(--look-mark, #b8ff71);
+  --lime-dark: var(--look-tint, #213925);
+  --orange: var(--look-warn, #ffc282);
+  --red: var(--look-low, #ff9797);
   --radius: 19px;
-  --shadow: 0 18px 50px #0002;
+  --shadow: var(--look-shadow, 0 18px 50px #0002);
 }

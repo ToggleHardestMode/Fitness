@@ -81,7 +81,7 @@ export function foodDiaryChartMarkup(report, selectedWeek = null) {
   const left = 54, step = 23, width = 14, baseline = 172, plotHeight = 136;
   const ticks = [0, 0.5, 1].map(f => {
     const y = baseline - f * plotHeight;
-    return `<line x1="${left - 6}" y1="${y}" x2="707" y2="${y}" stroke="#b49b79" stroke-opacity=".25"/><text x="${left - 12}" y="${y + 4}" text-anchor="end" fill="#cbbda9" font-size="12">${fmt(scale * f)}</text>`;
+    return `<line x1="${left - 6}" y1="${y}" x2="707" y2="${y}" stroke="var(--look-line, #b49b79)" stroke-opacity=".25"/><text x="${left - 12}" y="${y + 4}" text-anchor="end" fill="var(--look-muted, #cbbda9)" font-size="12">${fmt(scale * f)}</text>`;
   }).join('');
   const bars = rows.map((d, i) => {
     const x = left + i * step;
@@ -90,11 +90,11 @@ export function foodDiaryChartMarkup(report, selectedWeek = null) {
     if (d.known) {
       const height = d.kcal === 0 ? 0 : Math.max(2, d.kcal / scale * plotHeight);
       mark = height
-        ? `<rect x="${x}" y="${baseline - height}" width="${width}" height="${height}" rx="3" fill="${d.unknown ? '#b59367' : '#e9c789'}"/>`
-        : `<circle cx="${x + width / 2}" cy="${baseline}" r="3.5" fill="#e9c789"/>`;
-    } else if (d.unknown) mark = `<text x="${x + width / 2}" y="${baseline - 8}" text-anchor="middle" fill="#e9c789" font-size="15">?</text>`;
+        ? `<rect x="${x}" y="${baseline - height}" width="${width}" height="${height}" rx="3" fill="${d.unknown ? 'var(--look-half, #b59367)' : 'var(--look-mark, #e9c789)'}"/>`
+        : `<circle cx="${x + width / 2}" cy="${baseline}" r="3.5" fill="var(--look-mark, #e9c789)"/>`;
+    } else if (d.unknown) mark = `<text x="${x + width / 2}" y="${baseline - 8}" text-anchor="middle" fill="var(--look-mark, #e9c789)" font-size="15">?</text>`;
     const label = i % 7 === 0 || i === rows.length - 1
-      ? `<text x="${x}" y="${baseline + 19}" text-anchor="middle" fill="#d1c3ad" font-size="12">${d.date.slice(5)}</text>` : '';
+      ? `<text x="${x}" y="${baseline + 19}" text-anchor="middle" fill="var(--look-muted, #d1c3ad)" font-size="12">${d.date.slice(5)}</text>` : '';
     return `<g><title>${escapeHtml(caption)}</title>${mark}${label}</g>`;
   }).join('');
   const recent = [...rows].reverse().find(d => d.known > 0);

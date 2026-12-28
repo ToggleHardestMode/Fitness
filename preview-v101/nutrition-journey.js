@@ -81,7 +81,7 @@ function weightChart(report) {
   const min = Math.min(...vals) - 0.5, max = Math.max(...vals) + 0.5;
   const x = i => 18 + i * 9.85, y = n => 125 - 100 * ((n - min) / (max - min));
   const circles = measured.map(p => `<circle cx="${x(p.i).toFixed(2)}" cy="${y(p.weight).toFixed(2)}" r="3.2"><title>${safe(p.date)}: ${fmt(p.weight)} kg</title></circle>`).join('');
-  return `<svg class="nj-plot" viewBox="0 0 320 148" role="img" aria-label="Recorded body weights for the last 28 days; missing dates are not connected"><path d="M18 125H302" stroke="currentColor" opacity=".3"/><g fill="#f0c883">${circles}</g></svg>`;
+  return `<svg class="nj-plot" viewBox="0 0 320 148" role="img" aria-label="Recorded body weights for the last 28 days; missing dates are not connected"><path d="M18 125H302" stroke="currentColor" opacity=".3"/><g fill="var(--look-mark, #f0c883)">${circles}</g></svg>`;
 }
 
 export function renderJourney(metrics, anchor, targets, mode) {

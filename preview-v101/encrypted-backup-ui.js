@@ -3,7 +3,7 @@ import {SYNC_SERVER} from './sync-config.js';
 import {disconnectSync} from './sync-engine.js';
 import {markSyncUsed,syncStore,syncUsed} from './sync-store.js';
 const $=id=>document.getElementById(id);
-const inform=(message,error=false)=>{const el=$('vault-status');el.textContent=message;el.style.borderColor=error?'#ef9b8d':'#75623f';};
+const inform=(message,error=false)=>{const el=$('vault-status');el.textContent=message;el.style.borderColor=error?'var(--look-low, #ef9b8d)':'var(--look-line, #75623f)';};
 async function busy(button,fn){
  button.disabled=true;
  try{await fn();}catch(error){inform(error?.message||'Backup operation failed.',true);}
