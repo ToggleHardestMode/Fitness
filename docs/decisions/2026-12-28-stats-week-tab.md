@@ -12,6 +12,9 @@ dates never count. Extra sets are shown separately and never hide a skipped exer
 - Sets marked [PT Review] without a recorded clearance are never described as "to go".
 - While any symptom from the last seven days, an open weakness or an unfinished sync applies, the tab shows only what was done.
 
+**Below the answer:** lifts against about four weeks earlier (falling ones first), body weight as seven-day averages, all-time sets and
+recent sessions, all from the existing statistics. A past week shows them as they stood when it ended.
+
 **Not included:** scores, streaks, targets, estimated one-rep maxes. Records, storage keys, backups and sync do not change.
 
 The font is Instrument Sans (SIL Open Font License 1.1, `preview-v101/assets/instrument-sans-LICENSE.txt`), served from this site.

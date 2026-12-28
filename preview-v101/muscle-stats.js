@@ -97,7 +97,7 @@ export function liftTrends(state, today) {
     const distance = s => Math.abs(daysBetween(s.date, now.date) - 28);
     const before = sessions.filter(s => distance(s) <= 7 && s.date >= (state.strengthJourneyStartDate || ''))
       .reduce((best, s) => !best || distance(s) < distance(best) ? s : best, null);
-    rows.push({name:exercise.name, workout:template.name, workoutId:template.id, timed:exercise.repUnit === 'seconds_per_side',
+    rows.push({name:exercise.name, workout:template.name, workoutId:template.id, index, timed:exercise.repUnit === 'seconds_per_side',
       now, before, result:before ? compareSets(now, before) : null, start:sinceFirst(state, template.id, index, today)});
   });
   return rows.sort((a,b) => a.name.localeCompare(b.name) || a.workout.localeCompare(b.workout));

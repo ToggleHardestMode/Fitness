@@ -604,11 +604,12 @@ def check_stats(context, base, errors):
     page.locator("[data-action='stats-tab'][data-value='week']").click()
     week = " ".join(page.locator(".wk").inner_text().split())
     for text in ("Yes, apart from sets marked [PT Review].", "42 of 51 planned sets", "9 sets marked [PT Review] are not counted as to go",
-                 "3 of 4 workouts finished", "Tue Lower A [PT Review]", "Hamstrings 0 of 2 sets Not yet"):
+                 "3 of 4 workouts finished", "Tue Lower A [PT Review]", "Hamstrings 0 of 2 sets Not yet",
+                 "No weight saved yet", "All-time sets 42", "Thu 29 Oct Upper B 16"):
         assert text in week, (text, week)
     page.locator("[data-action='week-prev']").click()
     dates = page.locator(".st-week strong").inner_text()
-    page.locator("[data-action='stats-see']").click()
+    page.locator("[data-action='stats-see'][data-value='muscles']").click()
     assert page.evaluate("() => document.activeElement.dataset.value") == "muscles"
     assert page.locator(".st-week strong").inner_text() == dates
     page.locator("[data-action='week-current']").click()
