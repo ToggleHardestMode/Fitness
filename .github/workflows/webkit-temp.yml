@@ -1,0 +1,41 @@
+name: WebKit (temporary)
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  webkit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [new, live]
+        part: [main, a, b, c]
+        include:
+          - {app: new, part: week}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: |
+          python -m pip install playwright==1.56.0
+          python -m playwright install --with-deps webkit
+      - if: matrix.part == 'week'
+        run: python qa/seeded-browser/week_walk.py "$RUNNER_TEMP/out"
+      - if: matrix.part != 'week' && matrix.app == 'new'
+        run: |
+          python qa/seeded-browser/webkit_prep.py
+          python qa/seeded-browser/webkit_run.py ${{ matrix.part }} "$RUNNER_TEMP/out"
+      - if: matrix.app == 'live'
+        run: |
+          git fetch -q --depth 1 origin 733c28d2b010a317bad1a03bdbbd1d449001069d && git worktree add -q "$RUNNER_TEMP/live" 733c28d2b010a317bad1a03bdbbd1d449001069d
+          cp qa/seeded-browser/webkit_*.py "$RUNNER_TEMP/live/qa/seeded-browser/"
+          cd "$RUNNER_TEMP/live" && python qa/seeded-browser/webkit_prep.py
+          python qa/seeded-browser/webkit_run.py ${{ matrix.part }} "$RUNNER_TEMP/out"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: webkit-${{ matrix.app }}-${{ matrix.part }}
+          path: ${{ runner.temp }}/out
+          if-no-files-found: ignore
