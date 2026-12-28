@@ -2,10 +2,11 @@ import { esc } from './html.js';
 import { taperLabel } from './v-taper.js';
 import { addSetView } from './add-set.js';
 import { MUSCLE_VIEWS, OVERLAP_VIEWS, viewOf, viewPicker } from './stats-charts.js';
+import { weekTab } from './week-view.js';
 import { mondayOf } from './week-window.js';
 import { STATUS, bodyTrend, changeText, lifetimeLifts, liftTrends, longDate, muscleWeek, overlapSummary } from './muscle-stats.js';
 
-export const STATS_TABS = [['muscles','Muscles'], ['overlap','Overlap'], ['body','Body'], ['lifts','Lifts']];
+export const STATS_TABS = [['week','Week'], ['muscles','Muscles'], ['overlap','Overlap'], ['body','Body'], ['lifts','Lifts']];
 const exact = n => Number(n).toLocaleString('en-SG', {maximumFractionDigits:3});
 const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
 const legend = '<p class="st-key"><span class="st-direct">Trained directly</span>' +
@@ -140,9 +141,9 @@ function liftsTab(state, _options, {nice, today}) {
 const body = (state, _options, helpers) => bodyCard(state, 'weight', 'Body weight', 'kg', 2, helpers) +
   bodyCard(state, 'waist', 'Waist', 'cm', 1, helpers) +
   '<p class="hint">A small waist change can be measuring error. Look for the same direction over several weeks.</p>';
-const TABS = {muscles:musclesTab, overlap:overlapTab, body, lifts:liftsTab};
+const TABS = {week:weekTab, muscles:musclesTab, overlap:overlapTab, body, lifts:liftsTab};
 export function statsView(state, options, helpers) {
-  const tab = TABS[options.statsTab] ? options.statsTab : 'muscles';
+  const tab = TABS[options.statsTab] ? options.statsTab : 'week';
   return `${helpers.shellHeading()}<h1 class="st-title">Stats</h1><div class="st-tabs" role="group" aria-label="Stats sections">${STATS_TABS.map(([id, label]) =>
     `<button type="button" data-action="stats-tab" data-value="${id}" aria-pressed="${id === tab}">${label}</button>`).join('')}</div>
     ${TABS[tab](state, options, helpers)}

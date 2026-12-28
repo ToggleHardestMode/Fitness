@@ -600,6 +600,18 @@ def check_stats(context, base, errors):
     go(page, "dashboard")
     page.locator(".hm-tile").filter(has_text="Waist").click()
     assert page.locator("[data-body='waist']").is_visible()
+    # Week: the answer first, [PT Review] sets never "to go", and "See all" keeps the chosen week.
+    page.locator("[data-action='stats-tab'][data-value='week']").click()
+    week = " ".join(page.locator(".wk").inner_text().split())
+    for text in ("Yes, apart from sets marked [PT Review].", "42 of 51 planned sets", "9 sets marked [PT Review] are not counted as to go",
+                 "3 of 4 workouts finished", "Tue Lower A [PT Review]", "Hamstrings 0 of 2 sets Not yet"):
+        assert text in week, (text, week)
+    page.locator("[data-action='week-prev']").click()
+    dates = page.locator(".st-week strong").inner_text()
+    page.locator("[data-action='stats-see']").click()
+    assert page.evaluate("() => document.activeElement.dataset.value") == "muscles"
+    assert page.locator(".st-week strong").inner_text() == dates
+    page.locator("[data-action='week-current']").click()
     page.locator("[data-action='stats-tab'][data-value='muscles']").click()
     for muscle, total, status in (("Biceps", "8 of 8 sets", "Covered"), ("Quads", "4 of 6 sets", "Started"),
                                   ("Hamstrings", "0 of 2 sets", "Not yet"), ("Side Delts", "5 of 5 sets", "Covered")):
@@ -610,7 +622,7 @@ def check_stats(context, base, errors):
     assert page.locator("[data-muscle]").first.get_attribute("data-muscle") == "Hamstrings"
     for width in (320, 390, 428):
         page.set_viewport_size({"width": width, "height": 844})
-        for tab in ("muscles", "overlap", "body", "lifts"):
+        for tab in ("week", "muscles", "overlap", "body", "lifts"):
             page.locator(f"[data-action='stats-tab'][data-value='{tab}']").click()
             layout = page.evaluate("""() => ({
               wide: document.documentElement.scrollWidth > innerWidth || [...document.querySelectorAll('nav.bottom-tabs button')]
@@ -2071,7 +2083,7 @@ def check_food_card(context, base, errors):
     page.locator("#active-date").fill("2026-10-20")
     page.locator("#active-date").dispatch_event("change")
     ids = page.evaluate("import('./features.js').then(m => m.FEATURES.flatMap(g => g.items).filter(i => i.id))")
-    assert len(ids) == 20, len(ids)
+    assert len(ids) == 21, len(ids)
     for item in ids:
         go(page, "tools")
         page.locator(f'.feature-list [data-value="{item["id"]}"]').click()
