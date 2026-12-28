@@ -97,8 +97,8 @@ function chartMarkup(sessions, key, currentName) {
   return '<svg class="sj-svg-chart sj-svg-'+id+'" viewBox="0 0 410 151" role="img" aria-label="'+
     escapeHtml(aria)+'"><defs><linearGradient id="sj-gradient-'+id+
     '" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="'+
-    (isRep?'#ab6bf3':'#f3bb5e')+'" stop-opacity=".26"/><stop offset="100%" stop-color="'+
-    (isRep?'#ab6bf3':'#f3bb5e')+'" stop-opacity=".015"/></linearGradient></defs>'+
+    (isRep?'var(--look-mark, #ab6bf3)':'var(--look-mark, #f3bb5e)')+'" stop-opacity=".26"/><stop offset="100%" stop-color="'+
+    (isRep?'var(--look-mark, #ab6bf3)':'var(--look-mark, #f3bb5e)')+'" stop-opacity=".015"/></linearGradient></defs>'+
     grids+'<line class="sj-svg-baseline" x1="'+left+'" x2="'+right+'" y1="'+bottom+'" y2="'+bottom+'"/>'+
     (fill?'<path class="sj-svg-area" fill="url(#sj-gradient-'+id+')" d="'+fill+'"/>':'')+
     (coords.length>1?'<polyline class="sj-svg-line" points="'+polyline+'"/>':'')+

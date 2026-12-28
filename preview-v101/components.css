@@ -23,24 +23,24 @@
 }
 
 .fd-chart-summary span {
-  background: #211e2c;
-  border: 1px solid #745e51;
+  background: var(--look-raised, #211e2c);
+  border: 1px solid var(--look-line, #745e51);
   border-radius: 10px;
-  color: #cfc3b2;
+  color: var(--look-muted, #cfc3b2);
   padding: 10px 12px;
   font-size: 12px;
 }
 
 .fd-chart-summary strong {
-  color: #f1d39b;
+  color: var(--look-ink, #f1d39b);
 }
 
 .fd-chart-scroll {
   overflow-x: auto;
   max-width: 100%;
-  border: 1px solid #62545d;
+  border: 1px solid var(--look-line, #62545d);
   border-radius: 12px;
-  background: #171a28;
+  background: var(--look-raised, #171a28);
 }
 
 .fd-chart-svg {
@@ -70,12 +70,12 @@
 
 .fd-chart-table-scroll th,.fd-chart-table-scroll td {
   padding: 8px;
-  border-bottom: 1px solid #ffffff27;
+  border-bottom: 1px solid var(--look-line, #ffffff27);
   text-align: left;
 }
 
 .fd-chart-scroll:focus-visible {
-  outline: 3px solid #e9c789;
+  outline: 3px solid var(--look-mark, #e9c789);
   outline-offset: 2px;
 }
 
@@ -89,7 +89,7 @@
 }
 
 .v152-mode-toggle span,.v152-history,.v152-set-status {
-  color: var(--muted,#b9bfcb);
+  color: var(--look-muted, var(--muted,#b9bfcb));
 }
 
 .v152-mode-toggle span {
@@ -104,8 +104,8 @@
   cursor: pointer;
   padding: 13px 15px;
   border-radius: 12px;
-  background: rgba(196,163,97,.1);
-  border: 1px solid rgba(196,163,97,.3);
+  background: var(--look-tint, rgba(196,163,97,.1));
+  border: 1px solid var(--look-line, rgba(196,163,97,.3));
   font-weight: 650;
 }
 
@@ -209,7 +209,7 @@
   min-width: 54px;
   font-size: .84rem;
   font-weight: 700;
-  color: #ead6ae;
+  color: var(--look-ink, #ead6ae);
 }
 
 .v1512-quick-row .btn {

@@ -15,7 +15,7 @@ const FIELDS = { kg: 'kg', reps: 'reps', rpe: 'effort', rest: 'rest seconds', ex
 
 function inform(message, error = false) {
   $('vault-status').textContent = message;
-  $('vault-status').style.borderColor = error ? '#ef9b8d' : '#75623f';
+  $('vault-status').style.borderColor = error ? 'var(--look-low, #ef9b8d)' : 'var(--look-line, #75623f)';
 }
 function el(tag, text, ...children) {
   const node = document.createElement(tag);
