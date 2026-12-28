@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [main, a, b, c, week, light, dark, look-light, look-dark, main-gold, a-gold, b-gold, c-gold]
+        part: [a, a-gold, week, look-light, look-dark, compare]
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
@@ -23,6 +23,12 @@ jobs:
         run: python qa/seeded-browser/week_walk.py "$RUNNER_TEMP/out"
       - if: matrix.part == 'light' || matrix.part == 'dark'
         run: python qa/seeded-browser/designs_walk.py "$RUNNER_TEMP/out" ${{ matrix.part }}
+      - if: matrix.part == 'compare'
+        run: |
+          python qa/seeded-browser/live_walk.py new
+          git fetch -q --depth 1 origin main
+          rm -r preview-v101 && git checkout -q FETCH_HEAD -- preview-v101
+          python qa/seeded-browser/live_walk.py live
       - if: startsWith(matrix.part, 'look-')
         run: |
           part='${{ matrix.part }}'

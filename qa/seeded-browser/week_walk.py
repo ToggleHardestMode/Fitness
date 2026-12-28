@@ -55,11 +55,11 @@ def walk(browser, device, scheme):
     say(chosen.startswith("Incline DB press"), f"{scheme}: tap another lift", chosen)
     page.locator("[data-action='week-prev']").tap(); say("Up to 20 Dec" in page.locator(".wk").inner_text(), f"{scheme}: past week"); page.locator("[data-action='week-current']").tap()
     page.locator("[data-action='stats-see'][data-value='lifts']").tap()
-    say(page.evaluate(BG) != want and page.locator(".st-tabs [aria-pressed=true]").inner_text() == "Lifts", f"{scheme}: See all opens Lifts in the app's own look", page.evaluate(BG))
+    say(page.evaluate(BG) == want and page.locator(".st-tabs [aria-pressed=true]").inner_text() == "Lifts", f"{scheme}: See all opens Lifts in the app's own look", page.evaluate(BG))
 
     page.locator(".st-tabs [data-value='week']").tap(); say(page.evaluate(BG) == want, f"{scheme}: back to calm")
     for section in ("dashboard", "train", "plan", "tools"):
-        page.locator(f"nav.bottom-tabs button[data-page='{section}']").tap(); say(page.evaluate(BG) != want, f"{scheme}: {section} keeps its own look")
+        page.locator(f"nav.bottom-tabs button[data-page='{section}']").tap(); say(page.evaluate(BG) == want, f"{scheme}: {section} is Calm too")
     say(page.evaluate("() => JSON.stringify({...localStorage})") == before, f"{scheme}: records unchanged"); say(not page.errors, f"{scheme}: no errors", str(page.errors[:3]))
     context.close()
 

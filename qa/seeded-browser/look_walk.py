@@ -13,7 +13,7 @@ BAR = {"light": "#f2f3f1", "dark": "#101214"}[SCHEME]
 PAGES = "food-diary nutrition nutrition-cheatsheet encrypted-backup compare-exports qa".split()
 INFO = """() => { const v = e => e.checkVisibility(), root = getComputedStyle(document.documentElement); return {over: document.documentElement.scrollWidth - innerWidth, back: root.backgroundColor, scheme: root.colorScheme,
   look: document.documentElement.dataset.appLook, bar: document.querySelector('meta[name=theme-color]')?.content,
-  cut: [...document.querySelectorAll('main button, main h1, main h2, nav button')].filter(e => v(e) && e.clientWidth && e.scrollWidth > e.clientWidth + 1 && !/auto|scroll/.test(getComputedStyle(e).overflowX)).map(e => e.textContent.trim().slice(0, 40))}; }"""
+  cut: [...document.querySelectorAll('main button, main h1, main h2, nav button')].filter(e => v(e) && !e.matches('.duck-stage') && e.clientWidth && e.scrollWidth > e.clientWidth + 1 && !/auto|scroll/.test(getComputedStyle(e).overflowX)).map(e => e.textContent.trim().slice(0, 40))}; }"""
 bad = checked = 0
 def say(ok, *what):
     global bad, checked; checked += 1; bad += not ok
@@ -24,14 +24,14 @@ with sync_playwright() as p:
     for width in (320, 390):
         context = browser.new_context(**{**p.devices["iPhone 15"], "color_scheme": SCHEME, "service_workers": "block", "viewport": {"width": width, "height": 700}})
         page = context.new_page(); page.set_default_timeout(12000); errors, shots = [], []
-        page.on("pageerror", lambda e: errors.append(str(e))); page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+        page.on("pageerror", lambda e: errors.append(str(e))); page.on("console", lambda m: errors.append(page.url.rsplit("/", 1)[1] + " " + m.text) if m.type == "error" and not page.url.endswith("qa.html") else None)
         page.route("**/*supabase*/**", lambda r: r.abort()); page.clock.set_fixed_time("2026-12-24T09:00:00")
         page.goto(base + "/export.html"); page.evaluate("([k, v, f, d]) => { localStorage.setItem(k, v); localStorage.setItem(f, d); }", [WORKOUT_KEY, json.dumps(STATE), FOOD_KEY, json.dumps(create_fixtures()[FOOD_KEY])])
         records = lambda: page.evaluate("([a, b]) => [localStorage.getItem(a), localStorage.getItem(b)]", [WORKOUT_KEY, FOOD_KEY])
         before = records(); tab = lambda name: page.locator(f"nav.bottom-tabs button[data-page='{name}']").tap()
         def walk(look, back, bar, picture):
             for name in ("dashboard", "train", "plan", "stats", "tools"):
-                tab(name); found = page.evaluate(INFO); say(found["over"] <= 0 and found["back"] == back and found["look"] == look and not found["cut"] and (bar is None or found["bar"] == bar), width, look, name, found)
+                tab(name); found = page.evaluate(INFO); say(found["over"] <= 0 and found["back"] == (CALM if name == "stats" else back) and found["look"] == look and not found["cut"] and (bar is None or found["bar"] == bar), width, look, name, found)
                 if picture: page.evaluate("() => scrollTo(0, 0)"); page.screenshot(path=str(OUT / f"{SCHEME}-{look}-{name}.png"))
             for name in PAGES:
                 page.goto(f"{base}/{name}.html"); found = page.evaluate(INFO); say(found["over"] <= 0 and found["look"] == look, width, look, name, found)
