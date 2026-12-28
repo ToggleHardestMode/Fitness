@@ -1,0 +1,44 @@
+name: WebKit (temporary)
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  webkit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [main, a, b, c, week, light, dark, look-light, look-dark, main-gold, a-gold, b-gold, c-gold]
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - timeout-minutes: 5
+        run: |
+          python -m pip install playwright==1.56.0
+          python -m playwright install --with-deps webkit
+      - if: matrix.part == 'week'
+        run: python qa/seeded-browser/week_walk.py "$RUNNER_TEMP/out"
+      - if: matrix.part == 'light' || matrix.part == 'dark'
+        run: python qa/seeded-browser/designs_walk.py "$RUNNER_TEMP/out" ${{ matrix.part }}
+      - if: startsWith(matrix.part, 'look-')
+        run: |
+          part='${{ matrix.part }}'
+          python qa/seeded-browser/look_walk.py "$RUNNER_TEMP/out" "${part#look-}"
+      - if: contains(fromJSON('["main","a","b","c","main-gold","a-gold","b-gold","c-gold"]'), matrix.part)
+        run: |
+          part='${{ matrix.part }}'
+          case "$part" in *-gold) python -c "
+          f='preview-v101/look.js'; s=open(f).read(); assert s.count(\"let look = 'calm'\")==1; open(f,'w').write(s.replace(\"let look = 'calm'\",\"let look = 'classic'\"))
+          f='qa/seeded-browser/integrated.py'; s=open(f).read(); a='check_app_look(stats, base, errors)'; assert s.count(a)==1; open(f,'w').write(s.replace(a,'pass'))
+          " ;; esac
+          python qa/seeded-browser/webkit_prep.py
+          python qa/seeded-browser/webkit_run.py "${part%-gold}" "$RUNNER_TEMP/out"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: webkit-${{ matrix.part }}
+          path: ${{ runner.temp }}/out
+          if-no-files-found: ignore
