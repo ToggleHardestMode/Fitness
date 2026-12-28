@@ -3002,7 +3002,42 @@ h3 + .wk-days { margin-top: 0; }
 .wk-bar { display: flex; height: 9px; margin-top: 8px; overflow: hidden; border-radius: 5px; background: var(--wk-track); }
 .wk-bar i { background: var(--wk-mark); }
 .wk-bar .half { background: var(--wk-half); }
+.wk .same { color: var(--wk-muted); }
+.wk .up { color: var(--wk-good); }
+.wk .mixed { color: var(--wk-mid); }
+.wk .down { color: var(--wk-low); }
+.wk-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.wk-num { font-size: 37px; font-weight: 560; line-height: 1.2; }
+.wk-num span { font-size: 18px; font-weight: 400; color: var(--wk-muted); }
+.wk-lifts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px 20px; align-items: start; margin-top: 12px; }
+.wk-lift h3 { margin-top: 0; }
+.wk .wk-lift .wk-note { margin-top: 2px; }
+.wk-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.wk-cards button { display: grid; align-content: start; gap: 1px; min-height: 44px; padding: 11px 12px; border: 2px solid var(--wk-line); border-radius: 12px; background: none; color: var(--wk-muted); font-size: 15px; line-height: 1.4; text-align: left; overflow-wrap: anywhere; }
+.wk-cards button[aria-pressed="true"] { border-color: var(--wk-mark); }
+.wk-cards strong { color: var(--wk-ink); line-height: 1.25; }
+.wk-cards small { font-size: 13px; }
+.wk-plot { max-width: 420px; margin-top: 8px; border-radius: 10px; cursor: pointer; touch-action: pan-y; }
+.wk-plot:focus-visible { outline: 3px solid var(--wk-mark); outline-offset: 3px; }
+.wk-plot svg { display: block; width: 100%; height: auto; }
+.wk-plot text { fill: var(--wk-muted); font-size: 12.5px; }
+.wk-plot .grid { stroke: var(--wk-line); }
+.wk-plot .line { fill: none; stroke: var(--wk-mark); stroke-width: 2.4; stroke-linejoin: round; }
+.wk-plot circle { fill: var(--wk-surface); stroke: var(--wk-mark); stroke-width: 2; }
+.wk-plot .picked { fill: var(--wk-mark); }
+.wk-plot .picked.none { display: none; }
+.wk-plot.falling :is(.line, circle) { stroke: var(--wk-low); }
+.wk-plot.falling .line { stroke-dasharray: 7 4; }
+.wk-plot.falling .picked { fill: var(--wk-low); }
+.wk .wk-read { margin-bottom: 4px; font-size: 15px; font-weight: 590; }
+.wk-table { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 15px; }
+.wk-table :is(th, td) { padding: 10px 8px 10px 0; border-bottom: 1px solid var(--wk-line); text-align: left; }
+.wk-table th { font-size: 13px; color: var(--wk-muted); }
+.wk-table td:first-child { white-space: nowrap; }
+.wk-table :is(th, td):last-child { padding-right: 0; text-align: right; }
+.wk-table tr:last-child td { border-bottom: 0; }
 @media (min-width: 860px) {
   .wk { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-  .wk > :not(.wk-card), .wk-card:last-child:nth-child(2) { grid-column: 1 / -1; }
+  .wk > :not(.wk-card, .wk-stack), .wk-wide, .wk-card:has(+ .wk-wide):first-of-type { grid-column: 1 / -1; }
+  .wk-lifts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

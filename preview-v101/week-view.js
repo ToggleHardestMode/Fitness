@@ -2,6 +2,7 @@ import { DAYS } from './core.js';
 import { esc } from './html.js';
 import { STATUS, muscleWeek } from './muscle-stats.js';
 import { syncNote } from './sync-safety.js';
+import { seeAll, weekDetails } from './week-details.js';
 import { PT, weekAnswer, weekSummary } from './week-summary.js';
 import { mondayOf } from './week-window.js';
 
@@ -30,8 +31,7 @@ function dayStrip(w, today) {
 
 function musclesCard(rows, w, excluded) {
   const of = (...keys) => rows.filter(r => keys.includes(r.status)), below = [...of('missed', 'none'), ...of('started')], met = of('covered');
-  const head = title => `<div class="wk-head"><h2>${title}</h2>
-    <button type="button" class="btn ghost small-btn" data-action="stats-see" data-value="muscles" aria-label="See all muscles">See all</button></div>`;
+  const head = title => `<div class="wk-head"><h2>${title}</h2>${seeAll('muscles', 'See all muscles')}</div>`;
   if (w.pause) return `<section class="card wk-card">${head('Muscles')}<p>Not compared with your plan while this is paused.</p></section>`;
   if (!below.length && !met.length) return '';
   return `<section class="card wk-card">${head(below.length ? 'Muscles below plan' : 'Muscles')}
@@ -60,5 +60,6 @@ export function weekTab(state, options, {nice, today}) {
     ${shown > w.done ? '<p class="wk-key" aria-hidden="true"><span>Done</span><span class="plan">Planned</span></p>' : ''}
     ${notes.map(note => `<p class="wk-note">${note}</p>`).join('')}
     ${w.workouts ? `<h3>${w.pause ? plural(w.finished, 'workout') : `${w.finished} of ${plural(w.workouts, 'workout')}`} finished</h3>` : ''}${dayStrip(w, now)}</section>
-  ${musclesCard(rows, w, week.excludedPlan)}</div>`;
+  ${musclesCard(rows, w, week.excludedPlan)}
+  ${weekDetails(state, {asOf:w.closed ? w.dates[6] : now, past:w.closed, chosen:options.weekLift, nice})}</div>`;
 }

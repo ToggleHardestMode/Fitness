@@ -19,23 +19,44 @@ export function workoutLabel(template) {
   return template.exercises.some(exercise => requiresPtReview(template, exercise)) ? name + ' · includes ' + PT : name;
 }
 
+// Saved working sets that count: real exercises, no warm-ups, duplicates or future dates.
+function countedSets(state, today) {
+  const templates = new Map(state.templates.map(t => [t.id, t])), seen = new Set();
+  return state.logs.flatMap(row => {
+    const template = templates.get(row.templateId), exercise = template?.exercises[row.exerciseIndex];
+    if (!exercise || row.date > today || row.isWarmup || row.kind === 'warmup') return [];
+    if (!Number.isInteger(row.set) || row.set < 1 || row.set > exercise.sets) return [];
+    const key = JSON.stringify([row.templateId, row.exerciseIndex, row.set]), id = row.date + key;
+    if (seen.has(id)) return [];
+    seen.add(id);
+    return [{date:row.date, key, template}];
+  });
+}
+
+// One line for each workout on each date, newest first.
+export function recentSessions(state, today, limit) {
+  const sessions = new Map();
+  for (const {date, template} of countedSets(state, today)) {
+    const id = date + template.id, session = sessions.get(id) ?? {date, workout:workoutLabel(template), sets:0};
+    session.sets++;
+    sessions.set(id, session);
+  }
+  return [...sessions.values()].sort((a, b) => b.date.localeCompare(a.date) || a.workout.localeCompare(b.workout)).slice(0, limit);
+}
+
 export function weekSummary(state, monday, today) {
-  const dates = weekDates(monday), templates = new Map(state.templates.map(t => [t.id, t]));
-  const byDay = new Map(dates.map(date => [date, {sets:0, names:new Set()}])), savedOn = new Map();
-  for (const row of state.logs) {
-    const day = byDay.get(row.date), template = templates.get(row.templateId), exercise = template?.exercises[row.exerciseIndex];
-    if (!day || !exercise || row.date > today || row.isWarmup || row.kind === 'warmup') continue;
-    if (!Number.isInteger(row.set) || row.set < 1 || row.set > exercise.sets) continue;
-    const key = JSON.stringify([row.templateId, row.exerciseIndex, row.set]), on = savedOn.get(key) ?? new Set();
-    if (on.has(row.date)) continue; // A duplicate.
-    savedOn.set(key, on.add(row.date));
+  const dates = weekDates(monday), byDay = new Map(dates.map(date => [date, {sets:0, names:new Set()}])), savedOn = new Map();
+  for (const {date, key, template} of countedSets(state, today)) {
+    const day = byDay.get(date);
+    if (!day) continue;
+    savedOn.set(key, (savedOn.get(key) ?? new Set()).add(date));
     day.sets++;
     day.names.add(workoutLabel(template));
   }
   const w = {dates, closed:dates[6] < today, upcoming:dates[0] > today, lastDay:dates[6] === today, planned:0, done:0, open:0,
     review:0, workouts:0, finished:0, openWorkouts:0, byDay, saved:[...byDay.values()].reduce((n, d) => n + d.sets, 0)};
   let paused = false;
-  for (const template of templates.values()) {
+  for (const template of state.templates) {
     const times = dates.filter((_, day) => state.assignments[day] === template.id).length;
     if (!times || !template.exercises.length) continue;
     let least = times, leastOpen = times;

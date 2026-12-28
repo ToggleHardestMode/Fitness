@@ -1,3 +1,4 @@
+import { wireCharts } from './week-chart.js';
 import { addTaper, notInstalled, restoreTaper, taperCsv } from './v-taper.js';
 import { addOneSet, checkAddSet } from './add-set.js';
 import { muscleWeek } from './muscle-stats.js';
@@ -117,7 +118,7 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
   let finishId = null, finishDate = null, finishOpenedAt = -Infinity, finishIsNew = false;
   let duck = null, duckChoice = readDuck(localStorage), roam = null, ducks = readRoam(localStorage), emotions = readEmotions(localStorage);
   let strengthJourneyIndex = 0;
-  let statsTab = 'week', statsSort = 'az', statsViews = readViews(localStorage), statsMuscle = null, statsLift = null; // UI-only.
+  let statsTab = 'week', statsSort = 'az', statsViews = readViews(localStorage), statsMuscle = null, statsLift = null, weekLift = null; // UI-only.
   let selectedWeekStart = null; // UI-only; null always follows the current week.
   let strengthViewMetric = 'load',
     strengthHistoryFilter = 'all';
@@ -483,7 +484,7 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
         walkerDataUrl
       };
     }
-    if (page === 'stats') return { selectedWeekStart, statsTab, statsSort, statsViews, statsMuscle, statsLift };
+    if (page === 'stats') return { selectedWeekStart, statsTab, statsSort, statsViews, statsMuscle, statsLift, weekLift };
     if (page === 'train') return trainOptions();
     if (page === 'finish') return { finishId, finishDate, duck: duckChoice };
     if (page === 'plan') {
@@ -768,6 +769,12 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
         statsTab = button.dataset.value;
         render();
         $(`[data-action="stats-tab"][data-value="${statsTab}"]`)?.focus();
+        return;
+      }
+      if (act === 'week-lift') {
+        weekLift = button.dataset.value;
+        render();
+        [...document.querySelectorAll('[data-action="week-lift"]')].find(b => b.dataset.value === weekLift)?.focus({ preventScroll: true });
         return;
       }
       if (act === 'stats-view') {
@@ -1811,6 +1818,7 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
   }
 
   document.addEventListener('click', handleClick);
+  wireCharts(document);
   document.addEventListener('input', ({ target }) => {
     if (target.matches('#sets-form input[name^="rpe"]')) updateEffort(target);
     if (target.matches('#sets-form input[name^="kg"], #sets-form input[name^="reps"]')) updateSaveLabel();
