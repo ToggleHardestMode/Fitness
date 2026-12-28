@@ -664,6 +664,37 @@ def check_stats(context, base, errors):
     page.close()
 
 
+def check_app_look(context, base, errors):
+    """Calm by default on every page; Dark and gold is one tap away, is remembered, and changes no record."""
+    page = context.new_page()
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.emulate_media(color_scheme="light")
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    background = "() => getComputedStyle(document.documentElement).backgroundColor"
+    calm, dark = "rgb(242, 243, 241)", "rgb(16, 19, 30)"
+    before = page.evaluate("() => ({...localStorage})")
+    assert page.evaluate(background) == calm
+    go(page, "tools")
+    for name, colour in (("classic", dark), ("calm", calm), ("classic", dark)):
+        page.locator(f"[data-action='app-look'][data-value='{name}']").click()
+        assert page.evaluate("() => document.activeElement.dataset.value") == name
+        assert page.locator(f"[data-action='app-look'][data-value='{name}'][aria-pressed='true']").count() == 1
+        assert page.evaluate(background) == colour, name
+        for view in ("dashboard", "train", "plan", "stats", "tools"):
+            go(page, view)
+            assert page.evaluate(background) == colour or view == "stats", (name, view)
+            assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), (name, view)
+    for name in ("index", "food-diary", "nutrition", "nutrition-cheatsheet", "encrypted-backup", "compare-exports", "qa"):
+        page.goto(f"{base}/{name}.html", wait_until="domcontentloaded")
+        assert page.evaluate("() => document.documentElement.dataset.appLook") == "classic", name
+    after = page.evaluate("() => ({...localStorage})")
+    assert json.loads(after.pop("fitnesspilot.preview.v101.ui.stats-views.v1"))["app"] == "classic"
+    before.pop("fitnesspilot.preview.v101.ui.stats-views.v1", None)
+    assert after == before
+    page.evaluate("() => localStorage.removeItem('fitnesspilot.preview.v101.ui.stats-views.v1')")
+    page.close()
+
+
 def check_stats_views(page, before):
     """Every view shows the same totals, is remembered after a reload and leaves the records alone."""
     records = json.loads(before)
@@ -1865,6 +1896,7 @@ def smoke(repo, chromium_binary=None, headed=False):
                     findings.append("A missing app file shows load help, and Try again opens the app with data unchanged.")
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as stats:
                     check_stats(stats, base, errors)
+                    check_app_look(stats, base, errors)
                     findings.append("Stats totals match a hand-checked V-taper week at three phone widths without changing storage.")
                     findings.append("Every Stats view shows the same totals, works by keyboard, survives a reload and leaves records alone.")
                     findings.append("All reps-left choices update only the draft. Unsure and exact half-step RPE survive save and reload.")

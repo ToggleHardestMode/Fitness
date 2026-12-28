@@ -6,6 +6,7 @@ import { featureList } from './features.js';
 import { esc } from './html.js';
 import { isRoSoundEnabled } from './ro-feedback.js';
 import { syncPanel, syncTime } from './sync-view.js';
+import { STATS_VIEWS, viewOf } from './stats-charts.js';
 import { resetTrackingData } from './tracking-reset.js';
 import { workoutLogbookHtml } from './workout-logbook.js';
 
@@ -94,7 +95,7 @@ function calendarPanel(reminder) {
 }
 
 export function toolsView(state, options, { shellHeading, heading, today, timerRemaining }, storage) {
-  const { pendingBackup, resetBackupReady, storagePersistenceStatusLabel, walkerDataUrl, slimeHitEnabled, duck = 'off', ducks = 0, emotions = 'off', sync = null } = options;
+  const { pendingBackup, resetBackupReady, storagePersistenceStatusLabel, walkerDataUrl, slimeHitEnabled, duck = 'off', ducks = 0, emotions = 'off', sync = null, views } = options;
   const resetCounts = resetTrackingData(state).counts;
   const backupStatus = workoutBackupStatus(storage, today());
   const avatarStatus = walkerDataUrl
@@ -111,6 +112,9 @@ export function toolsView(state, options, { shellHeading, heading, today, timerR
     `${dataVault(backupStatus, pendingBackup, storagePersistenceStatusLabel, sync?.connected)}
   ${sync ? `<div class="section-label" id="tools-sync"><h2>Phone and PC sync</h2><span>Optional</span></div>
   <section class="card stack" id="sync-panel">${syncPanel(state, sync, syncTime)}</section>` : ''}
+  <div class="section-label" id="tools-look"><h2>App look</h2></div><section class="card stack"><div class="app-look" role="group" aria-label="App look">` +
+    STATS_VIEWS.app.map(([id, name]) => `<button type="button" class="btn secondary" data-action="app-look" data-value="${id}" aria-pressed="${id === viewOf('app', views)}">${name}</button>`).join('') +
+    `</div><p class="hint">Calm follows your device’s light or dark setting. Your choice stays on this device and is not in backups.</p></section>
   <div class="section-label"><h2>Reset tracking records</h2><span>Keep uploaded workouts</span></div>
   ${resetPanel(resetCounts, resetBackupReady)}
   <div class="section-label"><h2>iPhone QA</h2></div>` +

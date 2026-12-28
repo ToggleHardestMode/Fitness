@@ -2933,18 +2933,6 @@ svg .st-assist { fill: var(--look-half, #5d8fd6); }
 
 /* The Week tab's calm look, light and dark. It applies only while the Week tab is on screen (:has(.wk-page)). */
 @font-face { font-family: 'Instrument Sans'; font-weight: 400 700; font-display: swap; src: url('./assets/instrument-sans.woff2') format('woff2'); }
-:root:has(.wk-page) {
-  color-scheme: light dark;
-  --wk-font: 'Instrument Sans', system-ui, sans-serif;
-  --wk-paper: #f2f3f1; --wk-surface: #fff; --wk-ink: #15171a; --wk-muted: #5a5f66; --wk-line: #d8dad6; --wk-track: #e4e6e2;
-  --wk-mark: #1c5d7c; --wk-half: #7fb0c8; --wk-on: #fff; --wk-low: #a3421a; --wk-mid: #7a5600; --wk-good: #2c6b4c;
-}
-@media (prefers-color-scheme: dark) {
-  :root:has(.wk-page) {
-    --wk-paper: #101214; --wk-surface: #191c1f; --wk-ink: #eceeeb; --wk-muted: #a0a5ab; --wk-line: #2f3337; --wk-track: #2a2e32;
-    --wk-mark: #82c3e0; --wk-half: #40748c; --wk-on: #101214; --wk-low: #f29a68; --wk-mid: #e5c069; --wk-good: #86cfa8;
-  }
-}
 /* The page around the tab, so it does not sit in a dark frame. */
 :root:has(.wk-page), :root:has(.wk-page) body { background: var(--wk-paper); color: var(--wk-ink); }
 :root:has(.wk-page) body, :root:has(.wk-page) :is(button, .wordmark, h1, h2, h3) { font-family: var(--wk-font); }
@@ -3075,8 +3063,8 @@ h3 + .wk-days { margin-top: 0; }
 
 @media (max-width: 360px) { .wk-days small { white-space: normal; text-align: center; } }
 
-/* The other looks. App, Blend and Bold keep the app's own dark frame; the rest restyle the page like Calm, in light and dark. */
-.wk[data-look="app"], .wk[data-look="blend"], .wk[data-look="bold"] {
+/* The other looks. App matches the app look chosen in Tools. Blend and Bold keep the dark frame; the rest restyle the page like Calm, in light and dark. */
+:root:not([data-app-look="calm"]) .wk[data-look="app"], .wk[data-look="blend"], .wk[data-look="bold"] {
   --wk-surface: #1d2130; --wk-ink: #f5ecdd; --wk-muted: #cfc5c2; --wk-line: #55506a; --wk-track: #34364b;
   --wk-mark: #e6c587; --wk-half: #5d8fd6; --wk-on: #241e24; --wk-low: #ffb59e; --wk-mid: #ffe1a0; --wk-good: #9be1c1;
 }
@@ -3156,3 +3144,22 @@ h3 + .wk-days { margin-top: 0; }
 .wk[data-look="lime"] :is(h2, h3, .wk-big strong, .wk-num, .wk-left strong) { font-weight: 800; }
 .wk[data-look="lime"] .wk-head h2, .wk[data-look="lime"] .wk-stack h2, :root:has([data-look="lime"]) h1.st-title { font-size: 22px; font-weight: 800; letter-spacing: -.01em; text-transform: uppercase; }
 :root:has([data-look="lime"]) h1.st-title { font-size: 30px; }
+
+/* Calm across the app: only what the colour slots cannot say. Its font has narrow spaces, and the headings were tightened for the old one. */
+:root[data-app-look="calm"]:not(:has([data-look="blend"], [data-look="bold"])) :is(body, button, input, select, textarea) { word-spacing: .07em; }
+:root[data-app-look="calm"]:not(:has([data-look="blend"], [data-look="bold"])) :is(h1, h2, h3, .wordmark, .brand strong) { letter-spacing: normal; }
+:root[data-app-look="calm"]:not(:has([data-look="blend"], [data-look="bold"])) .tab.active svg { color: var(--wk-mark); }
+:root[data-app-look="calm"]:not(:has([data-look="blend"], [data-look="bold"])):has(.wk-page) :is(.bottom-tabs, .desktop-tabs) .tab.active { background: var(--look-sel); border-color: var(--wk-mark); }
+:root[data-app-look="calm"]:not(:has([data-look="blend"], [data-look="bold"])) :is(.wordmark, .brand strong, h1.st-title) { font-weight: 600; }
+:root[data-app-look="calm"]:not(:has([data-look="blend"], [data-look="bold"])) .st-key span { color: var(--wk-ink); }
+:root[data-app-look="calm"]:not(:has([data-look="blend"], [data-look="bold"])) .st-key .st-direct::before { background: var(--wk-mark); }
+:root[data-app-look="calm"]:not(:has([data-look="blend"], [data-look="bold"])) .st-key .st-assist::before { background: var(--wk-half); }
+
+/* Choosing the app look, in Tools. */
+.app-look { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.app-look .btn { min-height: 48px; }
+.app-look .btn[aria-pressed="true"] { background: var(--look-mark, #e6c587); color: var(--look-on, #241e24); }
+/* A phone shows the whole workout name, so [PT Review] is never cut off. */
+@media (max-width: 480px) {
+  .codex-board .schedule-row { grid-template-columns: minmax(0, 1fr); gap: 5px; padding: 7px 0; }
+}

@@ -493,7 +493,7 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
         archived: archivedIds(state, readArchive(localStorage)), archiveOpen: $('#plan-older')?.open };
     }
     return { pendingBackup, resetBackupReady, storagePersistenceStatusLabel, walkerDataUrl, slimeHitEnabled,
-      duck: duckChoice, ducks, emotions, sync: sync?.info ?? null };
+      duck: duckChoice, ducks, emotions, sync: sync?.info ?? null, views: statsViews };
   }
   let drawnSync = {};
   function drawSync() {
@@ -776,6 +776,13 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
         weekLift = button.dataset.value;
         render();
         [...document.querySelectorAll('[data-action="week-lift"]')].find(b => b.dataset.value === weekLift)?.focus({ preventScroll: true });
+        return;
+      }
+      if (act === 'app-look') {
+        statsViews = saveView(localStorage, statsViews, 'app', button.dataset.value);
+        document.dispatchEvent(new Event('app-look'));
+        render();
+        $('.app-look [aria-pressed="true"]').focus({ preventScroll: true });
         return;
       }
       if (act === 'stats-view') {

@@ -24,6 +24,7 @@ export const FEATURES = [
     { id: 'backup', label: 'Backup and restore', page: 'tools', target: '#tools-backup' },
     { label: 'Rescue export', href: './export.html' },
     { id: 'logbook', label: 'Workout logbook', page: 'tools', target: '#tools-logbook' },
+    { id: 'look', label: 'App look', page: 'tools', target: '#tools-look' },
     { id: 'duck', label: 'Character themes', page: 'tools', target: '#tools-duck' },
     { id: 'roam', label: 'Wandering ducks', page: 'tools', target: '#tools-roam' },
     { id: 'sound', label: 'Button sound', page: 'tools', target: '#tools-sound' },
