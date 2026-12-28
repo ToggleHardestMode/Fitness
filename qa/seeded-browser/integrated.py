@@ -2134,7 +2134,7 @@ def check_food_card(context, base, errors):
     page.locator("#active-date").fill("2026-10-20")
     page.locator("#active-date").dispatch_event("change")
     ids = page.evaluate("import('./features.js').then(m => m.FEATURES.flatMap(g => g.items).filter(i => i.id))")
-    assert len(ids) == 21, len(ids)
+    assert len(ids) == 22, len(ids)
     for item in ids:
         go(page, "tools")
         page.locator(f'.feature-list [data-value="{item["id"]}"]').click()
