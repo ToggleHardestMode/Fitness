@@ -9,7 +9,9 @@ export const STATS_VIEWS = {
     ['ducks','Duck race','Each duck walks to its flag'], ['table','Numbers only','A plain table']],
   overlap:[['bars','Bars','Muscles that get half or more from other lifts'], ['flow','Flow','Which lifts help which muscles'],
     ['balance','Direct or borrowed','Two-sided bars for every muscle'], ['body','Body map','Front and back, coloured by how much is borrowed'],
-    ['add','Can I add a set?','Checks one lift against your plan limits']]
+    ['add','Can I add a set?','Checks one lift against your plan limits']],
+  week:[['tally','Full tally','Every set as a mark'], ['line','One-line answer','The shortest version'], ['chart','Week as a chart','Marks for each day'],
+    ['left',"What's left",'Starts with the gap']]
 };
 const listed = (tab, id) => STATS_VIEWS[tab].some(([known]) => known === id);
 export const viewOf = (tab, views) => listed(tab, views?.[tab]) ? views[tab] : STATS_VIEWS[tab][0][0];

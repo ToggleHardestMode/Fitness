@@ -15,6 +15,7 @@ import { mountDuck, readDuck, saveDuck } from './finish-duck.js';
 import { readEmotions, saveEmotions } from './duck-emotions.js';
 import { mountRoam, readRoam, roamAllowed, saveRoam } from './roaming-duck.js';
 import { readViews, saveView } from './stats-charts.js';
+import { isDesign } from './week-designs.js';
 import { archivedIds, listedWorkouts, moveWorkouts, readArchive } from './plan-archive.js';
 import { duckMood } from './finish-summary.js';
 import { finishFacts } from './finish-view.js';
@@ -780,7 +781,10 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
       if (act === 'stats-view') {
         statsViews = saveView(localStorage, statsViews, button.dataset.tab, button.dataset.value);
         render();
-        $('.st-view summary')?.focus();
+        if (isDesign(button.dataset.tab)) { // Stays open, so designs can be compared.
+          $('.wk-design').open = true;
+          $(`.wk-design [data-tab="${button.dataset.tab}"][aria-pressed="true"]`)?.focus({ preventScroll: true });
+        } else $('.st-view summary')?.focus();
         return;
       }
       if (['week-prev', 'week-next', 'week-current', 'week-latest'].includes(act)) {

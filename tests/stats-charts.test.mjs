@@ -77,21 +77,22 @@ test('all views keep the notes, sorting and records; the original design is the 
   assert.deepEqual(state, before);
 });
 
+const DESIGN = {week:'tally'}; // The Week tab's design is kept in the same place.
 test('the chosen view is remembered apart from records, and bad values fall back', () => {
   const store = new Map(), storage = {getItem:k => store.get(k) ?? null, setItem:(k,v) => store.set(k,v)};
-  assert.deepEqual(readViews(storage), {muscles:'bars', overlap:'bars'});
+  assert.deepEqual(readViews(storage), {muscles:'bars', overlap:'bars', ...DESIGN});
   const chosen = saveView(storage, readViews(storage), 'muscles', 'rings');
-  assert.deepEqual(chosen, {muscles:'rings', overlap:'bars'});
+  assert.deepEqual(chosen, {muscles:'rings', overlap:'bars', ...DESIGN});
   assert.deepEqual(readViews(storage), chosen);
   assert.deepEqual([...store.keys()], [VIEWS_KEY]);
   for (const bad of ['', '{', 'null', '[]', '5', '{"muscles":"gone"}', '{"muscles":{}}']) {
     store.set(VIEWS_KEY, bad);
-    assert.deepEqual(readViews(storage), {muscles:'bars', overlap:'bars'}, bad);
+    assert.deepEqual(readViews(storage), {muscles:'bars', overlap:'bars', ...DESIGN}, bad);
   }
   assert.throws(() => saveView(storage, chosen, 'muscles', 'gone'), /listed view/);
   assert.throws(() => saveView(storage, chosen, 'body', 'bars'), /listed view/);
   const full = {getItem() { throw Error('blocked'); }, setItem() { throw Error('full'); }};
-  assert.deepEqual(readViews(full), {muscles:'bars', overlap:'bars'});
+  assert.deepEqual(readViews(full), {muscles:'bars', overlap:'bars', ...DESIGN});
   assert.throws(() => saveView(full, chosen, 'muscles', 'table'), /Nothing changed/);
 });
 

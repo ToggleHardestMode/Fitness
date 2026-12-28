@@ -607,6 +607,15 @@ def check_stats(context, base, errors):
                  "3 of 4 workouts finished", "Tue Lower A [PT Review]", "Hamstrings 0 of 2 sets Not yet",
                  "No weight saved yet", "All-time sets 42", "Thu 29 Oct Upper B 16"):
         assert text in week, (text, week)
+    # Every design shows the same counts, and choosing one keeps the picker open.
+    page.locator(".wk-design summary").click()
+    for design in ("line", "chart", "left", "tally"):
+        page.locator(f".wk-design [data-tab='week'][data-value='{design}']").click()
+        assert page.locator(f".wk-design [data-value='{design}'][aria-pressed='true']").is_visible()
+        shown = " ".join(page.locator(".wk").inner_text().split())
+        for text in ("Yes, apart from sets marked [PT Review].", "42 of 51 planned sets", "3 of 4 workouts", "Lower A [PT Review]"):
+            assert text in shown, (design, text, shown)
+        assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), design
     page.locator("[data-action='week-prev']").click()
     dates = page.locator(".st-week strong").inner_text()
     page.locator("[data-action='stats-see'][data-value='muscles']").click()
