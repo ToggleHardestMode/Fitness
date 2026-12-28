@@ -616,6 +616,11 @@ def check_stats(context, base, errors):
         for text in ("Yes, apart from sets marked [PT Review].", "42 of 51 planned sets", "3 of 4 workouts", "Lower A [PT Review]"):
             assert text in shown, (design, text, shown)
         assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), design
+    # Only the chosen design is saved. It is then removed, so the check below still covers everything else on this page.
+    stored = page.evaluate("() => ({...localStorage})")
+    assert json.loads(stored.pop("fitnesspilot.preview.v101.ui.stats-views.v1"))["week"] == "tally"
+    assert stored == json.loads(before)
+    page.evaluate("() => localStorage.removeItem('fitnesspilot.preview.v101.ui.stats-views.v1')")
     page.locator("[data-action='week-prev']").click()
     dates = page.locator(".st-week strong").inner_text()
     page.locator("[data-action='stats-see'][data-value='muscles']").click()
