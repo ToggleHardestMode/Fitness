@@ -9,6 +9,7 @@ export const FEATURES = [
     { id: 'checkin', label: 'Weight, sleep, recovery', page: 'train', target: '#metrics-form' },
     { id: 'symptoms', label: 'Symptom checks', page: 'train', target: '#symptom-form' }] },
   { group: 'Stats', items: [
+    { id: 'week', label: 'This week', page: 'stats', tab: 'week' },
     { id: 'muscles', label: 'Sets per muscle', page: 'stats', tab: 'muscles' },
     { id: 'overlap', label: 'Muscle overlap', page: 'stats', tab: 'overlap' },
     { id: 'body', label: 'Weight and waist', page: 'stats', tab: 'body' },

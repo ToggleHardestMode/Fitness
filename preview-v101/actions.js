@@ -117,7 +117,7 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
   let finishId = null, finishDate = null, finishOpenedAt = -Infinity, finishIsNew = false;
   let duck = null, duckChoice = readDuck(localStorage), roam = null, ducks = readRoam(localStorage), emotions = readEmotions(localStorage);
   let strengthJourneyIndex = 0;
-  let statsTab = 'muscles', statsSort = 'az', statsViews = readViews(localStorage), statsMuscle = null, statsLift = null; // UI-only.
+  let statsTab = 'week', statsSort = 'az', statsViews = readViews(localStorage), statsMuscle = null, statsLift = null; // UI-only.
   let selectedWeekStart = null; // UI-only; null always follows the current week.
   let strengthViewMetric = 'load',
     strengthHistoryFilter = 'all';
@@ -762,6 +762,12 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
         else statsMuscle = value;
         render();
         $(`[data-action="${act}"][data-value="${value}"]`)?.focus();
+        return;
+      }
+      if (act === 'stats-see') { // "See all" keeps the chosen week.
+        statsTab = button.dataset.value;
+        render();
+        $(`[data-action="stats-tab"][data-value="${statsTab}"]`)?.focus();
         return;
       }
       if (act === 'stats-view') {
