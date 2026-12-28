@@ -609,8 +609,8 @@ def check_stats(context, base, errors):
         assert text in week, (text, week)
     # Every design shows the same counts, and choosing one keeps the picker open.
     page.locator(".wk-design summary").click()
-    for design in ("line", "chart", "left", "tally"):
-        page.locator(f".wk-design [data-tab='week'][data-value='{design}']").click()
+    for design in ("line", "chart", "left", "tally", "app", "blend", "bold", "blue", "gold", "orange", "green", "lime", "calm"):
+        page.locator(f".wk-design [data-value='{design}']").click()
         assert page.locator(f".wk-design [data-value='{design}'][aria-pressed='true']").is_visible()
         shown = " ".join(page.locator(".wk").inner_text().split())
         for text in ("Yes, apart from sets marked [PT Review].", "42 of 51 planned sets", "3 of 4 workouts", "Lower A [PT Review]"):

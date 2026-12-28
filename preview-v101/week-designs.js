@@ -73,10 +73,11 @@ const LAYOUTS = {
 export const weekLayout = (layout, w, today, notes) => LAYOUTS[layout](w, today, notes);
 
 // Choosing keeps this open, so several designs can be tried one after another.
-const GROUPS = [['week', 'Layout']];
+const GROUPS = [['look', 'Look'], ['week', 'Layout']], FRAMED = ['app', 'blend', 'bold']; // These keep the app's own dark frame.
 export function designPicker(chosen) {
   return `<details class="wk-design"><summary>Change design</summary>${GROUPS.map(([tab, label]) =>
     `<div role="group" aria-label="${label}"><p aria-hidden="true">${label}</p>${STATS_VIEWS[tab].map(([id, name]) =>
       `<button type="button" data-action="stats-view" data-tab="${tab}" data-value="${id}" aria-pressed="${id === chosen[tab]}">${name}</button>`).join('')}</div>`).join('')}</details>`;
 }
+export const lookAttributes = look => `class="wk${FRAMED.includes(look) ? '' : ' wk-page'}" data-look="${look}"`;
 export const isDesign = tab => GROUPS.some(([known]) => known === tab);
