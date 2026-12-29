@@ -53,6 +53,7 @@ import { createSync } from './sync-ui.js';
 import { syncPanel, syncTime } from './sync-view.js';
 import { loadWorkoutState, saveWorkoutState, storedElsewhere } from './state.js';
 import { symptomExerciseOptions } from './symptom-ui.js';
+import { drawClashes, mergeEdit, showClash } from './edit-clash.js';
 import { clearSetDraft, fillForm, formFields, readSetDraft, saveSetDraft, storedSetDraft } from './set-draft.js';
 import {
   DAYS,
@@ -209,6 +210,51 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
     if (sameWorkout && has(exercise, typed.exerciseIndex.value, entry.exercise)) exercise.value = typed.exerciseIndex.value;
     else if (typed.exerciseIndex.value) chooseAgain(exercise, 'Exercise changed. Choose it again.');
   }
+  // The saved value behind a box. Set rows say it themselves, because an unsaved row shows last session's numbers.
+  function savedValue(field) {
+    if (field.dataset.saved !== undefined) return field.dataset.saved;
+    if (field.tagName !== 'SELECT') return field.defaultValue;
+    return (Array.from(field.options).find((option) => option.defaultSelected) ?? field.options[0]).value;
+  }
+  const setRow = (name) => /^(?:kg|reps|rpe)(\d+)$/.exec(name)?.[1];
+  const CHECKIN_NAMES = { weight: 'Body weight', waist: 'Waist', calories: 'Calories', protein: 'Protein', sleep: 'Sleep', recovery: 'Recovery' };
+  const SHARED_NAMES = { rest: 'Rest', tempo: 'Tempo', notes: 'Session note', difficulty: 'Target difficulty', technique: 'Technique quality' };
+  // Asks about every box that was typed here and changed elsewhere to something else. One question per set.
+  function askClashes(form) {
+    if (!form) return;
+    const begun = Array.from(form.elements).filter((field) => field.dataset.started !== undefined);
+    const values = (read) => Object.fromEntries(begun.map((field) => [field.name, read(field)]));
+    const { values: merged, clashes } = mergeEdit(values((field) => field.dataset.started), values((field) => field.value), values(savedValue));
+    const text = (field, value) => field.tagName === 'SELECT' ? Array.from(field.options).find((option) => option.value === value)?.textContent ?? value : value;
+    const settled = () => {
+      askClashes(form);
+      updateSaveLabel();
+      if (!showClash(form)) form.querySelector('[type="submit"]').focus({ preventScroll: true });
+    };
+    const rows = new Set(clashes.map(setRow).filter(Boolean));
+    for (const field of begun) if (setRow(field.name) && !rows.has(setRow(field.name))) field.value = merged[field.name];
+    drawClashes(form, [...Array.from(rows, (i) => {
+      const [kg, reps, rpe] = ['kg', 'reps', 'rpe'].map((name) => form.elements[name + i]), done = form.elements['done' + i];
+      const line = (read) => `${read(kg) || 'blank'} kg × ${read(reps) || 'blank'}${read(rpe) ? ` · RPE ${read(rpe)}` : ''}`;
+      return { label: `Set ${Number(i) + 1}`, saved: savedValue(kg) === '' ? null : line(savedValue), mine: line((field) => field.value),
+        keep() {
+          for (const field of [kg, reps, rpe]) { field.value = field.defaultValue; delete field.dataset.started; }
+          if (done) done.checked = done.defaultChecked;
+          updateEffort(rpe);
+          settled();
+        },
+        use() {
+          for (const field of [kg, reps, rpe]) field.dataset.started = savedValue(field);
+          if (done) done.checked = true;
+          settled();
+        } };
+    }), ...clashes.filter((name) => !setRow(name)).map((name) => {
+      const field = form.elements[name];
+      return { label: CHECKIN_NAMES[name] ?? SHARED_NAMES[name], saved: text(field, savedValue(field)), mine: text(field, field.value),
+        keep() { field.value = savedValue(field); delete field.dataset.started; settled(); },
+        use() { field.dataset.started = savedValue(field); settled(); } };
+    })]);
+  }
   // A non-logging action (e.g. changing the increment) must leave the current form intact.
   function renderKeepingSet() {
     const draft = $('#sets-form');
@@ -223,7 +269,9 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
       if (!next) continue;
       if (field.type === 'checkbox' || field.type === 'radio') next.checked = field.checked;
       else next.value = field.value;
+      if (field.dataset.started !== undefined) next.dataset.started = field.dataset.started;
     }
+    askClashes(fresh);
     updateSaveLabel();
     for (const details of fresh.querySelectorAll('details[data-effort]')) {
       details.open = draft.querySelector(`[data-effort="${details.dataset.effort}"]`).open;
@@ -254,28 +302,37 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
   }
   // Puts back only what was typed or picked, so saved values from the other window still show.
   function renderKeepingTyping(sameSet) {
+    // Ticking a set, or typing in its row, accepts all the numbers shown there: they describe one set and are never mixed.
+    const accepted = (field) => {
+      const i = setRow(field.name), done = i && field.form.elements['done' + i];
+      return i && ((done && done.checked && !done.defaultChecked) || ['kg', 'reps', 'rpe'].some((name) => isChanged(field.form.elements[name + i])));
+    };
     const typed = Array.from(document.querySelectorAll('#main form[id]:not(#symptom-form) :is(input, select, textarea)'))
-      .filter((field) => field.name && field.type !== 'file' && isChanged(field))
-      .map((field) => ({ form: field.form.id, name: field.name, type: field.type, value: field.value, checked: field.checked }));
+      .filter((field) => field.name && field.type !== 'file' && (isChanged(field) || accepted(field)))
+      .map((field) => ({ form: field.form.id, name: field.name, type: field.type, value: field.value, checked: field.checked,
+        started: field.dataset.started ?? (['checkbox', 'radio'].includes(field.type) ? undefined : savedValue(field)) }));
     const note = $('#draft-note'); // Entries that came back after a reload are still unsaved.
     render();
     if (note && sameSet && typed.some(({ form }) => form === 'sets-form')) $('#sets-form')?.prepend(note);
-    for (const { form, name, type, value, checked } of typed) {
+    for (const { form, name, type, value, checked, started } of typed) {
       if (form === 'sets-form' && !sameSet) continue;
       const field = Array.from(document.getElementById(form)?.elements ?? [])
         .find((next) => next.name === name && (type !== 'radio' || next.value === value));
       if (!field) continue;
       if (type === 'checkbox' || type === 'radio') field.checked = checked;
       else field.value = value;
+      if (started !== undefined && ['metrics-form', 'sets-form'].includes(form)) field.dataset.started = started;
       const details = field.closest('details');
       if (details) details.open = true;
-      if (field.matches('#sets-form input[name^="rpe"]')) updateEffort(field);
     }
+    askClashes($('#metrics-form') ?? $('#sets-form'));
+    for (const field of document.querySelectorAll('#sets-form input[name^="rpe"]')) updateEffort(field);
     updateSaveLabel();
   }
   function commit(next, message, { replaceSets = false, entered = null } = {}) {
     if (!storageError && syncStored()) {
       throw Error(storageError ? 'Not saved: the stored data changed and cannot be read. Nothing was overwritten.'
+        : showClash($('#metrics-form') ?? $('#sets-form')) ? 'Not saved yet: the same entry was changed somewhere else. Choose which to keep.'
         : 'Not saved yet: your records changed in another window. This page is now up to date. Check your entry, then save again.');
     }
     state = saveWorkoutState(next, storageError);
@@ -448,10 +505,13 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
     if (storageError) return;
     if (setFormEdited()) {
       const place = { date: activeDate, templateId: chosenTemplate, exerciseIndex: chosenExercise, focusMode, focusSet };
-      const fields = formFields($('#sets-form')), typed = JSON.stringify([place, fields]), now = Date.now();
+      const started = Object.fromEntries(Array.from($('#sets-form').elements)
+        .filter((field) => field.dataset.started !== undefined && field.dataset.started !== savedValue(field))
+        .map((field) => [field.name, field.dataset.started]));
+      const fields = formFields($('#sets-form')), typed = JSON.stringify([place, fields, started]), now = Date.now();
       if (ownDraft && typed === draftTyped) return; // Only a tap or a field losing focus; nothing new to keep.
       const written = draftStores.map((store) => {
-        const text = saveSetDraft(store, state, place, fields, now);
+        const text = saveSetDraft(store, state, place, fields, now, started);
         // Storage refused it: this tab's older draft must not come back in place of what is on screen.
         if (!text) clearSetDraft(store, ownDraft);
         return text;
@@ -468,6 +528,10 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
     const form = $('#sets-form');
     if (!reopened || !form) return;
     fillForm(form, reopened.fields);
+    for (const field of form.elements) {
+      const started = reopened.started?.[field.name];
+      if (typeof started === 'string') field.dataset.started = started;
+    }
     for (const field of form.querySelectorAll('input[name^="rpe"]')) updateEffort(field);
     updateSaveLabel();
     const day = reopened.date === today() ? 'today' : reopened.date;
@@ -484,6 +548,7 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
     note.append(discard);
     form.prepend(note);
     note.scrollIntoView({ block: 'center' });
+    askClashes(form);
   }
   function mayLeaveSet() {
     return (!setFormEdited() || confirm('Discard your unsaved set changes?')) &&
@@ -1783,6 +1848,7 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
       }
       if (form.id === 'sets-form') {
         if (isRepeatTap()) return;
+        if (showClash(form)) throw Error('Choose which values to keep first. Nothing was saved.');
         if (!chosenTemplate) throw Error('Select a workout first.');
         const template = state.templates.find((t) => t.id === chosenTemplate);
         const exercise = template?.exercises[chosenExercise];
@@ -1899,6 +1965,7 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
         );
       }
       if (form.id === 'metrics-form') {
+        if (showClash(form)) throw Error('Choose which values to keep first. Nothing was saved.');
         const data = Object.fromEntries(
           ['weight', 'waist', 'calories', 'protein', 'sleep', 'recovery'].map((k) => [k, form.elements[k].value])
         );

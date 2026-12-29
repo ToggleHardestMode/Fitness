@@ -847,6 +847,87 @@ def check_symptom_entry(context, base, errors):
     page.close()
 
 
+def check_edit_clash(context, base, errors):
+    """A box changed here and somewhere else is never overwritten without a choice. Boxes changed in one place are both kept."""
+    page = context.new_page()
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.on("dialog", lambda d: d.accept())
+    page.clock.set_fixed_time("2026-10-30T10:00:00")
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    page.evaluate("""async key => { const c = await import('./core.js'), v = await import('./v-taper.js');
+      const s = v.addTaper(c.emptyState()).state; s.assignments = { 4: s.templates[0].id };
+      s.metrics = [{ date: '2026-10-30', weight: 80, calories: null, protein: null, sleep: null, recovery: 3 }];
+      localStorage.setItem(key, JSON.stringify(s)); }""", WORKOUT_KEY)
+    page.reload(wait_until="domcontentloaded")
+    elsewhere = lambda change: page.evaluate("""([key, change]) => { const s = JSON.parse(localStorage.getItem(key));
+      if (change.set) { const t = s.templates[0], e = t.exercises[0]; s.logs = [{ id: 'synthetic-clash', date: '2026-10-30', templateId: t.id,
+        exerciseIndex: 0, exerciseName: e.name, muscle: e.muscle, set: 1, rpe: null, rest: 90, notes: '', tempo: '', ...change.set }]; }
+      else Object.assign(s.metrics[0], change);
+      localStorage.setItem(key, JSON.stringify(s)); window.dispatchEvent(new StorageEvent('storage')); }""", [WORKOUT_KEY, change])
+    box = page.locator(".edit-clash")
+    checkin = lambda: [get_store(page, WORKOUT_KEY)["metrics"][0][key] for key in ("weight", "recovery")]
+
+    go(page, "daily")
+    field, save = page.locator("#metrics-form [name=recovery]"), page.locator("#metrics-form [type=submit]")
+    field.fill("5")
+    elsewhere({"weight": 79})
+    assert box.count() == 0
+    elsewhere({"recovery": 1})
+    save.click()
+    assert checkin() == [79, 1], checkin()
+    box.get_by_role("button", name="Keep saved: 1").click()
+    assert field.input_value() == "1" and box.count() == 0
+    field.fill("5")
+    elsewhere({"recovery": 2})
+    box.get_by_role("button", name="Use mine: 5").click()
+    assert checkin() == [79, 2], "choosing saves nothing by itself"
+    save.click()
+    assert checkin() == [79, 5], checkin()
+
+    # A set's numbers stay together, and a reload cannot hide the question.
+    go(page, "train")
+    if page.locator("[data-action='save-controlled']").count() == 0:
+        page.locator("[data-action='focus-toggle']").first.click()
+    page.locator("#sets-form [name=kg0]").fill("12")
+    page.locator("#sets-form [name=reps0]").fill("10")
+    elsewhere({"set": {"kg": 17, "reps": 8}})
+    page.reload(wait_until="domcontentloaded")
+    page.locator("[data-action='save-controlled']").click()
+    sets = lambda: [(row["kg"], row["reps"]) for row in get_store(page, WORKOUT_KEY)["logs"]]
+    assert sets() == [(17, 8)] and "Keep saved: 17 kg × 8" in box.inner_text(), (sets(), box.inner_text())
+    box.get_by_role("button", name="Use mine: 12 kg × 10").click()
+    page.locator("[data-action='save-controlled']").click()
+    assert sets() == [(12, 10)], sets()
+    page.close()
+
+    # Food: the untouched box follows, the shared one asks.
+    pages = [context.new_page(), context.new_page()]
+    entry = {"id": "synthetic-clash", "date": "2026-10-30", "name": "Synthetic", "occasion": "meal", "servings": 1, "kcal": 450, "protein": 30, "carbs": None, "fat": None}
+    for each in pages:
+        each.on("pageerror", lambda exc: errors.append(str(exc)))
+        each.clock.set_fixed_time("2026-10-30T10:00:00")
+        each.goto(base + "/food-diary.html", wait_until="domcontentloaded")
+        each.evaluate("([key, value]) => localStorage.setItem(key, value)", [FOOD_KEY, json.dumps({"version": 1, "entries": [entry]})])
+        each.reload(wait_until="domcontentloaded")
+        each.locator("#fd-list").get_by_role("button", name="Edit").click()
+    here, there = pages
+    here.locator("#fd-name").fill("Renamed")
+    here.locator("#fd-protein").fill("31")
+    there.locator("#fd-kcal").fill("590")
+    there.locator("#fd-protein").fill("40")
+    there.locator("#fd-save").click()
+    here.locator(".edit-clash").wait_for()
+    here.locator("#fd-save").click()
+    food = lambda: [get_store(here, FOOD_KEY)["entries"][0][key] for key in ("name", "kcal", "protein")]
+    assert food() == ["Synthetic", 590, 40], food()
+    here.locator(".edit-clash").get_by_role("button", name="Use mine: 31").click()
+    here.locator("#fd-save").click()
+    assert food() == ["Renamed", 590, 31], food()
+    for each in pages:
+        each.evaluate("key => localStorage.removeItem(key)", FOOD_KEY)
+        each.close()
+
+
 def check_stats_views(page, before):
     """Every view shows the same totals, is remembered after a reload and leaves the records alone."""
     records = json.loads(before)
@@ -2051,6 +2132,7 @@ def smoke(repo, chromium_binary=None, headed=False):
                     check_app_look(stats, base, errors)
                     check_daily(stats, base, errors)
                     check_symptom_entry(stats, base, errors)
+                    check_edit_clash(stats, base, errors)
                     findings.append("Stats totals match a hand-checked V-taper week at three phone widths without changing storage.")
                     findings.append("Every Stats view shows the same totals, works by keyboard, survives a reload and leaves records alone.")
                     findings.append("All reps-left choices update only the draft. Unsure and exact half-step RPE survive save and reload.")
@@ -3008,6 +3090,17 @@ def check_sync_screens(context, base, errors):
     page.evaluate("window.dispatchEvent(new Event('online'))")
     page.wait_for_function("key => JSON.parse(localStorage.getItem(key)).metrics.some(m => m.weight === 70)", arg=WORKOUT_KEY)
     assert page.locator("#metrics-form [name=weight]").input_value() == "83"
+
+    # The other device then changes the very box being typed in: both values are shown, and nothing is saved before a choice.
+    today = next(m for m in stored()["metrics"] if m["weight"] == 81)
+    server.other_device("checkin", {**today, "weight": 84}, today["date"])
+    page.evaluate("window.dispatchEvent(new Event('online'))")
+    clash = page.locator("#metrics-form .edit-clash")
+    clash.wait_for()
+    page.locator("#metrics-form [type=submit]").click()
+    assert next(m for m in stored()["metrics"] if m["date"] == today["date"])["weight"] == 84
+    clash.get_by_role("button", name="Use mine: 83").click()
+    assert clash.count() == 0 and page.locator("#metrics-form [name=weight]").input_value() == "83"
     page.once("dialog", lambda dialog: dialog.accept())  # Leaving Daily asks before it drops the typed weight.
     go(page, "tools")
 

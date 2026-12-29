@@ -1,3 +1,4 @@
+import { drawClashes, mergeEdit, sameValue, showClash } from './edit-clash.js';
 import {FOOD_KEY,EMPTY_DIARY,NUTRIENTS,validateDiary,saveEntry,deleteEntry,totalsForDate,emptyOnlyRestore,recentFoods,repeatEntryToDate} from './food-diary-core.js';
 import { initSgFoodLookup } from './sg-food-lookup.js';
 import { LABELLED_PROTEIN_PIECE } from './food-staples.js';
@@ -15,6 +16,8 @@ const LOCKED='Not saved: the stored Food Diary changed and cannot be read. Nothi
 export function initFoodDiary(storage=localStorage){
   const status=$('fd-status'),form=$('fd-form'),date=$('fd-date');
   // known: the exact text this page last read or wrote. Anything else in storage came from another window.
+  // editing: the saved values an opened food started from, box by box.
+  let editing=null;
   let diary,known=null,locked=false,undo=null,pendingCsv=null,csvRead=0;
   try{const saved=storage.getItem(FOOD_KEY);known=saved;diary=saved?validateDiary(JSON.parse(saved)):EMPTY_DIARY();}
   catch(error){
@@ -139,6 +142,8 @@ export function initFoodDiary(storage=localStorage){
     if(undo&&diary.entries.some(entry=>entry.id===undo.id))undo=null;
     const removed=$('fd-id').value&&!diary.entries.some(entry=>entry.id===$('fd-id').value);
     if(removed){$('fd-id').value='';$('fd-save').textContent='Save food';}
+    if(removed)editing=null;
+    followEdit();
     render();
     inform('Updated with changes from another window.'+(removed?' The food you were editing was deleted in another window. Saving adds it again.':''));
     return true;
@@ -154,7 +159,25 @@ export function initFoodDiary(storage=localStorage){
     catch(error){throw Error('Cannot save Food Diary ('+(error.name||'storage error')+'). Existing data was not replaced.');}
     diary=valid;pendingCsv=null;renderCsvPreview();
   }
+  const BOXES={date:'Date',name:'Name',occasion:'Type',servings:'Servings',kcal:'Calories',protein:'Protein',carbs:'Carbs',fat:'Fat'};
+  const boxes=read=>Object.fromEntries(Object.keys(BOXES).map(key=>[key,read(key)]));
+  const typedFood=()=>boxes(key=>$('fd-'+key).value);
+  const savedFood=()=>{const entry=diary.entries.find(e=>e.id===$('fd-id').value);return entry?boxes(key=>entry[key]===null?'':String(entry[key])):null;};
+  // The opened food was saved elsewhere: untouched boxes follow it, and a box changed in both places becomes a question.
+  function followEdit(){
+    const saved=editing&&savedFood();
+    if(!saved)return drawClashes(form,[]);
+    const {values,clashes}=mergeEdit(editing,typedFood(),saved);
+    for(const key of Object.keys(BOXES)){
+      $('fd-'+key).value=values[key];
+      if(sameValue(values[key],saved[key]))editing[key]=saved[key];
+    }
+    const settle=(key,value)=>{$('fd-'+key).value=value;editing[key]=saved[key];followEdit();if(!showClash(form))$('fd-save').focus({preventScroll:true});};
+    drawClashes(form,clashes.map(key=>({label:BOXES[key],saved:saved[key],mine:values[key],
+      keep:()=>settle(key,saved[key]),use:()=>settle(key,$('fd-'+key).value)})));
+  }
   function reset(){
+    editing=null;drawClashes(form,[]);
     form.reset();$('fd-id').value='';$('fd-save').textContent='Save food';
   }
   function renderRecent(){
@@ -202,6 +225,7 @@ export function initFoodDiary(storage=localStorage){
         $('fd-id').value=entry.id;date.value=entry.date;$('fd-name').value=entry.name;
         $('fd-occasion').value=entry.occasion;$('fd-servings').value=entry.servings;
         for(const k of NUTRIENTS)$('fd-'+k).value=entry[k]===null?'':entry[k];
+        editing=savedFood();followEdit();
         $('fd-save').textContent='Save changes';form.scrollIntoView({behavior:'smooth',block:'start'});
       }));
       actions.append(button('Repeat today',()=>{
@@ -224,6 +248,7 @@ export function initFoodDiary(storage=localStorage){
   form.addEventListener('submit',event=>{
     event.preventDefault();
     try{
+      if(showClash(form))throw Error('Choose which values to keep first. Nothing was saved.');
       const entry={id:$('fd-id').value||crypto.randomUUID(),date:date.value,name:$('fd-name').value,
         occasion:$('fd-occasion').value,servings:Number($('fd-servings').value)};
       for(const k of NUTRIENTS)entry[k]=numeric($('fd-'+k).value);
