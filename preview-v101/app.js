@@ -1,5 +1,6 @@
 import { createActions } from './actions.js';
 import { dateKey } from './core.js';
+import { dailyView } from './daily-view.js';
 import { dashboardView } from './dashboard-view.js';
 import { esc } from './html.js';
 import { finishView } from './finish-view.js';
@@ -20,6 +21,7 @@ const icons = {
   dashboard:
     '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',
   train: '<path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/>',
+  daily: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 13l2 2 4-4"/>',
   plan: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
   stats: '<path d="M5 20v-6M12 20V9M19 20V4"/>',
   tools:
@@ -30,6 +32,7 @@ const svg = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[name]
 const navItems = [
   ['dashboard', 'Home'],
   ['train', 'Train'],
+  ['daily', 'Daily'],
   ['plan', 'Plan'],
   ['stats', 'Stats'],
   ['tools', 'Tools']
@@ -67,6 +70,7 @@ const views = new Map([
   ['dashboard', homeView],
   ['report', (...args) => '<button type="button" class="btn ghost hm-back" data-page="stats">← Stats</button>' + dashboardView(...args)],
   ['train', trainView],
+  ['daily', dailyView],
   ['finish', finishView],
   ['plan', planView],
   ['stats', statsView],
@@ -109,13 +113,13 @@ function render() {
 
 render();
 actions.restoreDraft();
-// Going back from the Food Diary can show a frozen copy of Home, so read the totals again.
+// Going back from the Food Diary can show a frozen copy of Home or Daily, so read the totals again.
 window.addEventListener('pageshow', (event) => {
-  if (event.persisted && !actions.syncStored() && actions.page === 'dashboard') render();
+  if (event.persisted && !actions.syncStored() && ['dashboard', 'daily'].includes(actions.page)) render();
 });
 // Another window saved, or this one was in the background while it did.
 window.addEventListener('storage', () => { actions.syncStored(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) actions.syncStored(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { actions.syncStored(); actions.refreshDaily(); } });
 if ('serviceWorker' in navigator && location.protocol !== 'file:')
   void watchForUpdates();
 initRoFeedback();

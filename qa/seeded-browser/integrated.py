@@ -653,7 +653,7 @@ def check_stats(context, base, errors):
     go(page, "stats")
     page.locator("[data-action='stats-tab'][data-value='body']").click()
     page.locator("[data-action='open-checkin'][data-field='waist']").click()
-    assert page.locator("#active-date").input_value() == "2026-10-30"
+    assert page.locator("#daily-date").input_value() == "2026-10-30"
     assert page.evaluate("() => document.activeElement.name") == "waist"
     page.keyboard.type("81.5")
     page.get_by_role("button", name="Save daily check-in").click()
@@ -680,7 +680,7 @@ def check_app_look(context, base, errors):
         assert page.evaluate("() => document.activeElement.dataset.value") == name
         assert page.locator(f"[data-action='app-look'][data-value='{name}'][aria-pressed='true']").count() == 1
         assert page.evaluate(background) == colour, name
-        for view in ("dashboard", "train", "plan", "stats", "tools"):
+        for view in ("dashboard", "train", "daily", "plan", "stats", "tools"):
             go(page, view)
             assert page.evaluate(background) == colour or view == "stats", (name, view)
             assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), (name, view)
@@ -692,6 +692,96 @@ def check_app_look(context, base, errors):
     before.pop("fitnesspilot.preview.v101.ui.stats-views.v1", None)
     assert after == before
     page.evaluate("() => localStorage.removeItem('fitnesspilot.preview.v101.ui.stats-views.v1')")
+    page.close()
+
+
+def check_daily(context, base, errors):
+    """The check-in has its own date, keeps typed values, saves only the day on screen and never moves Train's date."""
+    page = context.new_page()
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    asked, answer = [], {"accept": False}
+    page.on("dialog", lambda d: (asked.append(d.message), d.accept() if answer["accept"] else d.dismiss()))
+    page.clock.set_fixed_time("2026-10-30T23:50:00")
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    page.evaluate("""async key => { const c = await import('./core.js'); let s = c.emptyState();
+      s = c.addWorkouts(s, c.parseWorkouts(c.STARTER_CSV)).state;
+      localStorage.setItem(key, JSON.stringify(s)); }""", WORKOUT_KEY)
+    page.reload(wait_until="domcontentloaded")
+    weight, date = page.locator("#metrics-form [name=weight]"), page.locator("#daily-date")
+    metrics = lambda: {m["date"]: m for m in get_store(page, WORKOUT_KEY)["metrics"]}
+    empty = {"weight": None, "calories": None, "protein": None, "sleep": None, "recovery": None}
+
+    def pick(selector, day):
+        page.locator(selector).fill(day)
+        page.locator(selector).dispatch_event("change")
+
+    # Train opens Daily on the workout date, on the recovery box, and shows the saved value afterwards.
+    go(page, "train")
+    assert page.locator("#metrics-form").count() == 0
+    pick("#active-date", "2026-10-28")
+    page.locator("#train-recovery button").click()
+    assert date.input_value() == "2026-10-28" and page.evaluate("() => document.activeElement.name") == "recovery"
+    page.keyboard.type("4")
+    page.locator("#metrics-form [type=submit]").click()
+    assert metrics() == {"2026-10-28": {"date": "2026-10-28", **empty, "recovery": 4}}, metrics()
+    pick("#daily-date", "2026-10-27")
+    go(page, "train")
+    assert page.locator("#active-date").input_value() == "2026-10-28"
+    assert "4 of 5" in page.locator("#train-recovery").inner_text()
+    pick("#active-date", "2026-10-31")
+    page.locator("#train-recovery button").click()
+    assert "Choose today or an earlier day" in page.locator("#toast").inner_text()
+    assert page.locator("#active-date").count() == 1 and asked == []
+
+    # The tab opens on today. A future or cleared date is refused, and typed values are never dropped without asking.
+    go(page, "daily")
+    assert date.input_value() == "2026-10-30"
+    for wrong in ("2026-10-31", ""):
+        pick("#daily-date", wrong)
+        assert date.input_value() == "2026-10-30", wrong
+    weight.fill("71.4")
+    day = page.locator("[data-action='open-day'][data-value='2026-10-28']")
+    day.click()
+    go(page, "plan")
+    page.locator(".hm-log-food").click()
+    pick("#daily-date", "2026-10-28")
+    assert len(asked) == 4 and set(asked) == {"Discard your unsaved check-in?"}, asked
+    assert weight.input_value() == "71.4" and date.input_value() == "2026-10-30"
+
+    # Another window saves, and midnight passes: the typed weight stays, and so does its day.
+    page.clock.set_fixed_time("2026-10-31T00:10:00")
+    page.evaluate("""key => { const s = JSON.parse(localStorage.getItem(key)); s.metrics.push({date: '2026-10-29', weight: 70, calories: null,
+      protein: null, sleep: null, recovery: null}); localStorage.setItem(key, JSON.stringify(s)); window.dispatchEvent(new Event('storage')); }""", WORKOUT_KEY)
+    assert "Weight 70 kg" in page.locator("#daily-week").inner_text()
+    assert weight.input_value() == "71.4" and date.input_value() == "2026-10-30"
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    assert weight.input_value() == "71.4"
+    page.locator("#metrics-form [type=submit]").click()
+    assert sorted(metrics()) == ["2026-10-28", "2026-10-29", "2026-10-30"] and metrics()["2026-10-30"]["weight"] == 71.4, metrics()
+
+    # An untouched page left open on "today" moves on to the new day when the app is shown again.
+    go(page, "tools")
+    go(page, "daily")
+    page.clock.set_fixed_time("2026-11-01T07:00:00")
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    assert date.input_value() == "2026-11-01"
+
+    # Correcting an earlier day changes only that day.
+    before = metrics()
+    page.locator("[data-action='open-day'][data-value='2026-10-30']").click()
+    assert weight.input_value() == "71.4" and page.evaluate("() => scrollY") == 0
+    weight.fill("71.9")
+    page.locator("#metrics-form [type=submit]").click()
+    assert metrics() == {**before, "2026-10-30": {**before["2026-10-30"], "weight": 71.9}}, metrics()
+    page.locator(".dl-head [data-action='open-day']").click()
+    assert date.input_value() == "2026-11-01" and weight.input_value() == ""
+    for width in (320, 390, 768):
+        page.set_viewport_size({"width": width, "height": 844})
+        layout = page.evaluate("""() => ({wide: document.documentElement.scrollWidth > innerWidth,
+          cut: [...document.querySelectorAll('nav.bottom-tabs button')].filter(b => b.scrollWidth > b.clientWidth || b.offsetWidth < 44).length,
+          small: [...document.querySelectorAll('#main button, #main a')].filter(b => b.offsetHeight < 44).length})""")
+        assert layout == {"wide": False, "cut": 0, "small": 0}, (width, layout)
+    page.evaluate("key => localStorage.removeItem(key)", WORKOUT_KEY)
     page.close()
 
 
@@ -1897,6 +1987,7 @@ def smoke(repo, chromium_binary=None, headed=False):
                 with browser.new_context(service_workers="block", viewport={"width": 390, "height": 844}) as stats:
                     check_stats(stats, base, errors)
                     check_app_look(stats, base, errors)
+                    check_daily(stats, base, errors)
                     findings.append("Stats totals match a hand-checked V-taper week at three phone widths without changing storage.")
                     findings.append("Every Stats view shows the same totals, works by keyboard, survives a reload and leaves records alone.")
                     findings.append("All reps-left choices update only the draft. Unsure and exact half-step RPE survive save and reload.")
@@ -2134,7 +2225,7 @@ def check_food_card(context, base, errors):
     page.locator("#active-date").fill("2026-10-20")
     page.locator("#active-date").dispatch_event("change")
     ids = page.evaluate("import('./features.js').then(m => m.FEATURES.flatMap(g => g.items).filter(i => i.id))")
-    assert len(ids) == 22, len(ids)
+    assert len(ids) == 23, len(ids)
     for item in ids:
         go(page, "tools")
         page.locator(f'.feature-list [data-value="{item["id"]}"]').click()
@@ -2146,6 +2237,8 @@ def check_food_card(context, base, errors):
             assert page.locator(f'[data-action="stats-tab"][data-value="{item["tab"]}"]').get_attribute("aria-pressed") == "true", item
         if item["page"] == "train":
             assert page.locator("#active-date").input_value() == day
+        if item["page"] == "daily":
+            assert page.locator("#daily-date").input_value() == day
     assert page.evaluate("JSON.stringify(localStorage)") == before, "opening features changes nothing"
     page.close()
 
@@ -2192,13 +2285,13 @@ def check_two_windows(context, base, errors):
         old.wait_for_timeout(750)
         back.first.click()
 
-    # A window that hears the notice updates by itself and keeps an unsaved check-in.
+    # A window that hears the notice updates by itself and keeps unsaved typing. Check-ins: see check_daily.
     new.wait_for_function("document.querySelector('#sets-form [name=done1]').checked")
     old.evaluate("window.hear = true")
-    old.locator("#metrics-form [name=weight]").fill("71.4")
+    old.locator("#symptom-form [name=notes]").fill("synthetic, unsaved")
     save(new, 0, "22", "9")
     old.wait_for_function("document.querySelector('#sets-form [name=kg0]').value === '22'")
-    assert old.locator("#metrics-form [name=weight]").input_value() == "71.4"
+    assert old.locator("#symptom-form [name=notes]").input_value() == "synthetic, unsaved"
 
     # Data that turns unreadable is locked, never replaced. Clearing it still lets the open copy be saved.
     old.evaluate("window.hear = false")
@@ -2256,7 +2349,7 @@ def check_two_windows(context, base, errors):
     behind("synthetic-taper-row")
     page.locator("[data-action='vt-add']").click()
     assert "changed in another window" in page.locator("#toast").inner_text()
-    go(page, "train")
+    go(page, "daily")
     page.locator("#metrics-form [name=weight]").fill("71.2")
     page.locator("#metrics-form button[type=submit]").click()
     assert "synthetic-taper-row" in ids(), "a check that only compares must not let an older copy save"
@@ -2750,7 +2843,7 @@ def check_sync_screens(context, base, errors):
     go(page, "tools")
     page.locator("#sync-panel").get_by_text("Sync is off on this device").wait_for()
     assert "NO DEVICE SYNC" in page.locator(".preview-banner").inner_text()
-    go(page, "train")
+    go(page, "daily")
     page.locator("#metrics-form [name=weight]").fill("80")
     page.locator("#metrics-form [type=submit]").click()
     page.wait_for_function("key => JSON.parse(localStorage.getItem(key)).metrics.some(m => m.weight === 80)", arg=WORKOUT_KEY)
@@ -2837,7 +2930,7 @@ def check_sync_screens(context, base, errors):
         assert server.rows[json.dumps(list(key))]["value"]["reps"] == expected
 
     # A save in the app is sent by itself, and a half-typed set survives records arriving.
-    go(page, "train")
+    go(page, "daily")
     page.locator("#metrics-form [name=weight]").fill("81")
     page.locator("#metrics-form [type=submit]").click()
     page.wait_for_function("key => JSON.parse(localStorage.getItem(key)).metrics.some(m => m.weight === 81)", arg=WORKOUT_KEY)
@@ -2852,6 +2945,7 @@ def check_sync_screens(context, base, errors):
     page.evaluate("window.dispatchEvent(new Event('online'))")
     page.wait_for_function("key => JSON.parse(localStorage.getItem(key)).metrics.some(m => m.weight === 70)", arg=WORKOUT_KEY)
     assert page.locator("#metrics-form [name=weight]").input_value() == "83"
+    page.once("dialog", lambda dialog: dialog.accept())  # Leaving Daily asks before it drops the typed weight.
     go(page, "tools")
 
     # A symptom entry the devices disagree about shows beside the targets at once, without losing what is typed.
@@ -2864,10 +2958,10 @@ def check_sync_screens(context, base, errors):
     page.locator("#active-workout").select_option(log["templateId"])  # The schedule may have none today.
     page.locator("#strength-target").wait_for()
     assert page.locator(".sync-note").count() == 0
-    page.locator("#metrics-form [name=weight]").fill("84")
+    page.locator("#symptom-form [name=notes]").fill("synthetic, unsaved")
     page.evaluate("window.dispatchEvent(new Event('online'))")
     page.locator("#strength-target .sync-note", has_text="disagree about a symptom entry").wait_for()
-    assert page.locator("#metrics-form [name=weight]").input_value() == "84"
+    assert page.locator("#symptom-form [name=notes]").input_value() == "synthetic, unsaved"
     go(page, "tools")
     page.locator(".sync-conflicts").get_by_role("button", name="Use the other one").click()
     page.wait_for_function("() => !document.querySelector('.sync-conflicts')")
