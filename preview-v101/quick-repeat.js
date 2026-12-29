@@ -1,3 +1,5 @@
+import { requiresPtReview } from './exercise-clearance.js';
+
 // Read-only convenience: reuse an earlier saved set from this same session.
 // Never copies RPE, saves a log, increases weight, or bypasses a PT-review gate.
 export function repeatLastSessionSet(state, {date, templateId, exerciseIndex, set}) {
@@ -7,7 +9,7 @@ export function repeatLastSessionSet(state, {date, templateId, exerciseIndex, se
       !Number.isInteger(set) || set < 1 || set > exercise.sets) {
     return null;
   }
-  if (template.requiresClinicalReview || template.name?.includes('[PT Review]') ||
+  if (requiresPtReview(template, exercise) ||
       exercise.repUnit === 'seconds_per_side') return null;
   // Don't offer to replace a set that already has a saved record.
   if (state.logs.some(l => l.date === date && l.templateId === templateId &&

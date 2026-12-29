@@ -14,9 +14,10 @@ function realDate(value, label) {
   if (parsed.getFullYear() !== y || parsed.getMonth() !== m - 1 || parsed.getDate() !== d) fail(`${label} is not a real calendar date.`);
 }
 
-// Same rule the progression guards use for the PT-review early return.
+// The only check for these labels. [PT] and [PT Review] mean the same, in a workout name or an exercise name.
+const PT_LABEL = /\[PT( Review)?\]/i;
 export const requiresPtReview = (template, exercise) =>
-  Boolean(template?.requiresClinicalReview || template?.name?.includes('[PT Review]') || /\[PT\]/i.test(exercise?.name || ''));
+  Boolean(template?.requiresClinicalReview || PT_LABEL.test(template?.name ?? '') || PT_LABEL.test(exercise?.name ?? ''));
 
 // Validate without mutating or repairing. Backups from before V15.26 simply omit the field.
 export function validateExerciseClearances(state) {

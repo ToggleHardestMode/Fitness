@@ -1,6 +1,6 @@
 import { DAYS, weekDates } from './core.js';
 import { activeSetKey, expectedSetCount } from './active-sets.js';
-import { activeClearance } from './exercise-clearance.js';
+import { activeClearance, requiresPtReview } from './exercise-clearance.js';
 import { carefulState } from './sync-safety.js';
 import { responseStatus } from './strength-journey.js';
 import { isV103OverlapTemplate } from './v103-data.js';
@@ -59,7 +59,7 @@ export function weeklyReview(saved, monday, today) {
   for (const template of state.templates) {
     const moves = movesFor(template);
     template.exercises.forEach((exercise, index) => {
-      const pt = template.requiresClinicalReview || template.name.includes('[PT Review]') || /\[PT\]/i.test(exercise.name);
+      const pt = requiresPtReview(template, exercise);
       const move = moves?.[index];
       const source = {workout:template.name, name:exercise.name, planned:[], logged:[]};
       groups.set(activeSetKey(template.id, index), {template, index, move, pt, sessions:new Map(), source});

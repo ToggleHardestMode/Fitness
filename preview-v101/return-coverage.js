@@ -5,9 +5,9 @@ const muscleOf = exercise => exercise.muscleDetail || exercise.muscle;
 // Mixed lower/upper templates are excluded in full rather than partially clearing an exercise.
 export function isReviewOnlyWorkout(workout) {
   return Boolean(workout?.requiresClinicalReview ||
-    /\[PT Review\]|\b(lower|legs?)\b/i.test(String(workout?.name ?? '')) ||
+    /\[PT( Review)?\]|\b(lower|legs?)\b/i.test(String(workout?.name ?? '')) ||
     workout?.exercises?.some(ex =>
-      /\[PT Review\]/i.test(String(ex.name ?? '') + ' ' + String(ex.sourceNote ?? '')) ||
+      /\[PT( Review)?\]/i.test(String(ex.name ?? '') + ' ' + String(ex.sourceNote ?? '')) ||
       /\b(quads|hamstrings|glutes|calves)\b/i.test(String(muscleOf(ex))) ||
       /\b(squat|deadlift|lunge|leg press|split squat)\b/i.test(String(ex.name ?? ''))));
 }

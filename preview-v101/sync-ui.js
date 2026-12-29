@@ -6,11 +6,13 @@ import { SyncError, syncServer } from './sync-server.js';
 import { SYNC_MARK, markSyncUsed, syncStore, syncUsed } from './sync-store.js';
 
 const AFTER_SAVE = 2000; // Several quick saves go out together.
+const WINDOWS = 'fitnesspilot.preview.v101.sync'; // Other open windows of this app hear that the sync notes changed. No records are sent.
 const OFF = { connected: false, lastSync: null, conflicts: [], missing: [] };
 
 // onSaved: records arrived and were saved. changed: the section should be drawn again.
 export function createSync({ config, onSaved, changed, message, confirm = globalThis.confirm, storage = localStorage,
-  store = syncStore(), locks = navigator.locks, fetch, after = AFTER_SAVE }) {
+  store = syncStore(), locks = navigator.locks, fetch, after = AFTER_SAVE,
+  windows = globalThis.BroadcastChannel ? new BroadcastChannel(WINDOWS) : null }) {
   const login = syncLogin({ ...config, store, fetch }), records = localRecords(storage, onSaved);
   const engine = syncEngine({ server: syncServer({ ...config, token: login.token, fetch }), store, records, locks });
   const used = () => syncUsed(storage);
@@ -32,6 +34,7 @@ export function createSync({ config, onSaved, changed, message, confirm = global
     })();
     const error = await running;
     running = null;
+    windows?.postMessage('changed');
     if (again) { again = false; void sync(); }
     return error;
   }
@@ -89,6 +92,9 @@ export function createSync({ config, onSaved, changed, message, confirm = global
     const { email, password } = event.target.elements;
     if (!info.busy) void connect(email.value.trim(), password.value);
   });
+  // Another window finished a sync or settled a conflict. Read its notes, without the network, so the same pause shows here.
+  if (windows) windows.onmessage = () => { if (!running) void refresh().catch(() => {}); }; // A running action reads them itself.
+  windows?.unref?.(); // Only in the tests: an open channel must not keep Node running.
   window.addEventListener('online', () => { void sync(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void sync(); });
   const open = () => act(async () => { if (used() && (await engine.status()).connected) await exchange(); });

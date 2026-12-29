@@ -1,13 +1,15 @@
 // Undo for hand-saved working sets. History lives in memory only; saved records keep their existing shape.
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// An ID alone is not enough: an edited backup can hold the same ID twice.
+const place = log => JSON.stringify([log.id, log.date, log.templateId, log.exerciseIndex, log.set]);
 
 // What one save changed: added sets have no earlier version, edited sets keep theirs.
 export function savedSetChanges(previous, next) {
-  const earlier = new Map(previous.logs.map(log => [log.id, log]));
+  const earlier = new Map(previous.logs.map(log => [place(log), log]));
   return next.logs
-    .filter(log => !same(earlier.get(log.id), log))
+    .filter(log => !same(earlier.get(place(log)), log))
     .sort((a, b) => a.set - b.set)
-    .map(after => ({ before: earlier.get(after.id) ?? null, after }));
+    .map(after => ({ before: earlier.get(place(after)) ?? null, after }));
 }
 
 // The latest change that still matches the saved record. After a reload there is no history,
@@ -15,14 +17,14 @@ export function savedSetChanges(previous, next) {
 export function lastSavedSet(state, history, { date, templateId }) {
   const shown = log => log.date === date && log.templateId === templateId;
   const change = history.findLast(({ after }) => shown(after) &&
-    same(state.logs.find(log => log.id === after.id), after));
+    same(state.logs.find(log => place(log) === place(after)), after));
   if (change) return change;
   const after = state.logs.findLast(shown);
   return after ? { before: null, after } : null;
 }
 
 export function undoSavedSet(state, { before, after }) {
-  const index = state.logs.findIndex(log => log.id === after.id);
+  const index = state.logs.findIndex(log => place(log) === place(after));
   if (index < 0 || !same(state.logs[index], after)) throw Error('That set has changed since. Nothing was undone.');
   const next = structuredClone(state);
   if (before) next.logs[index] = structuredClone(before);
@@ -40,8 +42,8 @@ export function untickedSets(state, { date, templateId, exerciseIndex }, ticked)
     log.exerciseIndex === exerciseIndex && !ticked[log.set - 1]);
 }
 export function removeSets(state, logs) {
-  const ids = new Set(logs.map(log => log.id));
-  return { ...structuredClone(state), logs: state.logs.filter(log => !ids.has(log.id)) };
+  const gone = new Set(logs.map(place));
+  return { ...structuredClone(state), logs: state.logs.filter(log => !gone.has(place(log))) };
 }
 export function describeRemoval(state, logs) {
   const list = logs.map(log => `set ${log.set} (${describeValues(state, log)})`).join(', ');

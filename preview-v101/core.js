@@ -3,7 +3,7 @@ import { validateExerciseSteps } from './progression-steps.js';
 import { validateSymptomLogs } from './symptom-journal.js';
 import { validateExerciseEquivalences } from './exercise-equivalence.js';
 import { validateActiveSets } from './active-sets.js';
-import { validateExerciseClearances } from './exercise-clearance.js';
+import { requiresPtReview, validateExerciseClearances } from './exercise-clearance.js';
 
 export const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -224,7 +224,7 @@ export function addWorkouts(state, workouts, makeAssignments = false, makeId = (
     existing.add(key);
     const template = { ...structuredClone(workout), id: makeId() };
     next.templates.push(template);
-    if (makeAssignments && !(template.requiresClinicalReview || template.name.includes('[PT Review]')) && !(String(workout.day) in next.assignments)) next.assignments[workout.day] = template.id;
+    if (makeAssignments && !requiresPtReview(template) && !(String(workout.day) in next.assignments)) next.assignments[workout.day] = template.id;
     added++;
   }
   return { state: next, added, skipped };

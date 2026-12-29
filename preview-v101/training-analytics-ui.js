@@ -1,3 +1,4 @@
+import { requiresPtReview } from './exercise-clearance.js';
 import { carefulState } from './sync-safety.js';
 import { weeklyTrainingAnalysis, recoveryReview } from './training-analytics.js';
 
@@ -16,7 +17,7 @@ export function trainingAnalyticsPanel(state, monday, today) {
   const reviewDay = [...report.days].reverse().find(day => {
     if (day.date > today) return false;
     const assigned = state.templates.find(t => t.id === day.templateId);
-    const flagged = t => t && (t.requiresClinicalReview || t.name.includes('[PT Review]'));
+    const flagged = t => t && requiresPtReview(t);
     return flagged(assigned) || (state.logs ?? []).some(log =>
       log.date === day.date && flagged(state.templates.find(t => t.id === log.templateId))) ||
       (state.symptomLogs ?? []).some(entry => entry.date === day.date);
