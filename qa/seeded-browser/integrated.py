@@ -894,6 +894,17 @@ def check_edit_clash(context, base, errors):
     save.click()
     assert checkin() == [79, 5], checkin()
 
+    # A box typed back to where it started follows the newer value once the other question is settled.
+    weight = page.locator("#metrics-form [name=weight]")
+    weight.fill("78")
+    field.fill("4")
+    elsewhere({"weight": 81, "recovery": 1})
+    weight.fill("79")
+    box.get_by_role("button", name="Use mine: 4").click()
+    assert weight.input_value() == "81" and box.count() == 0
+    save.click()
+    assert checkin() == [81, 4], checkin()
+
     # A set's numbers stay together, and a reload cannot hide the question.
     go(page, "train")
     if page.locator("[data-action='save-controlled']").count() == 0:

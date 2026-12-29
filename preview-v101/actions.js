@@ -233,13 +233,18 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
       if (!showClash(form)) form.querySelector('[type="submit"]').focus({ preventScroll: true });
     };
     const rows = new Set(clashes.map(setRow).filter(Boolean));
-    for (const field of begun) if (setRow(field.name) && !rows.has(setRow(field.name))) field.value = merged[field.name];
+    // A box that is not in question holds what a save should store: also when it was typed back to where it started.
+    for (const field of begun) {
+      const row = setRow(field.name);
+      if (row ? !rows.has(row) : !clashes.includes(field.name)) field.value = merged[field.name];
+    }
     drawClashes(form, [...Array.from(rows, (i) => {
       const [kg, reps, rpe] = ['kg', 'reps', 'rpe'].map((name) => form.elements[name + i]), done = form.elements['done' + i];
       const line = (read) => `${read(kg) || 'blank'} kg × ${read(reps) || 'blank'}${read(rpe) ? ` · RPE ${read(rpe)}` : ''}`;
       return { label: `Set ${Number(i) + 1}`, saved: savedValue(kg) === '' ? null : line(savedValue), mine: line((field) => field.value),
         keep() {
-          for (const field of [kg, reps, rpe]) { field.value = field.defaultValue; delete field.dataset.started; }
+          // Focus Mode has no tick, so a set kept removed must not leave last session's numbers ready to save.
+          for (const field of [kg, reps, rpe]) { field.value = done ? field.defaultValue : savedValue(field); delete field.dataset.started; }
           if (done) done.checked = done.defaultChecked;
           updateEffort(rpe);
           settled();
