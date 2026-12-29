@@ -169,6 +169,7 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
   function isChanged(field) {
     if (field.type === 'checkbox' || field.type === 'radio') return field.checked !== field.defaultChecked;
     if (field.tagName !== 'SELECT') return field.value !== field.defaultValue;
+    if (field.value === '?') return true; // Waiting to be chosen again.
     return field.selectedIndex !== Math.max(0, Array.from(field.options).findIndex((option) => option.defaultSelected));
   }
   const symptomFields = () => Array.from($('#symptom-form')?.elements ?? []).filter((field) => field.name);
