@@ -844,6 +844,16 @@ def check_symptom_entry(context, base, errors):
     assert entry()[1:] == ["", ""]
     go(page, "plan")
     assert len(asked) == 2, asked
+
+    # An exercise chosen alone is an entry too, also while it waits to be chosen again.
+    go(page, "train")
+    field("templateId").select_option(other)
+    field("exerciseIndex").select_option("2")
+    page.evaluate(change.replace("exercises[3].name = 'Another movement'", "exercises[2].name = 'Another movement too'"), [WORKOUT_KEY, "exercise", other])
+    page.locator("[data-action='focus-toggle']").first.click()
+    assert field("exerciseIndex").input_value() == "?"
+    go(page, "plan")
+    assert len(asked) == 3 and field("exerciseIndex").count() == 1, asked
     page.close()
 
 
@@ -883,6 +893,17 @@ def check_edit_clash(context, base, errors):
     assert checkin() == [79, 2], "choosing saves nothing by itself"
     save.click()
     assert checkin() == [79, 5], checkin()
+
+    # A box typed back to where it started follows the newer value once the other question is settled.
+    weight = page.locator("#metrics-form [name=weight]")
+    weight.fill("78")
+    field.fill("4")
+    elsewhere({"weight": 81, "recovery": 1})
+    weight.fill("79")
+    box.get_by_role("button", name="Use mine: 4").click()
+    assert weight.input_value() == "81" and box.count() == 0
+    save.click()
+    assert checkin() == [81, 4], checkin()
 
     # A set's numbers stay together, and a reload cannot hide the question.
     go(page, "train")
@@ -3118,6 +3139,7 @@ def check_sync_screens(context, base, errors):
     page.evaluate("window.dispatchEvent(new Event('online'))")
     page.locator("#strength-target .sync-note", has_text="disagree about a symptom entry").wait_for()
     assert page.locator("#symptom-form [name=notes]").input_value() == "synthetic, unsaved"
+    page.once("dialog", lambda dialog: dialog.accept())  # Leaving Train asks before it drops the entry.
     go(page, "tools")
     page.locator(".sync-conflicts").get_by_role("button", name="Use the other one").click()
     page.wait_for_function("() => !document.querySelector('.sync-conflicts')")
