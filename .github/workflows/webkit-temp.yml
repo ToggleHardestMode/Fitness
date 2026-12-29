@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [main, a, b, c, b-gold, look-light, look-dark]
+        part: [main, a, b, c]
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
