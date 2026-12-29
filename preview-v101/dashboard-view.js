@@ -13,8 +13,18 @@ import { lifetimeTrainingSets, setMilestoneProgress } from './training-analytics
 import { trainingAnalyticsPanel } from './training-analytics-ui.js';
 import { v102OverlapPanel, v103OverlapPanel } from './v102-overlap-ui.js';
 import { setsBarsMarkup } from './volume-bars.js';
-import { weekSummary } from './week-summary.js';
-import { latestLoggedWeek, mondayOf } from './week-window.js';
+import { weekAnswer, weekNotes, weekSummary } from './week-summary.js';
+import { latestLoggedWeek, mondayOf, recordsUpTo } from './week-window.js';
+
+function weekCard(state, monday, later, { nice, today }) {
+  const now = today(), w = weekSummary(state, monday, now), plural = (n, one, many) => n && `${n} ${n === 1 ? one : many}`;
+  const kinds = [plural(later.sets, 'saved set', 'saved sets'), plural(later.checkins, 'check-in', 'check-ins'),
+    plural(later.foods, 'Food Diary entry', 'Food Diary entries')].filter(Boolean);
+  const one = later.sets + later.checkins + later.foods === 1;
+  return `<section class="card" id="report-week"><h2>Did you do what you planned?</h2><p><strong>${esc(weekAnswer(w))}</strong></p>
+    ${weekNotes(w, monday === mondayOf(now)).map(note => `<p class="hint">${esc(note)}</p>`).join('')}
+    ${kinds.length ? `<p class="hint" id="report-later">${kinds.join(', ')} ${one ? 'is' : 'are'} dated after ${esc(nice(now))}. ${one ? 'It stays' : 'They stay'} saved, but this report does not count ${one ? 'it' : 'them'} until that day.</p>` : ''}</section>`;
+}
 
 function gildedSummary(analysis, lifetimeSets, dates, { nice, fmt }, paused) {
   const milestone = setMilestoneProgress(lifetimeSets);
@@ -50,7 +60,7 @@ function gildedSummary(analysis, lifetimeSets, dates, { nice, fmt }, paused) {
   </section>`;
 }
 
-function inWeekCards(s, analysis, fmt) {
+function inWeekCards(s, analysis, fmt, period) {
   const daysLogged = analysis.days.filter(day => day.completed > 0).length;
   return `<div class="kpis grid">
   <div class="card"><div class="kpi-label">Days with logs</div><div class="kpi-value">${daysLogged}</div>` +
@@ -58,7 +68,7 @@ function inWeekCards(s, analysis, fmt) {
   <div class="card"><div class="kpi-label">Logged sets</div><div class="kpi-value">${analysis.completed}</div>` +
     `<div class="kpi-bottom">Recorded working sets</div></div>
   <div class="card"><div class="kpi-label">Body weight</div><div class="kpi-value">${s.weight==null?'—':fmt(s.weight)} ` +
-    `<small>${s.weight==null?'':'kg'}</small></div><div class="kpi-bottom">Weekly recorded average</div></div>
+    `<small>${s.weight==null?'':'kg'}</small></div><div class="kpi-bottom">Average of recorded days, ${period}</div></div>
 </div>`;
 }
 
@@ -121,11 +131,12 @@ function workoutCard(state, nextDay, { today, nice, isPTReview }) {
     '<button type="button" class="btn ghost small-btn" data-page="plan">Open Plan →</button></div></section>';
 }
 
-export function dashboardView(state, selection, helpers, storage) {
+export function dashboardView(saved, selection, helpers, storage) {
   const { selectedWeekStart, strengthJourneyIndex, strengthViewMetric, strengthHistoryFilter, walkerDataUrl } = selection;
   const { today, fmt, nice, shellHeading } = helpers;
+  const allFood = readFoodDiaryInput(storage), { state, diary, later } = recordsUpTo(saved, allFood.diary, today());
+  const foodInput = {...allFood, diary};
   const baseStats = weeklyStats(state, selectedWeekStart || today());
-  const foodInput = readFoodDiaryInput(storage);
   const snapshot = dashboardMetricSnapshot(state, foodInput.diary, baseStats.dates[0], today());
   const s = {...baseStats, weight: snapshot.selected.weight.value,
     ...Object.fromEntries(Object.entries(snapshot.selected.manual).map(([key, entry]) => [key, entry.value]))};
@@ -186,14 +197,14 @@ export function dashboardView(state, selection, helpers, storage) {
     `<button type="button" class="btn secondary small-btn" data-action="week-latest" ${latestWeek?'':'disabled'}>` +
     'Latest logged week</button>' +
     `<button type="button" class="btn secondary small-btn" data-action="week-next">Next week →</button></div>
-  ${weeklyInsightsMarkup(snapshot, insights, fmt)}` +
-    `${workoutCard(state, nextDay, helpers)}` +
+  ${weekCard(state, s.dates[0], later, helpers)}${weeklyInsightsMarkup(snapshot, insights, fmt)}` +
+    `${workoutCard(saved, nextDay, helpers)}` +
     `${taperReview(state, s.dates[0], today())}` +
     `${backupReminderCard(storage, today)}` +
     `${strengthDashboard(state, strengthJourneyIndex, { today: today(), metric: strengthViewMetric, range: strengthHistoryFilter })}` +
     `${dashboardWalkerBanner(walkerDataUrl)}${gildedSummary(analysis, lifetimeTrainingSets(state), s.dates, helpers, Boolean(weekSummary(state, mondayOf(today()), today()).pause))}` +
     `
-  ${earlierHint}${inWeekCards(s, analysis, fmt)}
+  ${earlierHint}${inWeekCards(s, analysis, fmt, `${nice(s.dates[0])} – ${s.dates[6] > today() && s.dates[0] <= today() ? 'today' : nice(s.dates[6])}`)}
   <div class="two-panels weekly-charts"><section class="card"><div class="card-head">` +
     '<div><h2>Completed sets by day</h2><p>Working sets logged each day</p></div><span class="badge">7 DAYS</span></div>' +
     `<div class="day-bars" role="img" aria-label="Completed sets by day: ${chartLabel}">${chart}</div>` +

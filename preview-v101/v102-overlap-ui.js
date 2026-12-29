@@ -14,7 +14,7 @@ function overlapPanel(state, monday, matchesTemplate, label, summarize) {
   }).join('');
   return `<section class="card v102-overlap">
     <div class="section-label"><h2>${label} muscle overlap</h2><span>Estimated equivalents</span></div>
-    <p class="hint">${report.physicalPlanned} physical sets planned · ${report.physicalLogged} distinct sets logged for ${label} workouts this week. Off-plan ${label} sets count as logged, not planned.</p>
+    <p class="hint">${report.physicalPlanned} physical sets planned · ${report.physicalLogged} distinct sets logged for ${label} workouts this week. Off-plan ${label} sets count as logged, not planned. Planned is the full programme, not the reduced set counts you chose in Train.</p>
     <div class="v102-overlap-scroll"><table><thead><tr><th rowspan="2" scope="col">Region</th><th colspan="3" scope="colgroup">Planned</th><th colspan="3" scope="colgroup">Logged</th></tr><tr><th>Direct</th><th>Indirect</th><th>Est.</th><th>Direct</th><th>Indirect</th><th>Est.</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="hint">One completed workout set is counted only once. Indirect equivalents are approximate coaching weights (0.5 for selected assisting regions), not additional physical sets, measured growth or clearance for lower-body exercise.${report.unmapped ? ` ${report.unmapped} unmapped set(s) were excluded rather than guessed.` : ''}</p>
   </section>`;

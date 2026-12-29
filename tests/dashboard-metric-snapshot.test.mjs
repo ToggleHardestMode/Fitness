@@ -78,7 +78,8 @@ test('unavailable diary differs from empty diary and does not suppress training;
   assert.equal(empty.selected.manual.protein.value, 120);
   const html = dashboardHtml(state, {day: today, selection: {selectedWeekStart: monday}, storage: {[FOOD_KEY]: '{bad'}});
   assert.match(html, /Food Diary data could not be read/);
-  assert.match(html, /3 saved set\(s\)/);
+  assert.match(html, /2 saved set\(s\)/);
+  assert.match(html, /1 saved set, 1 check-in are dated after/); // The 31 October records are still to come on 28 October.
 });
 
 test('dates are validated and duplicate weight dates fail instead of inflating evidence', () => {

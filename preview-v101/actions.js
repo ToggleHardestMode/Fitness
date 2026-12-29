@@ -35,7 +35,7 @@ import { repeatLastSessionSet } from './quick-repeat.js';
 import { createExerciseVersion } from './template-version.js';
 import { generateOneSetCoverage } from './return-coverage.js';
 import { workoutLogbookCsv } from './workout-logbook.js';
-import { mondayOf, shiftWeek, latestLoggedWeek } from './week-window.js';
+import { mondayOf, shiftWeek, latestLoggedWeek, recordsUpTo } from './week-window.js';
 import { FOOD_KEY } from './food-diary-core.js';
 import { activeExercises, expectedSetCount, setActiveSets } from './active-sets.js';
 import { recordExerciseClearance, revokeExerciseClearance } from './exercise-clearance.js';
@@ -996,7 +996,7 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
       if (['week-prev', 'week-next', 'week-current', 'week-latest'].includes(act)) {
         if (act === 'week-current') selectedWeekStart = null;
         else if (act === 'week-latest') {
-          const recent = latestLoggedWeek(state);
+          const recent = latestLoggedWeek(recordsUpTo(state, null, today()).state);
           if (!recent) throw Error('No saved working sets found in this app yet.');
           selectedWeekStart = recent;
         } else {

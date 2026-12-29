@@ -20,6 +20,12 @@ export function shiftWeek(key, weeks) {
   date.setUTCDate(date.getUTCDate()+weeks*7);
   return date.toISOString().slice(0,10);
 }
+// Records dated after today stay saved, but nothing about "so far" counts them until their day comes.
+export function recordsUpTo(state, diary, today) {
+  const split = rows => [(rows ?? []).filter(row => row.date <= today), (rows ?? []).filter(row => row.date > today).length];
+  const [logs, sets] = split(state.logs), [metrics, checkins] = split(state.metrics), [entries, foods] = split(diary?.entries);
+  return {state:{...state, logs, metrics}, diary:diary && {...diary, entries}, later:{sets, checkins, foods}};
+}
 export function latestLoggedWeek(state) {
   const templates = new Map((state.templates || []).map(t=>[t.id,t]));
   let latest = null;

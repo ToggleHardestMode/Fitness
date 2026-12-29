@@ -62,7 +62,7 @@ test('dashboard week card shares the strict counted-day source with gold summary
     set('2026-10-20', 'upper', 0, 2, { isWarmup: true }),
     set('2026-10-21', 'holds', 0, 1),
   ]);
-  const html = dashboardHtml(data);
+  const html = dashboardHtml(data, {day: '2026-10-21'});
   assert.match(html, /<span>Days with logs<\/span><strong>2<\/strong>/);
   assert.match(html, /<div class="kpi-label">Days with logs<\/div><div class="kpi-value">2<\/div>/);
 });
