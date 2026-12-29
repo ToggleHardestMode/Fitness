@@ -836,8 +836,8 @@ def check_right_day(context, base, errors):
     page.locator("#metrics-form [type=submit]").click()
     assert [m["date"] for m in get_store(page, WORKOUT_KEY)["metrics"]] == ["2026-11-01"]
     page.locator(".hm-food a").click()
-    page.locator("#fd-date").wait_for()
-    assert page.locator("#fd-date").input_value() == "2026-11-01"
+    page.wait_for_function("() => document.querySelector('#fd-status')?.textContent.startsWith('Food Diary is saved')")  # The page has started.
+    assert page.locator("#fd-date").input_value() == "2026-11-01", page.locator("#fd-date").input_value()
 
     # A later record and a reduced set count no longer split Week from the report. See all keeps the chosen week.
     seed(["2026-11-01", "2026-11-05"])
