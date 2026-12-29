@@ -835,6 +835,20 @@ def check_reduced_and_paused(context, base, errors):
     save.click()
     assert len(get_store(page, WORKOUT_KEY)["logs"]) == 3
     assert "Next:" not in page.locator("#toast").inner_text() and field("kg0").input_value() == "10"
+
+    # Logging the symptom in Train empties the boxes at once, and leaves no unfinished set behind.
+    seed([], False)
+    page.get_by_role("button", name="Start in Focus Mode").click()
+    assert field("kg0").input_value() == "15"
+    symptom = lambda name: page.locator(f"#symptom-form [name={name}]")
+    for name, value in (("templateId", ""), ("timepoint", "before"), ("side", "none"), ("location", "none"), ("functionChange", "new_weakness")):
+        symptom(name).select_option(value)
+    symptom("severity").fill("0")
+    page.locator("#symptom-form [type=submit]").click()
+    assert len(get_store(page, WORKOUT_KEY)["symptomLogs"]) == 1
+    assert [field("kg0").input_value(), field("reps0").input_value()] == ["", ""]
+    page.reload(wait_until="domcontentloaded")
+    page.locator(".hm-food").wait_for()
     page.close()
 
 
