@@ -3,6 +3,10 @@ import { SYMPTOM_TIMEPOINTS, SYMPTOM_SIDES, SYMPTOM_LOCATIONS, FUNCTION_CHANGES,
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const options = (choices, title) => `<option value="">Choose ${title}</option>${Object.entries(choices).map(([value,label])=>`<option value="${value}">${esc(label)}</option>`).join('')}`;
 
+// Used when the form is drawn, when its workout changes and when an unfinished entry is put back.
+export const symptomExerciseOptions = template => '<option value="">Whole workout / not exercise-specific</option>' +
+  (template?.exercises ?? []).map((e, i) => `<option value="${i}">${i + 1}. ${esc(e.name)}</option>`).join('');
+
 export function symptomPanel(date, state, selectedTemplate, listed = state.templates) {
   const template = state.templates.find(t => t.id === selectedTemplate);
   const entries = (state.symptomLogs ?? []).filter(s => s.date === date);
@@ -18,11 +22,11 @@ export function symptomPanel(date, state, selectedTemplate, listed = state.templ
     <section class="card"><div class="notice warn"><strong>[PT Review] remains required for lower-body templates.</strong> This journal records observations; it never approves a movement or increases loads. New saddle numbness, bladder/bowel problems, or rapidly worsening weakness require urgent medical evaluation.</div>
     <p class="hint">Entries are attached to the selected <strong>workout date</strong>, including next-day/48-hour follow-up. Select each observation time explicitly. If an entry already exists for that scope and time, no data is overwritten.</p>
     <p class="hint"><strong>What pauses targets:</strong> an entry for a workout or exercise pauses that workout or exercise. A general entry pauses lower-body and PT-review lifts, or every lift if you answer “unsure”. <strong>Weakness or a walking change pauses every lift</strong>, whichever workout you choose. That lasts until it has been assessed or has resolved and you save a later General entry with “No change noticed” and confirm.</p>
-    <form id="symptom-form" class="stack">
+    <form id="symptom-form" class="stack" data-date="${esc(date)}">
       <div class="metrics-grid">
         <label><span class="form-label">When did you check?</span><select required class="field" name="timepoint">${options(SYMPTOM_TIMEPOINTS,'time')}</select></label>
         <label><span class="form-label">Workout (optional)</span><select class="field" name="templateId" id="symptom-template">${sessionOptions}</select></label>
-        <label><span class="form-label">Exercise (optional)</span><select class="field" name="exerciseIndex" id="symptom-exercise"><option value="">Whole workout / not exercise-specific</option>${template?template.exercises.map((e,i)=>`<option value="${i}">${i+1}. ${esc(e.name)}</option>`).join(''):''}</select></label>
+        <label><span class="form-label">Exercise (optional)</span><select class="field" name="exerciseIndex" id="symptom-exercise">${symptomExerciseOptions(template)}</select></label>
         <label><span class="form-label">Leg side</span><select required class="field" name="side">${options(SYMPTOM_SIDES,'side')}</select></label>
         <label><span class="form-label">Farthest location noticed</span><select required class="field" name="location">${options(SYMPTOM_LOCATIONS,'location')}</select></label>
         <label><span class="form-label">Severity (0–10)</span><input required class="field" name="severity" type="number" min="0" max="10" step="1" inputmode="numeric" placeholder="Enter 0 only if observed"></label>

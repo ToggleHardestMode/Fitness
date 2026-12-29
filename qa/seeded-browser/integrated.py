@@ -787,6 +787,66 @@ def check_daily(context, base, errors):
     page.close()
 
 
+def check_symptom_entry(context, base, errors):
+    """An unfinished symptom entry stays through redraws, is never dropped without asking, and keeps the exercise that was chosen."""
+    page = context.new_page()
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    asked, answer = [], {"accept": False}
+    page.on("dialog", lambda d: (asked.append(d.message), d.accept() if answer["accept"] else d.dismiss()))
+    page.clock.set_fixed_time("2026-10-30T10:00:00")
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    page.evaluate("""async key => { const c = await import('./core.js'), v = await import('./v-taper.js');
+      const s = v.addTaper(c.emptyState()).state; s.assignments = { 4: s.templates[0].id };
+      localStorage.setItem(key, JSON.stringify(s)); }""", WORKOUT_KEY)
+    page.reload(wait_until="domcontentloaded")
+    go(page, "train")
+    field = lambda name: page.locator(f"#symptom-form [name={name}]")
+    entry = lambda: [field(name).input_value() for name in ("exerciseIndex", "severity", "notes")]
+    other = get_store(page, WORKOUT_KEY)["templates"][1]["id"]
+    field("templateId").select_option(other)
+    field("exerciseIndex").select_option("3")
+    field("severity").fill("4")
+    field("notes").fill("synthetic, unsaved")
+    typed = ["3", "4", "synthetic, unsaved"]
+
+    # Redraws: another view, a saved set, and records from another window.
+    page.locator("[data-action='focus-toggle']").first.click()
+    assert entry() == typed, entry()
+    if page.locator("[data-action='save-controlled']").count() == 0:
+        page.locator("[data-action='focus-toggle']").first.click()
+    page.locator("#sets-form [name^=kg]").first.fill("15")
+    page.locator("#sets-form [name^=reps]").first.fill("10")
+    page.locator("[data-action='save-controlled']").click()
+    assert len(get_store(page, WORKOUT_KEY)["logs"]) == 1 and entry() == typed, entry()
+    change = """([key, code, id]) => { const s = JSON.parse(localStorage.getItem(key));
+      if (code === 'weight') s.metrics.push({ date: '2026-10-29', weight: 80, calories: null, protein: null, sleep: null, recovery: 4 });
+      else s.templates.find(t => t.id === id).exercises[3].name = 'Another movement';
+      localStorage.setItem(key, JSON.stringify(s)); window.dispatchEvent(new StorageEvent('storage')); }"""
+    page.evaluate(change, [WORKOUT_KEY, "weight", other])
+    assert entry() == typed and not asked, (entry(), asked)
+
+    # Leaving asks first.
+    go(page, "plan")
+    page.locator("#train-recovery button").click()
+    assert asked == ["Discard your unsaved symptom entry?"] * 2 and entry() == typed, (asked, entry())
+
+    # A replaced exercise must be chosen again; it never turns into the whole workout.
+    page.evaluate(change, [WORKOUT_KEY, "exercise", other])
+    for name, value in (("timepoint", "before"), ("side", "left"), ("location", "calf"), ("functionChange", "none")):
+        field(name).select_option(value)
+    save = page.locator("#symptom-form [type=submit]")
+    save.click()
+    assert entry() == ["?", *typed[1:]] and not get_store(page, WORKOUT_KEY).get("symptomLogs")
+    field("exerciseIndex").select_option("3")
+    save.click()
+    saved = get_store(page, WORKOUT_KEY)["symptomLogs"]
+    assert [(e["templateId"], e["exerciseIndex"], e["severity"]) for e in saved] == [(other, 3, 4)], saved
+    assert entry()[1:] == ["", ""]
+    go(page, "plan")
+    assert len(asked) == 2, asked
+    page.close()
+
+
 def check_stats_views(page, before):
     """Every view shows the same totals, is remembered after a reload and leaves the records alone."""
     records = json.loads(before)
@@ -1990,6 +2050,7 @@ def smoke(repo, chromium_binary=None, headed=False):
                     check_stats(stats, base, errors)
                     check_app_look(stats, base, errors)
                     check_daily(stats, base, errors)
+                    check_symptom_entry(stats, base, errors)
                     findings.append("Stats totals match a hand-checked V-taper week at three phone widths without changing storage.")
                     findings.append("Every Stats view shows the same totals, works by keyboard, survives a reload and leaves records alone.")
                     findings.append("All reps-left choices update only the draft. Unsure and exact half-step RPE survive save and reload.")
