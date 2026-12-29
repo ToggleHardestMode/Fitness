@@ -78,7 +78,7 @@ function dailyAverageRows(s, metrics, { nice, fmt }) {
   }).join('');
   return `${rows}<details class="volume-explanation"><summary>Which dates contribute to these averages?</summary>` +
     '<p class="hint">Only recorded dates in the displayed Monday–Sunday week count. Each measurement has its own number of days. ' +
-    'Earlier weeks are excluded. To correct an entry, open Train, choose its workout date, and save the daily check-in again.' +
+    'Earlier weeks are excluded. To correct an entry, open Daily, choose its date, and save the check-in again.' +
     `</p>${dates}</details>`;
 }
 
@@ -212,7 +212,7 @@ export function dashboardView(state, selection, helpers, storage) {
   <div class="section-label"><h2>Insights</h2><span>Only real entries</span></div>
   ${insightsMarkup(insights, fmt)}
   <div class="two-panels"><section class="card"><div class="card-head"><div><h2>Manual daily check-ins</h2>` +
-    '<p>Weekly averages · not derived from Food Diary</p></div><button class="btn ghost small-btn" data-page="train">Add →</button>' +
+    '<p>Weekly averages · not derived from Food Diary</p></div><button class="btn ghost small-btn" data-page="daily">Add →</button>' +
     `</div>${dailyAverageRows(s, state.metrics, helpers)}</section>
   <section class="card"><div class="card-head"><div><h2>Strongest sets</h2><p>Heaviest recorded weight by exercise</p></div></div>` +
     `${bestRows}</section></div><p class="footer-hint">Weight for dumbbells is recorded exactly as entered; ` +

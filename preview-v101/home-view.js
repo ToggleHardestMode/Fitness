@@ -99,19 +99,23 @@ function lifetimeCard(state, { today, fmt }) {
     ${lifts.compared ? cell(`${lifts.up} of ${lifts.compared}`, 'lifts up') : cell('–', 'lifts up · needs 2 sessions')}</span></button>`;
 }
 
-// Today's saved entries only. A blank nutrient stays unknown, so its total is a minimum.
-export function foodCard(storage, { today, fmt }) {
+// One day's saved entries only. A blank nutrient stays unknown, so its total is a minimum. Daily passes the day it shows.
+export function foodCard(storage, { today, nice, fmt }, day = null) {
+  const date = day ?? today(), isToday = date === today();
   const { diary } = readFoodDiaryInput(storage);
   let body = '<p>Your Food Diary could not be read. Nothing was changed. Open it for details.</p>';
   if (diary) {
-    const { count, nutrients } = totalsForDate(diary, today());
+    const { count, nutrients } = totalsForDate(diary, date);
     const cell = (key, label, unit) => {
       const { value, unknown } = nutrients[key];
       const text = unknown === count ? 'Unknown' : (unknown ? 'At least ' : '') + fmt(key === 'kcal' ? Math.round(value) : value) + unit;
       return `<div><strong>${text}</strong><span>${label}${unknown ? ` · ${unknown} blank` : ''}</span></div>`;
     };
-    body = count ? `<div class="hm-food-totals">${cell('kcal', 'calories', '')}${cell('protein', 'protein', ' g')}</div>` : '<p>No Food Diary entries today.</p>';
+    body = count ? `<div class="hm-food-totals">${cell('kcal', 'calories', '')}${cell('protein', 'protein', ' g')}</div>` : `<p>No Food Diary entries ${isToday ? 'today' : 'on this day'}.</p>`;
   }
+  if (day) return `<section class="card st-card hm-food"><h2>${isToday ? 'Food today' : 'Food on ' + nice(date)}</h2>${body}
+    <p class="hint">From your Food Diary. It is never copied into the check-in above.</p>
+    <div class="hm-actions"><a class="btn secondary hm-log-food" href="./food-diary.html">${isToday ? 'Log food' : 'Open Food Diary'}</a></div></section>`;
   return `<section class="card st-card hm-food"><h2>Food today</h2>${body}
     <nav class="hm-actions" aria-label="Nutrition quick links"><a class="btn hm-log-food" href="./food-diary.html">Log food</a>
     <a class="btn ghost" href="./nutrition.html">Nutrition</a><a class="btn ghost" href="./nutrition-cheatsheet.html">Cheatsheet</a></nav></section>`;

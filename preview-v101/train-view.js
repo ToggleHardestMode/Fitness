@@ -245,22 +245,13 @@ function workoutSummary(state, { workout, activeDate, selected, focusMode, undoL
     </section>`;
 }
 
-function metricsForm(metrics) {
-  const fields = [
-    ['weight', 'Body weight (kg)', '0.1'],
-    ['waist', 'Waist (cm)', '0.1'],
-    ['calories', 'Calories (kcal)', '1'],
-    ['protein', 'Protein (g)', '1'],
-    ['sleep', 'Sleep (hours)', '0.1'],
-    ['recovery', 'Recovery (1–5)', '1'],
-  ];
-  const inputs = fields.map(([key, label, step]) =>
-    `<label><span class="form-label">${label}</span><input class="field" type="number" inputmode="decimal" step="${step}" ` +
-    `name="${key}" value="${esc(metrics[key] ?? '')}" placeholder="Not recorded"></label>`).join('');
-  return `<section class="card"><form id="metrics-form"><div class="metrics-grid">${inputs}</div>` +
-    '<div class="form-actions"><button class="btn secondary" type="submit">Save daily check-in</button></div>' +
-    '<p class="hint metrics-hint">Only enter values you measured. Blank fields are not guessed. ' +
-    'Measure your waist at the same spot and time of day.</p></form></section>';
+// Targets read recovery on the workout date, so Train still shows it and says where to add it.
+function recoveryLine(metrics, activeDate, nice) {
+  return `<section class="card st-card" id="train-recovery"><h2>Recovery on ${nice(activeDate)}</h2>
+    <p><strong>${metrics.recovery == null ? 'Not recorded' : esc(metrics.recovery) + ' of 5'}</strong></p>
+    <p class="hint">A heavier weight is only suggested when recovery is 4 or 5 on the workout date.</p>
+    <button type="button" class="btn secondary" data-action="open-checkin" data-field="recovery" data-date="${esc(activeDate)}">` +
+    'Open this day in Daily</button></section>';
 }
 
 export function trainView(state, selection, helpers) {
@@ -285,6 +276,5 @@ export function trainView(state, selection, helpers) {
     ${workout ? '<p class="hint">Saved working sets only. No clinical clearance is implied.</p>' : ''}
     ${workout ? strengthWorkoutDay(state, { templateId: selected, date: activeDate }) : ''}
     ${completedCsvPanel(pendingCompletedCsv, selected, fmt)}
-    <div class="section-label"><h2>Daily check-in</h2><span>${nice(activeDate)}</span></div>
-    ${metricsForm(metrics)}${symptomPanel(activeDate, state, selected, listed)}`;
+    ${recoveryLine(metrics, activeDate, nice)}${symptomPanel(activeDate, state, selected, listed)}`;
 }

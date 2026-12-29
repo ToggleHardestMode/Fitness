@@ -120,6 +120,7 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
   let duck = null, duckChoice = readDuck(localStorage), roam = null, ducks = readRoam(localStorage), emotions = readEmotions(localStorage);
   let strengthJourneyIndex = 0;
   let statsTab = 'week', statsSort = 'az', statsViews = readViews(localStorage), statsMuscle = null, statsLift = null, weekLift = null; // UI-only.
+  let dailyDate = null; // UI-only; null always means today.
   let selectedWeekStart = null; // UI-only; null always follows the current week.
   let strengthViewMetric = 'load',
     strengthHistoryFilter = 'all';
@@ -304,6 +305,7 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
     const feature = findFeature(id);
     if (!feature) throw Error('Feature not found.');
     if (feature.page === 'train') showToday();
+    if (feature.page === 'daily') dailyDate = null;
     if (feature.page === 'stats') selectedWeekStart = null;
     if (feature.tab) statsTab = feature.tab;
     goto(feature.page);
@@ -437,7 +439,27 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
     note.scrollIntoView({ block: 'center' });
   }
   function mayLeaveSet() {
-    return !setFormEdited() || confirm('Discard your unsaved set changes?');
+    return (!setFormEdited() || confirm('Discard your unsaved set changes?')) &&
+      (!checkinEdited() || confirm('Discard your unsaved check-in?'));
+  }
+  function checkinEdited() {
+    return Array.from($('#metrics-form')?.elements ?? []).some((field) => field.name && field.value !== field.defaultValue);
+  }
+  // Daily has its own date. It never changes the workout date in Train.
+  function showDay(date) {
+    dateFromKey(date);
+    if (date > today()) throw Error('Choose today or an earlier day.');
+    if (!mayLeaveSet()) return false;
+    dailyDate = date === today() ? null : date;
+    goto('daily');
+    return true;
+  }
+  // The app can stay open past midnight. "Today" moves on, but a check-in being typed keeps its day.
+  function refreshDaily() {
+    const form = page === 'daily' && $('#metrics-form');
+    if (!form || form.dataset.drawn === today() || checkinEdited()) return;
+    if (form.dataset.date === form.dataset.drawn) dailyDate = null;
+    render();
   }
   // A double tap must not save the untouched set that just replaced the saved one.
   function isRepeatTap() {
@@ -487,6 +509,7 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
     }
     if (page === 'stats') return { selectedWeekStart, statsTab, statsSort, statsViews, statsMuscle, statsLift, weekLift };
     if (page === 'train') return trainOptions();
+    if (page === 'daily') return { dailyDate };
     if (page === 'finish') return { finishId, finishDate, duck: duckChoice };
     if (page === 'plan') {
       return { pendingWorkouts, pendingReturnStage, pendingV103, customizing,
@@ -629,6 +652,7 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
   }
 
   function handleClick(event) {
+    if (event.target.closest('a[href]') && checkinEdited() && !mayLeaveSet()) return event.preventDefault();
     const button = event.target.closest(
       '[data-page],[data-exercise],[data-action],[data-rest],[data-focus-set],[data-template-edit]'
     );
@@ -638,6 +662,7 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
     if (button.dataset.page) {
       if (button.dataset.page === page) return;
       if (!mayLeaveSet()) return;
+      if (button.dataset.page === 'daily') dailyDate = null;
       goto(button.dataset.page);
       return;
     }
@@ -744,11 +769,14 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
         return;
       }
       if (act === 'open-checkin') {
-        showToday();
-        goto('train');
+        if (!showDay(button.dataset.date ?? today())) return;
         const field = $(`#metrics-form [name="${button.dataset.field}"]`);
         field?.scrollIntoView({ block: 'center' });
         field?.focus({ preventScroll: true });
+        return;
+      }
+      if (act === 'open-day') {
+        showDay(button.dataset.value);
         return;
       }
       if (act === 'open-stats') {
@@ -1510,6 +1538,13 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
       render();
       return;
     }
+    if (target.id === 'daily-date') {
+      if (target.value === $('#metrics-form').dataset.date) return;
+      let shown = false;
+      tryAction(() => { shown = showDay(target.value); });
+      if (!shown) target.value = $('#metrics-form').dataset.date;
+      return;
+    }
     if (target.id === 'active-date') {
       if (!mayLeaveSet()) {
         target.value = activeDate;
@@ -1811,7 +1846,8 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
         const data = Object.fromEntries(
           ['weight', 'waist', 'calories', 'protein', 'sleep', 'recovery'].map((k) => [k, form.elements[k].value])
         );
-        commit(saveMetrics(state, activeDate, data), 'Daily check-in saved.');
+        commit(saveMetrics(state, form.dataset.date, data), 'Daily check-in saved.');
+        if (dailyDate === today()) dailyDate = null;
       }
       if (form.id === 'reminder-form') {
         const time = form.elements.time.value;
@@ -1831,6 +1867,7 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
   document.addEventListener('click', handleClick);
   wireCharts(document);
   document.addEventListener('input', ({ target }) => {
+    if (target.form?.id === 'metrics-form') dailyDate = target.form.dataset.date; // Kept if the page redraws after midnight.
     if (target.matches('#sets-form input[name^="rpe"]')) updateEffort(target);
     if (target.matches('#sets-form input[name^="kg"], #sets-form input[name^="reps"]')) updateSaveLabel();
   });
@@ -1860,6 +1897,8 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
       return storageError;
     },
     syncStored,
+    refreshDaily,
+    redrawKeepingTyping: () => renderKeepingTyping(true),
     viewOptions,
     restoreDraft,
     inspectWalkerDisplay,

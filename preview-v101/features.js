@@ -6,8 +6,10 @@ export const FEATURES = [
     { label: 'Cheatsheet', href: './nutrition-cheatsheet.html' }] },
   { group: 'Train', items: [
     { id: 'workout', label: 'Log today’s workout', page: 'train' },
-    { id: 'checkin', label: 'Weight, sleep, recovery', page: 'train', target: '#metrics-form' },
     { id: 'symptoms', label: 'Symptom checks', page: 'train', target: '#symptom-form' }] },
+  { group: 'Daily', items: [
+    { id: 'checkin', label: 'Weight, sleep, recovery', page: 'daily', target: '#metrics-form' },
+    { id: 'days', label: 'Last 7 days', page: 'daily', target: '#daily-week' }] },
   { group: 'Stats', items: [
     { id: 'week', label: 'This week', page: 'stats', tab: 'week' },
     { id: 'muscles', label: 'Sets per muscle', page: 'stats', tab: 'muscles' },

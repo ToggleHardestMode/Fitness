@@ -90,7 +90,7 @@ export function renderJourney(metrics, anchor, targets, mode) {
   const calories = compare.calories.count ? `${fmt(compare.calories.value)} kcal / ${compare.calories.count} recorded day(s)` : 'Not recorded';
   const protein = compare.protein.count ? `${fmt(compare.protein.value)} g / ${compare.protein.count} recorded day(s)` : 'Not recorded';
   const changes = weight.change === null ? 'Insufficient readings to compare two weeks' : `${weight.change > 0 ? '+' : ''}${fmt(weight.change)} kg compared with previous 7 days`;
-  const missing = !compare.calories.count && !compare.protein.count ? '<section class="nj-panel"><h2>No recorded nutrition check-ins this week</h2><p class="hint">A target file contains reference numbers only. To record calories and protein, use Train → Daily check-in.</p></section>' : '';
+  const missing = !compare.calories.count && !compare.protein.count ? '<section class="nj-panel"><h2>No recorded nutrition check-ins this week</h2><p class="hint">A target file contains reference numbers only. To record calories and protein, use the Daily tab.</p></section>' : '';
   return `${referenceCardMarkup(targets, mode)}${missing}<div class="nj-grid"><section class="nj-panel"><h2>Nutrition this week</h2>
     <p class="hint">${safe(compare.dates[0])}–${safe(compare.dates[6])} · Recorded days only · ${targets ? `${mode === 'cycle' ? 'Weekday/weekend' : 'Flat daily'} reference` : 'No reference file selected'}</p>
     <div class="nj-stats"><div><small>Calories · recorded average</small><strong>${calories}</strong></div><div><small>Protein · recorded average</small><strong>${protein}</strong></div></div>

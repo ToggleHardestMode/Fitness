@@ -2720,7 +2720,23 @@ html:has(#sets-form) {
 .st-chart circle { fill: var(--look-mark, #e6c587); }
 .st-chart text { fill: var(--text); font-size: 12px; text-anchor: middle; }
 .st-chart .st-axis { fill: var(--muted); font-size: 11px; }
-@media(max-width:360px) { .bottom-tabs .tab { flex: 1; min-width: 0; padding-inline: 2px; } }
+@media(max-width:480px) { .bottom-tabs { padding-inline: 4px; } .bottom-tabs .tab { flex: 1; min-width: 0; padding-inline: 2px; } }
+/* Daily: one day's check-in and the last seven days. */
+.dl-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.dl-head > div { flex: 1; min-width: 0; }
+.dl-head h1 { margin: 0; font-size: 24px; }
+.dl-head span { font-size: 13px; color: var(--muted); }
+.dl-head .btn { min-height: 44px; padding-inline: 12px; }
+.dl-head .field { width: 142px; min-width: 0; min-height: 44px; padding: 8px; font-size: 16px; }
+@media(max-width:360px) { #metrics-form .field { padding-inline: 8px; } #metrics-form .field::placeholder { font-size: 14px; } }
+.dl-days { list-style: none; margin: 10px 0 0; padding: 0; }
+.dl-days li + li { border-top: 1px solid var(--line); }
+.dl-day { display: block; width: 100%; min-height: 48px; padding: 10px 8px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.dl-day[aria-pressed="true"] { background: var(--panel2); }
+.dl-day:focus-visible { outline: 3px solid var(--look-mark, #e6c587); outline-offset: 2px; }
+.dl-day strong { display: block; font-size: 14px; }
+.dl-values { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 3px; font-size: 13px; color: var(--muted); }
+.dl-values b { color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; }
 .st-report { width: 100%; margin-top: 16px; }
 .codex-board + .notice { margin-top: 12px; }
 .st-card > p + .btn { margin-top: 12px; }
