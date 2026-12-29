@@ -138,6 +138,14 @@ test('Week hides the next milestone during a pause, also when an earlier week is
   }
 });
 
+test('Week is also paused by an older symptom of a timed hold', () => {
+  const state = { ...build(exercise('Pallof hold', { repUnit: 'seconds_per_side' })), logs: [row(0, 1, '2026-12-14'), row(0, 2, '2026-12-14')] };
+  const week = () => weekTab(state, { selectedWeekStart: '', statsViews: {} }, helpers);
+  assert.match(week(), /23 sets until 25/);
+  state.symptomLogs = [symptom({ date: '2026-12-16', templateId: 't', exerciseIndex: 0, severity: 3, location: 'thigh' })];
+  assert.doesNotMatch(week(), /until 25| to go/);
+});
+
 test('a disagreement between devices pauses the same way', () => {
   const state = build(exercise('Row')), ok = symptom(), clash = { kind: 'symptom', local: ok, server: weak };
   try {

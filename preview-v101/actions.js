@@ -268,11 +268,14 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
     const fresh = $('#sets-form');
     if (!draft || !fresh) return;
     // Preserve only input state. Recomputed targets and advice must remain current.
+    // Numbers of a set nobody touched are not input: they follow the records, so a new pause empties them and its end fills them.
+    const touched = new Set(Array.from(draft.elements).filter((field) => isChanged(field) || field.dataset.started !== undefined)
+      .map((field) => /^(?:kg|reps|rpe|rir|done)(\d+)$/.exec(field.name)?.[1]));
     for (const field of draft.querySelectorAll('input,select')) {
       const next = field.type === 'radio'
         ? fresh.querySelector(`input[name="${field.name}"][value="${field.value}"]`)
         : fresh.elements[field.name];
-      if (!next) continue;
+      if (!next || (setRow(field.name) && !touched.has(setRow(field.name)))) continue;
       if (field.type === 'checkbox' || field.type === 'radio') next.checked = field.checked;
       else next.value = field.value;
       if (field.dataset.started !== undefined) next.dataset.started = field.dataset.started;

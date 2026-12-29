@@ -72,8 +72,8 @@ export function weekSummary(state, monday, today) {
       }
       least = Math.min(least, fewest);
       if (!left) return;
-      const {status} = nextExercise(state, {templateId:template.id, exerciseIndex, date:today});
-      if (status === 'symptom-review') paused = true;
+      const {status, symptomPause} = nextExercise(state, {templateId:template.id, exerciseIndex, date:today});
+      if (symptomPause && status !== 'pt-review') paused = true;
       if (status === 'pt-review' || (status === 'sync-wait' && requiresPtReview(template, exercise))) w.review += left;
       else { w.open += left; leastOpen = Math.min(leastOpen, fewest); }
     });
