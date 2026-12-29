@@ -1,6 +1,6 @@
 import {activeSetKey} from "./active-sets.js";
 import {getExerciseJourney} from "./strength-journey.js";
-import {nextExercise, syncNote} from "./sync-safety.js";
+import {isPaused, nextExercise, syncNote} from "./sync-safety.js";
 import {renderStrengthJourney} from "./strength-journey-visual.js";
 
 const esc = value => String(value ?? "").replace(/[&<>"']/g,
@@ -86,23 +86,23 @@ export function strengthWorkoutDay(state, {templateId, date}) {
     const target = safeTarget
       ? plan.targets.map(set => 'Set ' + set.set + ': ' + fmt(set.kg) + ' kg × ' +
           set.reps + ' reps').join(' · ')
-      : plan.status === 'timed' ? 'Record actual seconds per side'
+      : plan.status === 'timed' && !isPaused(plan) ? 'Record actual seconds per side'
       : plan.status === 'sync-wait' ? 'No target until this device has synced'
-      : plan.status === 'pt-review' || plan.status === 'symptom-review'
+      : isPaused(plan)
         ? 'On hold — review first'
         : plan.status === 'hold' ? 'Repeat or adjust manually; no increase'
         : 'Choose a trial load manually';
     const outcome = plan.status === 'load' ? 'Possible weight increase' :
       plan.status === 'rep' ? 'Possible rep increase' :
       plan.status === 'pt-review' ? 'PT review required' :
-      plan.status === 'symptom-review' ? 'Symptom review required' :
+      plan.symptomPause ? 'Symptom review required' :
       plan.status === 'sync-wait' ? 'Targets are paused' :
       plan.status === 'hold' ? 'Hold / repeat' :
       plan.status === 'timed' ? 'Timed exercise' : 'No comparable history';
     return '<tr><th scope="row">' + esc(exercise.name) +
       '</th><td><strong>' + esc(outcome) + '</strong><small>' +
       esc(target) + '</small></td><td><details><summary>Why?</summary><p>' +
-      esc(plan.reason) + '</p></details></td></tr>';
+      esc(plan.symptomPause ?? plan.reason) + '</p></details></td></tr>';
   }).join('');
   return '<details class="card fp-workout-next" aria-label="Full workout next-session guide">' +
     '<summary><strong>Next-session guide · all exercises</strong><span>' +

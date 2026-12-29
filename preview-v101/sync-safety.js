@@ -1,6 +1,7 @@
 // Safety rules for next-set targets while two devices sync. The target, symptom and [PT Review] rules themselves do not
 // change: they get a more careful copy of the records, which is never saved, or their answer is held back.
 // Decision: docs/decisions/2026-12-26-optional-two-way-sync.md. With sync off, nothing here has any effect.
+import { activeExercises } from './active-sets.js';
 import { esc } from './html.js';
 import { isConcern, recommendNextExercise } from './strength-journey.js';
 
@@ -45,6 +46,13 @@ export function nextExercise(state, selection) {
   const { reference, ...rest } = plan; // A starting weight from linked history is held back too.
   return { ...rest, status: 'sync-wait', targets: [], reason };
 }
+
+// Paused in Train: symptoms, or [PT Review] without a clearance. Recording a set that was done stays possible.
+export const isPaused = plan => Boolean(plan.symptomPause) || plan.status === 'symptom-review' || plan.status === 'pt-review';
+
+// What Focus Mode may offer: the active sets, and none for a paused exercise. Positions stay the same.
+export const offeredExercises = (state, template, date) => activeExercises(state, template).map((exercise, exerciseIndex) =>
+  isPaused(nextExercise(state, { templateId: template.id, exerciseIndex, date })) ? { ...exercise, sets: 0 } : exercise);
 
 // Shown beside targets: what this device may not know yet.
 export function syncNotes(now = new Date()) {

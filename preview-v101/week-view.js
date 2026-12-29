@@ -36,5 +36,6 @@ export function weekTab(state, options, {nice, today}) {
   ${designPicker({look, week:layout})}
   <section class="card wk-card">${weekLayout(layout, w, now, notes.map(note => `<p class="wk-note">${note}</p>`).join(''))}</section>
   ${musclesCard(rows, w, week.excludedPlan)}
-  ${weekDetails(state, {asOf:w.closed ? w.dates[6] : now, past:w.closed, chosen:options.weekLift, nice})}</div>`;
+  ${weekDetails(state, {asOf:w.closed ? w.dates[6] : now, past:w.closed, chosen:options.weekLift, nice,
+    paused:Boolean((monday === current ? w : weekSummary(state, current, now)).pause)})}</div>`;
 }

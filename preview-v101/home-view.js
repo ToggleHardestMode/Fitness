@@ -6,6 +6,7 @@ import { readFoodDiaryInput } from './food-diary-chart.js';
 import { totalsForDate } from './food-diary-core.js';
 import { esc } from './html.js';
 import { STATUS, bodyTrend, changeText, lifetimeLifts, longDate, muscleWeek } from './muscle-stats.js';
+import { nextExercise } from './sync-safety.js';
 import { movesFor } from './taper-review.js';
 import { lifetimeTotals } from './training-analytics.js';
 import { musclesOf, priorities, taperLabel } from './v-taper.js';
@@ -19,17 +20,25 @@ export function nextWorkout(state, date) {
   return null;
 }
 
+const savedActive = (state, template, index, date) => new Set(state.logs.filter(l => l.date === date && l.templateId === template.id &&
+  l.exerciseIndex === index && !l.isWarmup && l.kind !== 'warmup' && Number.isInteger(l.set) && l.set >= 1 &&
+  l.set <= expectedSetCount(state, template.id, index)).map(l => l.set)).size;
+
 // Counts only sets still expected, so extra sets in one exercise never hide a skipped exercise.
 export function workoutProgress(state, template, date) {
   let expected = 0, done = 0;
   template.exercises.forEach((_, index) => {
-    const count = expectedSetCount(state, template.id, index);
-    const saved = new Set(state.logs.filter(l => l.date === date && l.templateId === template.id && l.exerciseIndex === index &&
-      !l.isWarmup && l.kind !== 'warmup' && Number.isInteger(l.set) && l.set >= 1 && l.set <= count).map(l => l.set));
-    expected += count;
-    done += saved.size;
+    expected += expectedSetCount(state, template.id, index);
+    done += savedActive(state, template, index, date);
   });
   return {expected, done};
+}
+
+// Lifts with sets left, and how many of them a symptom entry pauses. [PT Review] alone keeps its own warning.
+export function pausedLifts(state, template, date) {
+  const left = template.exercises.map((_, index) => index).filter(index => savedActive(state, template, index, date) < expectedSetCount(state, template.id, index));
+  return {left:left.length, paused:left.filter(exerciseIndex =>
+    nextExercise(state, {templateId:template.id, exerciseIndex, date}).symptomPause).length};
 }
 
 function workoutCard(state, next, { today, nice, isPTReview }) {
@@ -46,11 +55,13 @@ function workoutCard(state, next, { today, nice, isPTReview }) {
   if (!isToday) return open + `<p class="hint">No workout scheduled today · Next: ${DAY_NAMES[weekdayOf(date)]} ${nice(date)}</p>
     <h2>${esc(t.name)}</h2><p>${size}</p>${caution}
     <div class="hm-actions">${choose.replace('another workout', 'a workout for today')}${button(false, 'ghost', 'Open next workout')}</div></section>`;
-  const finished = p.done === p.expected;
-  return open + `<p class="hint">Today</p><h2>${esc(t.name)}</h2><p>${finished ? 'Finished · ' : ''}${p.done ? `${p.done} of ${p.expected} sets saved` : size}</p>${caution}
+  const finished = p.done === p.expected, {left, paused} = pausedLifts(state, t, date), hold = paused > 0 && paused === left;
+  const pause = !paused ? '' : `<p class="notice warn">${hold ? `Every lift${p.done ? ' left' : ''} today is paused because of a symptom you logged. Open the workout to see why, or to record sets you already did.` :
+    `${paused} of ${left} lifts${p.done ? ' left' : ''} ${paused === 1 ? 'is' : 'are'} paused because of a symptom you logged. Train shows which.`}</p>`;
+  return open + `<p class="hint">Today</p><h2>${esc(t.name)}</h2><p>${finished ? 'Finished · ' : ''}${p.done ? `${p.done} of ${p.expected} sets saved` : size}</p>${caution}${pause}
     ${finished ? `<button type="button" class="btn hm-start" data-action="open-finish" data-workout-id="${esc(t.id)}" data-workout-date="${esc(date)}">See results</button>` : ''}
-    ${button(true, finished ? 'ghost' : 'hm-start', finished ? 'Open in Focus Mode' : p.done ? 'Continue in Focus Mode' : 'Start in Focus Mode')}
-    <div class="hm-actions">${button(false, 'ghost', 'Standard logging')}${choose}</div></section>`;
+    ${hold ? button(false, 'hm-start', 'Open workout') : button(true, finished ? 'ghost' : 'hm-start', finished ? 'Open in Focus Mode' : p.done ? 'Continue in Focus Mode' : 'Start in Focus Mode')}
+    <div class="hm-actions">${hold ? '' : button(false, 'ghost', 'Standard logging')}${choose}</div></section>`;
 }
 
 const statsLink = (tab, label) => `<button type="button" class="btn ghost" data-action="open-stats" data-value="${tab}">${label}</button>`;
@@ -66,7 +77,7 @@ function muscleCard(state, next, { today }) {
     const p = workoutProgress(state, next.template, next.date);
     const trained = new Set((movesFor(next.template) || []).filter(Boolean).flatMap(musclesOf));
     const hit = gaps.filter(r => trained.has(r));
-    if (p.done < p.expected && hit.length) help = `<p class="hint">Today’s workout trains ${hit.length === gaps.length ?
+    if (p.done < p.expected && hit.length && !pausedLifts(state, next.template, next.date).paused) help = `<p class="hint">Today’s workout trains ${hit.length === gaps.length ?
       'all of these' : hit.length + ' of these ' + gaps.length + ': ' + hit.join(', ')}.</p>`;
   }
   const focus = priorities.map(region => rows.find(r => r.region === region));

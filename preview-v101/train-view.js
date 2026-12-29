@@ -4,12 +4,12 @@ import { DAY_NAMES } from './core.js';
 import { clearancePanel } from './exercise-clearance-ui.js';
 import { equivalencePanel } from './exercise-equivalence-ui.js';
 import { effortHint, effortQuickLabel } from './floating-rest.js';
-import { controlledSaveLabel, EFFORT_CHOICES, effortSummary, QUICK_RPE } from './focus-quick-entry.js';
+import { controlledSaveLabel, EFFORT_CHOICES, effortSummary, QUICK_RPE, recordSaveLabel } from './focus-quick-entry.js';
 import { workoutProgress } from './home-view.js';
 import { esc } from './html.js';
 import { countLabel, weightLabel } from './set-units.js';
 import { repeatLastSessionSet } from './quick-repeat.js';
-import { nextExercise } from './sync-safety.js';
+import { isPaused, nextExercise } from './sync-safety.js';
 import { strengthNextSession, strengthWorkoutDay } from './strength-journey-ui.js';
 import { symptomPanel } from './symptom-ui.js';
 
@@ -78,6 +78,8 @@ function setFieldsMarkup(ex, current, previous, focusMode, focusSet, plan, activ
   return visibleSetIndices.map(i => {
     const old = current.find(l => l.set === i + 1);
     const prior = previous.find(l => l.set === i + 1);
+    // Earlier numbers in the boxes of a paused lift would read as advice. They stay as text only.
+    const start = old ?? (isPaused(plan) ? null : prior);
     const target = ex.setTargets?.[i] ?? { min: ex.min, max: ex.max };
     const unit = countLabel(ex), weight = weightLabel(ex);
     const goal = plan.targets.find(row => row.set === i + 1);
@@ -92,18 +94,18 @@ function setFieldsMarkup(ex, current, previous, focusMode, focusSet, plan, activ
     return `<div class="log-grid set-row ${focusMode ? 'v152-focused-row' : ''}">` +
       `<strong class="tiny set-target-label">${i + 1}<small>${target.min}–${target.max}</small></strong>` +
       `<input class="field" inputmode="decimal" type="number" min="0" max="500" step="0.01" name="kg${i}" ` +
-      `data-saved="${esc(old?.kg ?? '')}" aria-label="Set ${i + 1} ${weight}" value="${esc(old?.kg ?? prior?.kg ?? '')}">` +
+      `data-saved="${esc(old?.kg ?? '')}" aria-label="Set ${i + 1} ${weight}" value="${esc(start?.kg ?? '')}">` +
       `<input class="field" inputmode="numeric" type="number" min="1" max="100" step="1" name="reps${i}" ` +
-      `data-saved="${esc(old?.reps ?? '')}" aria-label="Set ${i + 1} ${unit}" value="${esc(old?.reps ?? prior?.reps ?? '')}">` +
+      `data-saved="${esc(old?.reps ?? '')}" aria-label="Set ${i + 1} ${unit}" value="${esc(start?.reps ?? '')}">` +
       `${completion}</div>` +
       (context ? `<p class="set-reference">${context}</p>` : '') +
       effortControls(i, old?.rpe, ex.repUnit === 'seconds_per_side', focusMode);
   }).join('');
 }
 
-function focusControls(state, selection, ex, current, previous) {
+function focusControls(state, selection, ex, current, previous, paused) {
   const { activeDate, selected, chosenExercise, focusSet } = selection;
-  const repeat = repeatLastSessionSet(state, { date: activeDate, templateId: selected, exerciseIndex: chosenExercise, set: focusSet + 1 });
+  const repeat = paused ? null : repeatLastSessionSet(state, { date: activeDate, templateId: selected, exerciseIndex: chosenExercise, set: focusSet + 1 });
   const repeatButton = repeat
     ? '<div class="v156-repeat"><button class="btn secondary small-btn" type="button" data-action="focus-repeat">' +
       `↻ Copy saved set ${repeat.sourceSet}</button><span class="hint">${esc(repeat.kg)} kg × ${esc(repeat.reps)} reps. ` +
@@ -122,7 +124,7 @@ function focusControls(state, selection, ex, current, previous) {
   const history = selectedOld
     ? 'Saved today — values below are editable.'
     : selectedPrior
-      ? `Previous: ${esc(selectedPrior.kg)} ${weightLabel(ex)} × ${esc(selectedPrior.reps)} ${unit} (${esc(selectedPrior.date)}). Review before saving.`
+      ? `Previous: ${esc(selectedPrior.kg)} ${weightLabel(ex)} × ${esc(selectedPrior.reps)} ${unit} (${esc(selectedPrior.date)}). ${paused ? 'For reference only.' : 'Review before saving.'}`
       : '';
   const intro = `<div class="v152-focus-header"><strong>${focusSet < active ? `Set ${focusSet + 1} of ${active}` : `Extra set · ${focusSet + 1} of ${ex.sets} planned`}</strong>` +
     `<span>${selectedOld ? 'Editing a saved set' : 'Not logged yet'}</span></div>` +
@@ -134,9 +136,9 @@ function focusControls(state, selection, ex, current, previous) {
     `${focusSet === ex.sets - 1 ? 'disabled' : ''}>${focusSet + 1 >= active && focusSet + 1 < ex.sets ? 'Extra set' : 'Next set'} →</button></div>` +
     '<p class="hint">Only the displayed set will be saved. Change the values to match what you actually completed; ' +
     'no weights are increased automatically.</p>';
-  const shown = selectedOld ?? selectedPrior;
-  const saveLabel = controlledSaveLabel(shown?.kg, shown?.reps, ex.repUnit === 'seconds_per_side');
-  return { repeatButton, quickControls, intro, navigation, selectedOld, saveLabel };
+  const record = paused && !selectedOld, shown = selectedOld ?? (paused ? null : selectedPrior);
+  const saveLabel = (record ? recordSaveLabel : controlledSaveLabel)(shown?.kg, shown?.reps, ex.repUnit === 'seconds_per_side');
+  return { record, repeatButton, quickControls, intro, navigation, selectedOld, saveLabel };
 }
 
 function logForm(ex, current, fields, focus) {
@@ -168,7 +170,7 @@ function logForm(ex, current, fields, focus) {
     '<label><span class="form-label">Session note (optional)</span>' +
     '<input class="field" name="notes" maxlength="250" placeholder="How did this movement feel?" ' +
     `value="${esc(current[0]?.notes ?? '')}"></label></details><div class="form-actions">` +
-    (focus ? '<button class="btn" type="button" data-action="save-controlled">' +
+    (focus ? '<button class="btn" type="button" data-action="save-controlled"' + (focus.record ? ' data-record="true"' : '') + '>' +
       `${esc(focus.saveLabel)}</button>` : '') +
     `<button class="btn${focus ? ' secondary' : ''}" type="submit">${focus ? 'Save this set' : 'Save checked sets'}</button>` +
     `<button class="btn secondary" data-rest="${ex.rest}" type="button">Rest ${ex.rest}s · floating timer</button></div>` +
@@ -193,7 +195,7 @@ function exerciseMarkup(state, selection, { rangeSummary, isPTReview, today, nic
   const choice = { date: activeDate, ...exerciseSelection };
   const plan = nextExercise(state, choice);
   const fields = setFieldsMarkup(ex, current, previous, focusMode, focusSet, plan, expectedSetCount(state, selected, chosenExercise));
-  const focus = focusMode ? focusControls(state, selection, ex, current, previous) : null;
+  const focus = focusMode ? focusControls(state, selection, ex, current, previous, isPaused(plan)) : null;
   const exList = workout.exercises.map((e, i) => {
     const count = expectedSetCount(state, selected, i), active = activeSetsLabel(state, selected, i);
     const done = state.logs.filter(l => l.date === activeDate && l.templateId === selected && l.exerciseIndex === i && l.set <= count).length;
@@ -213,6 +215,8 @@ function exerciseMarkup(state, selection, { rangeSummary, isPTReview, today, nic
   const displayUnit = ex.repUnit === 'seconds_per_side' ? 'seconds/side' : 'reps';
   const caution = ['pt-review', 'symptom-review', 'hold', 'sync-wait'].includes(plan.status)
     ? `<p class="notice warn">${esc(plan.reason)}</p>` : '';
+  // A timed or [PT Review] lift has its own reason, so a symptom pause is named separately.
+  const symptoms = plan.symptomPause && plan.symptomPause !== plan.reason ? `<p class="notice warn">${esc(plan.symptomPause)}</p>` : '';
   const active = activeSetsLabel(state, selected, chosenExercise);
   const last = lastSessionNote(previous, ex.name);
   return '<div class="exercise-layout"><div class="stack codex-exercises" aria-label="Choose exercise">' +
@@ -221,7 +225,7 @@ function exerciseMarkup(state, selection, { rangeSummary, isPTReview, today, nic
     `</div><span class="badge">${esc(ex.muscle).toUpperCase()}</span></div>
     ${review}
     ${clearancePanel(state, { ...choice, today: today() })}
-    ${caution}
+    ${caution}${symptoms}
     ${active ? `<p class="notice">${esc(active)}</p>` : ''}
     ${workout.equipmentNote ? `<p class="train-equipment">${esc(workout.equipmentNote)}</p>` : ''}
     ${ex.sourceNote ? `<p class="train-cue">${esc(ex.sourceNote)}</p>` : ''}

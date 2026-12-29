@@ -28,7 +28,7 @@ import { WALKER_KEY, validateWalkerFile, validateWalkerDataUrl } from './dashboa
 import { applyWalkerFile, checkWalkerImage, readWalkerDataUrl } from './dashboard-walker-apply.js';
 import { createWalkerStill } from './walker-still.js';
 import { setExerciseStep } from './progression-steps.js';
-import { stepReps, chooseRpe, rpeFromRir, effortSummary, controlledSaveLabel } from './focus-quick-entry.js';
+import { stepReps, chooseRpe, rpeFromRir, effortSummary, controlledSaveLabel, recordSaveLabel } from './focus-quick-entry.js';
 import { createFloatingRestTimer, restClock } from './floating-rest.js';
 import { createKeepAwake } from './keep-awake.js';
 import { repeatLastSessionSet } from './quick-repeat.js';
@@ -48,7 +48,7 @@ import {
   requestPersistentStorage
 } from './backup-reminder.js';
 import { SYNC_SERVER } from './sync-config.js';
-import { carefulState, setSyncSafety } from './sync-safety.js';
+import { carefulState, isPaused, nextExercise, offeredExercises, setSyncSafety } from './sync-safety.js';
 import { createSync } from './sync-ui.js';
 import { syncPanel, syncTime } from './sync-view.js';
 import { loadWorkoutState, saveWorkoutState, storedElsewhere } from './state.js';
@@ -483,18 +483,23 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
   // Reopening a workout partway through continues at its next unsaved set.
   function resumeFocus() {
     const workout = state.templates.find((t) => t.id === chosenTemplate);
+    // Lifts that are not paused come first. A paused one opens only when nothing else is left.
+    const resume = (exercises) => resumeFocusStep(state.logs, activeDate, chosenTemplate, exercises, chosenExercise);
     const step = focusMode && workout
-      ? resumeFocusStep(state.logs, activeDate, chosenTemplate, activeExercises(state, workout), chosenExercise) : null;
+      ? resume(offeredExercises(state, workout, activeDate)) ?? resume(activeExercises(state, workout)) : null;
     if (!step) return selectFocusSet();
     chosenExercise = step.exercise;
     focusSet = step.set;
   }
+  const pausedHere = () => isPaused(nextExercise(state,
+    { templateId: chosenTemplate, exerciseIndex: chosenExercise, date: activeDate }));
   function updateSaveLabel() {
     const form = $('#sets-form');
     const button = form?.querySelector('[data-action="save-controlled"]');
     if (!button) return;
     const exercise = state.templates.find((t) => t.id === chosenTemplate)?.exercises[chosenExercise];
-    button.textContent = controlledSaveLabel(form.elements[`kg${focusSet}`].value,
+    const label = button.dataset.record ? recordSaveLabel : controlledSaveLabel;
+    button.textContent = label(form.elements[`kg${focusSet}`].value,
       form.elements[`reps${focusSet}`].value, exercise?.repUnit === 'seconds_per_side');
   }
   function setFormEdited() {
@@ -1132,6 +1137,7 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
       }
       if (act === 'focus-repeat') {
         if (!focusMode) throw Error('Switch to Focus Mode first.');
+        if (pausedHere()) throw Error('This lift is paused. Type what you did instead.');
         const choice = repeatLastSessionSet(state, {
           date: activeDate,
           templateId: chosenTemplate,
@@ -1901,10 +1907,12 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
           templateId: chosenTemplate,
           exerciseIndex: chosenExercise
         });
+        // After a paused lift nothing is offered: no next set and no rest timer.
+        const offered = offeredExercises(out.state, template, activeDate), paused = pausedHere();
         let following = null;
-        if (focusMode) {
+        if (focusMode && !paused) {
           following = nextFocusStep(
-            out.state.logs, activeDate, chosenTemplate, activeExercises(out.state, template), chosenExercise, focusSet);
+            out.state.logs, activeDate, chosenTemplate, offered, chosenExercise, focusSet);
         }
         // Navigate only after localStorage has accepted the saved record.
         const beforeSave = state;
@@ -1918,9 +1926,9 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
         setHistory.push(...changes);
         // One new set means the owner is training now. Edits keep the current rest; a whole table saved at once starts none.
         const added = changes.filter((change) => !change.before).map((change) => change.after);
-        if (added.length) floatingRest.afterSave(added.length > 1 ? 0 : restAfterSave({
+        if (added.length) floatingRest.afterSave(added.length > 1 || paused ? 0 : restAfterSave({
           logs: state.logs, date: activeDate, today: today(), templateId: chosenTemplate,
-          exercises: activeExercises(state, template), exercise: chosenExercise, set: added[0].set - 1, rest: added[0].rest
+          exercises: offered, exercise: chosenExercise, set: added[0].set - 1, rest: added[0].rest
         }));
         render();
         if (following) {

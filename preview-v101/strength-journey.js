@@ -113,6 +113,26 @@ export function recommendNextExercise(state, selection) {
     ". It does not pause upper-body lifts. Stop if this lift brings symptoms on or makes them worse."} : plan;
 }
 
+// A lift without an earlier session has no session date to look from, so symptoms of this many days count.
+const NO_HISTORY_DAYS = 7;
+
+// Why symptoms pause this exercise on this date, or null. The same answer for loaded, timed and [PT Review] exercises.
+function symptomPause(state, {templateId, exerciseIndex, date, template, exercise, latest}) {
+  const weakness = openWeakness(state, date);
+  if (weakness) return "Weakness or a walking change was recorded on " + weakness + ". Every lift stays paused. New or worsening weakness " +
+    "needs prompt medical assessment. Once it has been assessed or has resolved, save a General symptom entry with “No change noticed” and confirm.";
+  const concerns = row => pauses(settledRow(row), template, exercise);
+  if (latest && responseDetails(state, latest.date, templateId, exerciseIndex, concerns).status === "concerning")
+    return "Concerning symptoms were recorded. No target is suggested.";
+  const since = (state.symptomLogs || []).filter(row => row.date <= date &&
+    (latest ? row.date > latest.date : daysBetween(row.date, date) <= NO_HISTORY_DAYS) &&
+    inScope(row, templateId, exerciseIndex) && concerns(row)).map(row => row.date).sort().at(-1);
+  if (!since) return null;
+  const when = "Concerning symptoms were recorded " + (since === date ? "on this workout date" : "on " + since);
+  return latest ? when + ", after your last session of this exercise. No target is suggested." :
+    when + ". This exercise has no earlier session, so no starting weight is suggested.";
+}
+
 function nextPlan(state, {templateId, exerciseIndex, date}) {
   if (!DATE.test(date)) throw Error("Next workout date must be YYYY-MM-DD.");
   const journey = getExerciseJourney(state, templateId, exerciseIndex);
@@ -126,14 +146,13 @@ function nextPlan(state, {templateId, exerciseIndex, date}) {
   const latest = sessions.at(-1) || null;
   const base = {version:STRENGTH_RULE_VERSION, status:"review", targets:[],
     reason:"", priorDate:latest?.date || null, sampleSessions:sessions.length};
-  if (requiresPtReview(template, exercise) && !activeClearance(state, templateId, exerciseIndex, date)) return {...base, status:"pt-review",
+  const symptoms = symptomPause(state, {templateId, exerciseIndex, date, template, exercise, latest});
+  const noted = symptoms ? {symptomPause:symptoms} : {};
+  if (requiresPtReview(template, exercise) && !activeClearance(state, templateId, exerciseIndex, date)) return {...base, ...noted, status:"pt-review",
     reason:"[PT Review]: previous sets are reference only. No loading recommendation."};
-  if (exercise.repUnit === "seconds_per_side") return {...base, status:"timed",
+  if (exercise.repUnit === "seconds_per_side") return {...base, ...noted, status:"timed",
     reason:"Timed holds use seconds/side and cannot receive a kilogram progression target."};
-  const weakness = openWeakness(state, date);
-  if (weakness) return {...base, status:"symptom-review",
-    reason:"Weakness or a walking change was recorded on " + weakness + ". Every lift stays paused. New or worsening weakness " +
-      "needs prompt medical assessment. Once it has been assessed or has resolved, save a General symptom entry with “No change noticed” and confirm."};
+  if (symptoms) return {...base, ...noted, status:"symptom-review", reason:symptoms};
   if (!latest) {
     const linked = journey.linkedSessions.filter(row => row.date < date).at(-1);
     if (!linked) return {...base, status:"no-history",
@@ -148,13 +167,6 @@ function nextPlan(state, {templateId, exerciseIndex, date}) {
   const hold = reason => ({...base, status:"hold", targets:repeat, reason});
   const concerns = row => pauses(settledRow(row), template, exercise);
   const response = responseDetails(state, latest.date, templateId, exerciseIndex, concerns);
-  if (response.status === "concerning")
-    return {...base, status:"symptom-review", reason:"Concerning symptoms were recorded. No target is suggested."};
-  const since = (state.symptomLogs || []).filter(row => row.date > latest.date && row.date <= date &&
-    inScope(row, templateId, exerciseIndex) && concerns(row)).map(row => row.date).sort().at(-1);
-  if (since) return {...base, status:"symptom-review",
-    reason:"Concerning symptoms were recorded " + (since === date ? "on this workout date" : "on " + since) +
-      ", after your last session of this exercise. No target is suggested."};
   const settled = (state.symptomLogs || []).filter(row => row.date >= latest.date && row.date <= date &&
     SERIOUS_CHANGES.includes(row.functionChange)).map(row => row.date).sort().at(-1);
   if (settled) return hold("You confirmed that the weakness or walking change of " + settled +
