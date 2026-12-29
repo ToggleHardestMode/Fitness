@@ -36,6 +36,7 @@ import { createExerciseVersion } from './template-version.js';
 import { generateOneSetCoverage } from './return-coverage.js';
 import { workoutLogbookCsv } from './workout-logbook.js';
 import { mondayOf, shiftWeek, latestLoggedWeek } from './week-window.js';
+import { FOOD_KEY } from './food-diary-core.js';
 import { activeExercises, expectedSetCount, setActiveSets } from './active-sets.js';
 import { recordExerciseClearance, revokeExerciseClearance } from './exercise-clearance.js';
 import { addExerciseEquivalence, removeExerciseEquivalence, linkCandidates } from './exercise-equivalence.js';
@@ -123,6 +124,7 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
   let strengthJourneyIndex = 0;
   let statsTab = 'week', statsSort = 'az', statsViews = readViews(localStorage), statsMuscle = null, statsLift = null, weekLift = null; // UI-only.
   let dailyDate = null; // UI-only; null always means today.
+  let day = today(), keptDay = null, drawnFood = null; // The day the screens follow, a started workout's day, and the food text last drawn.
   let selectedWeekStart = null; // UI-only; null always follows the current week.
   let strengthViewMetric = 'load',
     strengthHistoryFilter = 'all';
@@ -587,12 +589,34 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
     goto('daily');
     return true;
   }
-  // The app can stay open past midnight. "Today" moves on, but a check-in being typed keeps its day.
-  function refreshDaily() {
-    const form = page === 'daily' && $('#metrics-form');
-    if (!form || form.dataset.drawn === today() || checkinEdited()) return;
-    if (form.dataset.date === form.dataset.drawn) dailyDate = null;
-    render();
+  function storedFood() {
+    try { return localStorage.getItem(FOOD_KEY); } catch { return null; }
+  }
+  // The app can stay open past midnight, and food is saved from another page. Redraws only when one of them changed, and says if it did.
+  // "Today" moves on, but a day that was picked, a check-in being typed and a workout that was started keep theirs.
+  function refresh() {
+    const now = today(), newDay = now !== day;
+    if (!newDay && (!['dashboard', 'daily', 'report'].includes(page) || storedFood() === drawnFood)) return false;
+    let sameSet = true;
+    if (newDay) {
+      const checkin = page === 'daily' && $('#metrics-form');
+      if (checkin && checkinEdited()) dailyDate = checkin.dataset.date;
+      else if (checkin && checkin.dataset.date === day) dailyDate = null;
+      if (activeDate === day) {
+        const typing = page === 'train' && (setFormEdited() || symptomsBegun());
+        if (typing || state.logs.some((log) => log.date === day)) keptDay = day;
+        else {
+          showToday();
+          sameSet = false;
+        }
+      }
+      day = now;
+      if (['plan', 'tools'].includes(page)) return false; // Nothing there depends on the day until the next tap.
+    }
+    const { form, name } = document.activeElement ?? {};
+    renderKeepingTyping(sameSet);
+    if (sameSet && form?.id && name) document.getElementById(form.id)?.elements[name]?.focus?.({ preventScroll: true });
+    return true;
   }
   // A double tap must not save the untouched set that just replaced the saved one.
   function isRepeatTap() {
@@ -616,7 +640,7 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
     const undo = workout ? lastSavedSet(state, setHistory, { date: activeDate, templateId: selected }) : null;
     const undoLabel = undo ? describeUndo(state, undo).label : '';
     return {
-      activeDate, day, selected, workout, chosenExercise, focusMode, focusSet, pendingCompletedCsv, undoLabel,
+      activeDate, day, kept: activeDate === keptDay && activeDate !== today(), selected, workout, chosenExercise, focusMode, focusSet, pendingCompletedCsv, undoLabel,
       listed: listedWorkouts(state, archivedIds(state, readArchive(localStorage)), activeDate, selected)
     };
   }
@@ -785,6 +809,13 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
   }
 
   function handleClick(event) {
+    const shownWeek = selectedWeekStart || mondayOf(day);
+    // The timer normally gets here first. If not, a tap meant for yesterday's screen must not save or open anything on the new one.
+    if (day !== today() && refresh() && !event.target.closest('[data-page],[data-action="week-prev"],[data-action="week-next"]')) {
+      event.preventDefault();
+      toast('It is a new day, so this screen was updated. Tap again.');
+      return;
+    }
     if (event.target.closest('a[href]:not([href^="#"], [target="_blank"], [download])') &&
       ((checkinEdited() && !mayLeaveSet()) || !mayLeaveSymptoms())) return event.preventDefault();
     const button = event.target.closest(
@@ -861,6 +892,12 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
         if (chosenTemplate) resumeFocus();
         goto('train');
         if (!scheduled) $('#active-workout')?.focus();
+        return;
+      }
+      if (act === 'train-today') {
+        if (!mayLeave()) return;
+        showToday();
+        goto('train');
         return;
       }
       if (act === 'open-feature') {
@@ -962,8 +999,10 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
           const recent = latestLoggedWeek(state);
           if (!recent) throw Error('No saved working sets found in this app yet.');
           selectedWeekStart = recent;
-        } else
-          selectedWeekStart = shiftWeek(selectedWeekStart || mondayOf(today()), act === 'week-prev' ? -1 : 1);
+        } else {
+          const week = shiftWeek(shownWeek, act === 'week-prev' ? -1 : 1);
+          selectedWeekStart = week === mondayOf(today()) ? null : week; // The current week keeps following the calendar.
+        }
         render();
         return;
       }
@@ -2037,8 +2076,10 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
       return storageError;
     },
     syncStored,
-    refreshDaily,
-    redrawKeepingTyping: () => renderKeepingTyping(true),
+    refresh,
+    noteDrawn() {
+      drawnFood = storedFood();
+    },
     viewOptions,
     restoreDraft,
     inspectWalkerDisplay,
