@@ -747,6 +747,8 @@ def check_daily(context, base, errors):
     pick("#daily-date", "2026-10-28")
     assert len(asked) == 4 and set(asked) == {"Discard your unsaved check-in?"}, asked
     assert weight.input_value() == "71.4" and date.input_value() == "2026-10-30"
+    page.evaluate("window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))")  # Browser Back, then Forward.
+    assert weight.input_value() == "71.4"
 
     # Another window saves, and midnight passes: the typed weight stays, and so does its day.
     page.clock.set_fixed_time("2026-10-31T00:10:00")

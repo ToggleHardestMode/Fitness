@@ -1898,6 +1898,7 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
     },
     syncStored,
     refreshDaily,
+    redrawKeepingTyping: () => renderKeepingTyping(true),
     viewOptions,
     restoreDraft,
     inspectWalkerDisplay,

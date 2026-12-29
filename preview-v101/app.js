@@ -115,7 +115,9 @@ render();
 actions.restoreDraft();
 // Going back from the Food Diary can show a frozen copy of Home or Daily, so read the totals again.
 window.addEventListener('pageshow', (event) => {
-  if (event.persisted && !actions.syncStored() && ['dashboard', 'daily'].includes(actions.page)) render();
+  if (!event.persisted || actions.syncStored()) return;
+  if (actions.page === 'dashboard') render();
+  if (actions.page === 'daily') actions.redrawKeepingTyping(); // Going back and forward again must not lose a typed check-in.
 });
 // Another window saved, or this one was in the background while it did.
 window.addEventListener('storage', () => { actions.syncStored(); });
