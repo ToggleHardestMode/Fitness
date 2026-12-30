@@ -115,7 +115,7 @@ test('a multi-date CSV adds and corrects by date and can be imported again witho
   assert.equal(previewDailyFoodCsv(out,csv).skipped.length,2);
 });
 
-test('stale or malicious apply ID conflicts fail and 3000-entry cap holds',()=>{
+test('stale or malicious apply ID conflicts fail and the entry cap holds',()=>{
   const p=previewDailyFoodCsv(EMPTY_DIARY(),sample,date);
   const sameId=saveEntry(EMPTY_DIARY(),{...p.add[0],kcal:999});
   assert.throws(()=>applyDailyFoodCsv(sameId,p,{apply:true,confirmed:true}),/changed since preview/);

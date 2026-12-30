@@ -1,5 +1,8 @@
 // Dedicated preview food diary. Never reads or changes workout/check-in storage.
 export const FOOD_KEY = 'fitnesspilot.preview.v101.foodDiary.v1';
+// Food shares the browser's storage with the workouts, so this stays well below what fits.
+export const FOOD_LIMIT = 6000;
+export const FOOD_WARNING = 300;
 export const EMPTY_DIARY = () => ({version:1,entries:[]});
 export const NUTRIENTS = ['kcal','protein','carbs','fat'];
 const day = value => {
@@ -19,7 +22,7 @@ export function validateEntry(e){
   return {id:e.id,date:e.date,name:e.name.trim(),occasion:e.occasion,servings:e.servings,kcal:e.kcal,protein:e.protein,carbs:e.carbs,fat:e.fat};
 }
 export function validateDiary(doc){
-  if(!doc||doc.version!==1||!Array.isArray(doc.entries)||doc.entries.length>3000)throw Error('Invalid Food Diary v1 backup (max 3,000 entries).');
+  if(!doc||doc.version!==1||!Array.isArray(doc.entries)||doc.entries.length>FOOD_LIMIT)throw Error('Invalid Food Diary v1 backup (max 6,000 entries).');
   const ids=new Set();
   const entries=doc.entries.map(e=>{const c=validateEntry(e);if(ids.has(c.id))throw Error('Duplicate food ID in backup.');ids.add(c.id);return c;});
   return {version:1,entries};
@@ -27,7 +30,7 @@ export function validateDiary(doc){
 export function saveEntry(doc,e){
   const d=validateDiary(doc),value=validateEntry(e),i=d.entries.findIndex(x=>x.id===value.id);
   if(i>=0)d.entries[i]=value;
-  else{if(d.entries.length===3000)throw Error('Diary full. Export before continuing.');d.entries.push(value);}
+  else{if(d.entries.length===FOOD_LIMIT)throw Error('The Food Diary is full (6,000 foods). Export a backup before you delete older foods.');d.entries.push(value);}
   return validateDiary(d);
 }
 export function deleteEntry(doc,id){

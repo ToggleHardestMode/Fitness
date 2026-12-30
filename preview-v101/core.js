@@ -292,6 +292,13 @@ export function bestSets(state) {
   }
   return [...map.values()].sort((a,b)=>b.kg-a.kg || a.exerciseName.localeCompare(b.exerciseName));
 }
+// For a backup file only. Records already in the app are never refused for this, so they can always be opened.
+export function validateImport(value) {
+  const clean = validateBackup(value);
+  for (const l of clean.logs) for (const [key, what] of [["kg", "weight"], ["reps", "number of reps"]])
+    if (typeof l[key] !== "number") fail(`This backup has a set without a valid ${what}: ${l.date}, set ${l.set}. Nothing was restored.`);
+  return clean;
+}
 export function validateBackup(value) {
   if (!value || value.version !== 1 || !Array.isArray(value.templates) || !Array.isArray(value.logs) || !Array.isArray(value.metrics) || !value.assignments || typeof value.assignments !== "object") fail("Not a compatible FitnessPilot backup.");
   if (value.templates.length > 500 || value.logs.length > 100000 || value.metrics.length > 50000) fail("Backup exceeds supported size.");

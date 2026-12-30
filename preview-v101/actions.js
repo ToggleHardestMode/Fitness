@@ -55,6 +55,7 @@ import { syncPanel, syncTime } from './sync-view.js';
 import { loadWorkoutState, saveWorkoutState, storedElsewhere } from './state.js';
 import { symptomExerciseOptions } from './symptom-ui.js';
 import { drawClashes, mergeEdit, showClash } from './edit-clash.js';
+import { formDrafts } from './form-draft.js';
 import { clearSetDraft, fillForm, formFields, readSetDraft, saveSetDraft, storedSetDraft } from './set-draft.js';
 import {
   DAYS,
@@ -70,6 +71,7 @@ import {
   weekdayOf,
   calendarICS,
   validateBackup,
+  validateImport,
   intRange,
   RECOVERY_UL_CSV,
   UNIFIED_UL_CSV
@@ -119,11 +121,23 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
     focusMode = reopened.focusMode;
     focusSet = reopened.focusSet;
   }
+  // Symptom entries and check-ins come back too: their screen opens, unless a set is waiting.
+  const symptomDraft = formDrafts('symptom', draftStores), checkinDraft = formDrafts('checkin', draftStores);
+  let waitingSymptom = storageError ? null : symptomDraft.read(), waitingCheckin = storageError ? null : checkinDraft.read();
+  const cameBack = new Set(); // Forms whose entry is back after a reload and still unsaved.
+  let dailyDate = null; // UI-only; null always means today.
+  if (!reopened && waitingSymptom) {
+    page = 'train';
+    activeDate = waitingSymptom.date;
+  } else if (!reopened && waitingCheckin) {
+    page = 'daily';
+    if (waitingCheckin.date !== today()) dailyDate = waitingCheckin.date;
+  }
+  let laterDay = null; // The later day the owner agreed to save sets to.
   let finishId = null, finishDate = null, finishOpenedAt = -Infinity, finishIsNew = false;
   let duck = null, duckChoice = readDuck(localStorage), roam = null, ducks = readRoam(localStorage), emotions = readEmotions(localStorage);
   let strengthJourneyIndex = 0;
   let statsTab = 'week', statsSort = 'az', statsViews = readViews(localStorage), statsMuscle = null, statsLift = null, weekLift = null; // UI-only.
-  let dailyDate = null; // UI-only; null always means today.
   let day = today(), keptDay = null, drawnFood = null; // The day the screens follow, a started workout's day, and the food text last drawn.
   let selectedWeekStart = null; // UI-only; null always follows the current week.
   let strengthViewMetric = 'load',
@@ -165,9 +179,74 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
   }
   // Every redraw goes through here, so an unfinished symptom entry stays until it is saved or given up.
   function render() {
-    const entry = symptomEntry();
+    const entry = symptomEntry(), week = scheduleChoices();
+    if (page === 'daily' && waitingCheckin) dailyDate = waitingCheckin.date === today() ? null : waitingCheckin.date;
     draw();
     returnSymptoms(entry);
+    returnSchedule(week);
+    returnWaiting();
+  }
+  // Only the days that were changed and not saved yet.
+  const scheduleChoices = () => Array.from($('#schedule-form')?.querySelectorAll('select') ?? []).filter(isChanged)
+    .map(({ name, value }) => ({ name, value }));
+  function returnSchedule(choices) {
+    for (const { name, value } of choices) {
+      const field = $('#schedule-form')?.elements[name];
+      if (field && Array.from(field.options).some((option) => option.value === value)) field.value = value;
+    }
+  }
+  // Puts back an entry from before a reload, once its form for that day is on screen. Saving still needs the usual tap.
+  function returnWaiting() {
+    const symptoms = $('#symptom-form'), checkin = $('#metrics-form');
+    try {
+      if (symptoms && waitingSymptom?.date === symptoms.dataset.date) {
+        const entry = waitingSymptom;
+        waitingSymptom = null;
+        returnSymptoms(entry);
+        if (symptomsBegun()) cameBack.add('symptom-form');
+      }
+      if (checkin && waitingCheckin?.date === checkin.dataset.date) {
+        const { fields } = waitingCheckin;
+        waitingCheckin = null;
+        for (const { name, value, started } of fields) {
+          checkin.elements[name].value = value;
+          checkin.elements[name].dataset.started = started;
+        }
+        askClashes(checkin);
+        if (checkinEdited()) cameBack.add('metrics-form');
+      }
+    } catch { /* A damaged draft is left out. */ }
+    for (const form of [symptoms, checkin]) {
+      if (!form || !cameBack.has(form.id)) continue;
+      const note = document.createElement('p'), discard = document.createElement('button');
+      note.className = 'notice warn form-draft-note';
+      note.setAttribute('role', 'status');
+      note.textContent = `Not saved yet: your ${form === checkin ? 'check-in' : 'symptom entry'} for ${
+        form.dataset.date === today() ? 'today' : form.dataset.date} is back after the app reloaded. Check it, then save. `;
+      discard.type = 'button';
+      discard.className = 'btn secondary';
+      discard.dataset.action = 'form-draft-discard';
+      discard.textContent = 'Discard entry';
+      note.append(discard);
+      form.prepend(note);
+    }
+  }
+  function rememberForms() {
+    if (storageError) return;
+    const checkin = $('#metrics-form'), begun = { 'symptom-form': symptomsBegun(), 'metrics-form': checkinEdited() };
+    if (!waitingSymptom) symptomDraft.keep(begun['symptom-form'] ? symptomEntry() : null);
+    if (!waitingCheckin) checkinDraft.keep(begun['metrics-form'] ? { date: checkin.dataset.date,
+      fields: Array.from(checkin.elements).filter((field) => field.name && field.value !== field.defaultValue)
+        .map((field) => ({ name: field.name, value: field.value, started: field.dataset.started ?? field.defaultValue })) } : null);
+    for (const id of cameBack) {
+      if (begun[id]) continue;
+      cameBack.delete(id);
+      $(`#${id} .form-draft-note`)?.remove();
+    }
+  }
+  // Leaving by a link keeps this page's forms on screen until the end, so a given-up entry is emptied here.
+  function giveUpEntries() {
+    for (const id of ['symptom-form', 'metrics-form']) $('#' + id)?.reset();
   }
   function isChanged(field) {
     if (field.type === 'checkbox' || field.type === 'radio') return field.checked !== field.defaultChecked;
@@ -542,6 +621,8 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
   // Runs once, after the first render. It only fills the form; saving still needs the usual tap.
   function restoreDraft() {
     const form = $('#sets-form');
+    returnWaiting();
+    if (!reopened) $('.form-draft-note')?.scrollIntoView({ block: 'center' });
     if (!reopened || !form) return;
     fillForm(form, reopened.fields);
     for (const field of form.elements) {
@@ -558,7 +639,7 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
     note.textContent = `Not saved yet: your entries for ${day} are back after the app reloaded. Check them, then save. `;
     const discard = document.createElement('button');
     discard.type = 'button';
-    discard.className = 'btn secondary small-btn';
+    discard.className = 'btn secondary';
     discard.dataset.action = 'draft-discard';
     discard.textContent = 'Discard entries';
     note.append(discard);
@@ -572,8 +653,26 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
   }
   // Leaving Train, or its date, also gives up an unfinished symptom entry.
   function mayLeave() {
-    return mayLeaveSet() && mayLeaveSymptoms();
+    return mayLeaveSet() && mayLeaveSymptoms() && mayLeavePlan();
   }
+  function mayLeavePlan() {
+    return (!scheduleChoices().length || confirm('Discard your unsaved weekly schedule?')) && mayLeaveEditor();
+  }
+  function mayLeaveEditor() {
+    return !Array.from($('#template-version-form')?.elements ?? []).some((field) => field.name && isChanged(field)) ||
+      confirm('Discard your unsaved custom exercise?');
+  }
+  // Sets for a day that has not come yet are asked about once for that day. Correcting saved ones is not.
+  function mayAddLater(entries) {
+    if (activeDate <= today() || laterDay === activeDate) return true;
+    const saved = new Set(state.logs.filter((log) => log.date === activeDate && log.templateId === chosenTemplate &&
+      log.exerciseIndex === chosenExercise).map((log) => log.set));
+    if (!entries.some((entry, i) => entry.completed && !saved.has(i + 1))) return true;
+    if (!confirm(`This is ${longDay(activeDate)}, not today. Save it there?`)) return false;
+    laterDay = activeDate;
+    return true;
+  }
+  const longDay = (date) => new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(dateFromKey(date));
   function mayLeaveSymptoms() {
     return !symptomsBegun() || confirm('Discard your unsaved symptom entry?');
   }
@@ -806,7 +905,7 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
     if (!file || file.size > 8_000_000) throw Error('Choose a JSON backup smaller than 8 MB.');
     if (!/\.json$/i.test(file.name)) throw Error('Choose a .json FitnessPilot backup.');
     pendingBackup = null;
-    pendingBackup = validateBackup(JSON.parse(await file.text()));
+    pendingBackup = validateImport(JSON.parse(await file.text()));
     render();
     toast('Backup preview ready. No records replaced.');
   }
@@ -820,7 +919,8 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
       return;
     }
     if (event.target.closest('a[href]:not([href^="#"], [target="_blank"], [download])') &&
-      ((checkinEdited() && !mayLeaveSet()) || !mayLeaveSymptoms())) return event.preventDefault();
+      ((checkinEdited() && !mayLeaveSet()) || !mayLeaveSymptoms() || !mayLeavePlan())) return event.preventDefault();
+    if (event.target.closest('a[href]:not([href^="#"], [target="_blank"], [download])')) giveUpEntries();
     const button = event.target.closest(
       '[data-page],[data-exercise],[data-action],[data-rest],[data-focus-set],[data-template-edit]'
     );
@@ -861,6 +961,7 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
         const template = state.templates.find((t) => t.id === id);
         if (!template || !Number.isInteger(index) || !template.exercises[index])
           throw Error('Choose a saved workout exercise.');
+        if (!mayLeaveEditor()) return;
         customizing = { id, index };
         render();
         document
@@ -1220,6 +1321,14 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
         if (!undo.before) floatingRest.afterSave(0);
         chosenExercise = undo.after.exerciseIndex;
         focusSet = undo.after.set - 1;
+        render();
+        return;
+      }
+      if (act === 'form-draft-discard') {
+        const form = button.form;
+        if (!confirm(form.id === 'metrics-form' ? 'Discard your unsaved check-in?' : 'Discard your unsaved symptom entry?')) return;
+        form.reset();
+        cameBack.delete(form.id);
         render();
         return;
       }
@@ -1877,8 +1986,10 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
           )
         )
           return;
+        // The form stays until the save went through: another window may have saved first, and then nothing typed may be lost.
         commit(out.state, `Custom workout "${out.template.name}" added. Assign it in Plan when ready.`);
         customizing = null;
+        render();
         return;
       }
       if (form.id === 'schedule-form') {
@@ -1941,6 +2052,10 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
               rpe: form.elements[`rpe${i}`].value
             }));
         const where = { date: activeDate, templateId: chosenTemplate, exerciseIndex: chosenExercise };
+        if (!mayAddLater(entries)) {
+          toast('Nothing was saved.');
+          return;
+        }
         const removed = focusMode ? [] : untickedSets(state, where, entries.map((entry) => entry.completed));
         if (removed.length && !confirm(describeRemoval(state, removed))) {
           toast('Nothing was saved or removed.');
@@ -2059,7 +2174,10 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
   document.addEventListener('change', handleChange);
   document.addEventListener('submit', handleSubmit);
   // Registered last, so the form already shows the result of the tap or typing.
-  for (const type of ['click', 'input', 'change', 'submit']) document.addEventListener(type, rememberDraft);
+  for (const type of ['click', 'input', 'change', 'submit']) document.addEventListener(type, () => {
+    rememberDraft();
+    rememberForms();
+  });
   const sync = startSync ? startSync({ config: SYNC_SERVER, onSaved: () => syncStored(), changed: () => drawSync(), message: toast }) : null;
   setSyncSafety(sync?.info ?? null); // Before the first drawing, so no target shows too early.
   const floatingRest = createFloatingRestTimer();

@@ -284,6 +284,8 @@ export function trainView(state, selection, helpers) {
     <select class="field" id="active-workout" aria-label="Workout for this date">${options}</select></div>
     ${kept ? `<p class="notice warn" id="train-kept" role="status">It is now ${nice(today())}. Train stays on ${nice(activeDate)} because you had started, so sets are saved to that day.
       <button type="button" class="btn secondary" data-action="train-today">Switch to today</button></p>` : ''}
+    ${activeDate > today() ? `<p class="notice warn" id="train-later" role="status">This is ${DAY_NAMES[day]} ${nice(activeDate)}, not today. Sets you save here belong to that day.
+      <button type="button" class="btn secondary" data-action="train-today">Switch to today</button></p>` : ''}
     ${workout ? workoutSummary(state, selection) : ''}
     ${exercises}
     ${workout ? '<p class="hint">Saved working sets only. No clinical clearance is implied.</p>' : ''}

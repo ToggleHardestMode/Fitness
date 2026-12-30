@@ -207,7 +207,8 @@ export function draftFromSgFood(item){
   const note=selected.sourceKey?SG_REFERENCE_SOURCES[selected.sourceKey].note:'';
   return {name,occasion:selected.occasion,servings:1,kcal:selected.kcal,protein:selected.protein,carbs:selected.carbs,fat:selected.fat,label:selected.source+(selected.portion?' · '+selected.portion:'')+(note?' · '+note:''),url:selected.sourceUrl||null,portion:selected.portion||null};
 }
-export function initSgFoodLookup(){
+// start: clears the food form first, or says no when the owner wants to keep what is typed there.
+export function initSgFoodLookup({start}){
   const byId=id=>document.getElementById(id),search=byId('sg-food-search'),results=byId('sg-food-results');
   if(!search||!results)return;
   function render(){
@@ -225,9 +226,8 @@ export function initSgFoodLookup(){
       sub.textContent=item.kcal===null?'Nutrition unknown · enter your own estimate':item.kcal+' kcal · P '+item.protein+' g · C '+item.carbs+' g · F '+item.fat+' g · '+(item.portion||'100 g')+' · '+(item.sourceKey||'USDA');
       button.append(title,sub);
       button.addEventListener('click',()=>{
-        if(byId('fd-id').value&&!confirm('Discard the current edit and start a new food?'))return;
+        if(!start())return;
         const d=draftFromSgFood(item);
-        byId('fd-id').value='';byId('fd-save').textContent='Save food';
         byId('fd-name').value=d.name;byId('fd-occasion').value=d.occasion;byId('fd-servings').value='1';
         for(const k of ['kcal','protein','carbs','fat'])byId('fd-'+k).value=d[k]===null?'':String(d[k]);
         const source=byId('sg-food-source');

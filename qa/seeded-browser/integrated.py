@@ -959,6 +959,65 @@ def check_reduced_and_paused(context, base, errors):
     page.close()
 
 
+def check_keep_typing(context, base, errors):
+    """Unsaved entries come back after a reload, a typed food survives a day change, and a later workout day is asked about."""
+    page = context.new_page()
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    asked, answer = [], {"accept": True}
+    page.on("dialog", lambda d: (asked.append(d.message), d.accept() if answer["accept"] else d.dismiss()))
+    page.clock.set_fixed_time("2026-10-29T10:00:00")
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    page.evaluate("""async ([key, food]) => { const c = await import('./core.js'), v = await import('./v-taper.js');
+      const s = v.addTaper(c.emptyState()).state; s.assignments = { 4: s.templates[0].id };
+      localStorage.setItem(key, JSON.stringify(s)); localStorage.removeItem(food); }""", [WORKOUT_KEY, FOOD_KEY])
+    page.reload(wait_until="domcontentloaded")
+
+    # A set for tomorrow is asked about.
+    page.get_by_role("button", name="Open next workout").click()
+    page.locator("#train-later").wait_for()
+    if page.locator("[data-action='save-controlled']").count():
+        page.locator("[data-action='focus-toggle']").first.click()
+    page.locator("#sets-form [name=kg0]").fill("15")
+    page.locator("#sets-form [name=reps0]").fill("10")
+    page.locator("#sets-form [name=done0]").check()
+    answer["accept"] = False
+    page.locator("#sets-form [type=submit]").click()
+    assert asked == ["This is Friday 30 October, not today. Save it there?"] and not get_store(page, WORKOUT_KEY)["logs"], asked
+    answer["accept"] = True
+    page.locator("#train-later button").click()
+    assert page.locator("#active-date").input_value() == "2026-10-29" and page.locator("#train-later").count() == 0
+
+    # A symptom entry and a check-in come back, marked as unsaved, and can be given up.
+    page.locator("#symptom-form [name=notes]").fill("synthetic, unsaved")
+    page.reload(wait_until="domcontentloaded")
+    page.locator("#symptom-form .form-draft-note").wait_for()
+    assert page.locator("#symptom-form [name=notes]").input_value() == "synthetic, unsaved"
+    page.locator("[data-action='form-draft-discard']").click()
+    assert page.locator(".form-draft-note").count() == 0 and page.locator("#symptom-form [name=notes]").input_value() == ""
+    go(page, "daily")
+    page.locator("#metrics-form [name=weight]").fill("80")
+    page.reload(wait_until="domcontentloaded")
+    page.locator("#metrics-form .form-draft-note").wait_for()
+    page.locator("#metrics-form [type=submit]").click()
+    assert page.locator(".form-draft-note").count() == 0 and get_store(page, WORKOUT_KEY)["metrics"][0]["weight"] == 80
+    assert not get_store(page, WORKOUT_KEY).get("symptomLogs")
+
+    # Food: the day can change, the page can reload, and quick-add asks first.
+    page.goto(base + "/food-diary.html", wait_until="domcontentloaded")
+    page.locator("#fd-name").fill("Synthetic soup")
+    page.locator("#fd-date").fill("2026-10-28")
+    page.locator("#fd-date").dispatch_event("change")
+    page.reload(wait_until="domcontentloaded")
+    assert [page.locator("#fd-name").input_value(), page.locator("#fd-date").input_value()] == ["Synthetic soup", "2026-10-28"]
+    answer["accept"] = False
+    page.locator("#fd-staple-three").click()
+    assert asked[-1] == "Discard the food you are typing?" and page.locator("#fd-name").input_value() == "Synthetic soup"
+    page.locator("#fd-save").click()
+    assert [(food["name"], food["date"]) for food in get_store(page, FOOD_KEY)["entries"]] == [("Synthetic soup", "2026-10-28")]
+    page.evaluate("key => localStorage.removeItem(key)", FOOD_KEY)
+    page.close()
+
+
 def check_symptom_entry(context, base, errors):
     """An unfinished symptom entry stays through redraws, is never dropped without asking, and keeps the exercise that was chosen."""
     page = context.new_page()
@@ -2326,6 +2385,7 @@ def smoke(repo, chromium_binary=None, headed=False):
                     check_daily(stats, base, errors)
                     check_reduced_and_paused(stats, base, errors)
                     check_right_day(stats, base, errors)
+                    check_keep_typing(stats, base, errors)
                     check_last_findings(stats, base, errors)
                     check_symptom_entry(stats, base, errors)
                     check_edit_clash(stats, base, errors)
