@@ -14,10 +14,11 @@ function realDate(value, label) {
   if (parsed.getFullYear() !== y || parsed.getMonth() !== m - 1 || parsed.getDate() !== d) fail(`${label} is not a real calendar date.`);
 }
 
-// The only check for these labels. [PT] and [PT Review] mean the same, in a workout name or an exercise name.
+// The only check for these labels. [PT] and [PT Review] mean the same, in a workout name, an exercise name or its note.
 const PT_LABEL = /\[PT( Review)?\]/i;
+export const hasPtLabel = text => PT_LABEL.test(text ?? '');
 export const requiresPtReview = (template, exercise) =>
-  Boolean(template?.requiresClinicalReview || PT_LABEL.test(template?.name ?? '') || PT_LABEL.test(exercise?.name ?? ''));
+  Boolean(template?.requiresClinicalReview || [template?.name, exercise?.name, exercise?.sourceNote].some(hasPtLabel));
 
 // Validate without mutating or repairing. Backups from before V15.26 simply omit the field.
 export function validateExerciseClearances(state) {

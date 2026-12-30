@@ -74,6 +74,20 @@ export function linkedSources(state, templateId, exerciseIndex) {
   return out;
 }
 
+// Every exercise joined to this one by links, in either direction and along chains, without this one. Used for symptoms only.
+export function linkedGroup(state, templateId, exerciseIndex) {
+  const links = Array.isArray(state.exerciseEquivalences) ? state.exerciseEquivalences : [];
+  const found = new Map([[keyOf({templateId, exerciseIndex}), {templateId, exerciseIndex}]]);
+  for (let before = 0; before !== found.size;) {
+    before = found.size;
+    for (const {from, to} of links)
+      for (const [one, other] of [[from, to], [to, from]])
+        if (found.has(keyOf(one)) && !found.has(keyOf(other)))
+          found.set(keyOf(other), {templateId:other.templateId, exerciseIndex:other.exerciseIndex});
+  }
+  return [...found.values()].slice(1);
+}
+
 const confirmedOnly = options => {
   if (options?.confirmed !== true) fail('Linking or unlinking exercise history needs your explicit confirmation.');
 };

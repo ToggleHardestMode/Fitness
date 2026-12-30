@@ -9,7 +9,8 @@ import { workoutProgress } from './home-view.js';
 import { esc } from './html.js';
 import { countLabel, weightLabel } from './set-units.js';
 import { repeatLastSessionSet } from './quick-repeat.js';
-import { isPaused, nextExercise } from './sync-safety.js';
+import { carefulState, isPaused, nextExercise } from './sync-safety.js';
+import { sameNameSymptom } from './strength-journey.js';
 import { strengthNextSession, strengthWorkoutDay } from './strength-journey-ui.js';
 import { symptomPanel } from './symptom-ui.js';
 
@@ -217,6 +218,7 @@ function exerciseMarkup(state, selection, { rangeSummary, isPTReview, today, nic
     ? `<p class="notice warn">${esc(plan.reason)}</p>` : '';
   // A timed or [PT Review] lift has its own reason, so a symptom pause is named separately.
   const symptoms = plan.symptomPause && plan.symptomPause !== plan.reason ? `<p class="notice warn">${esc(plan.symptomPause)}</p>` : '';
+  const elsewhere = plan.symptomPause ? null : sameNameSymptom(carefulState(state), { templateId: selected, exerciseIndex: chosenExercise, date: activeDate });
   const active = activeSetsLabel(state, selected, chosenExercise);
   const last = lastSessionNote(previous, ex.name);
   return '<div class="exercise-layout"><div class="stack codex-exercises" aria-label="Choose exercise">' +
@@ -226,6 +228,8 @@ function exerciseMarkup(state, selection, { rangeSummary, isPTReview, today, nic
     ${review}
     ${clearancePanel(state, { ...choice, today: today() })}
     ${caution}${symptoms}
+    ${elsewhere ? `<p class="hint" id="same-name-symptom">You logged a symptom for ${elsewhere.whole ? 'a workout with this exercise' : 'this exercise'} on ${
+    esc(nice(elsewhere.date))}, in ${esc(elsewhere.workout)}. This one is not paused, because the two are not linked.</p>` : ''}
     ${active ? `<p class="notice">${esc(active)}</p>` : ''}
     ${workout.equipmentNote ? `<p class="train-equipment">${esc(workout.equipmentNote)}</p>` : ''}
     ${ex.sourceNote ? `<p class="train-cue">${esc(ex.sourceNote)}</p>` : ''}

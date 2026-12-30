@@ -1071,6 +1071,7 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
           !confirm(
             `Link "${earlier.exercises[eIndex].name}" (${earlier.name}) as earlier history of "${here.name}"? ` +
               `Its sets will appear on this exercise's Strength Journey chart and as a starting-weight reference only. ` +
+              `Pain logged for one of them will also pause the other. ` +
               `Progression still uses only this exercise's own sessions. No saved sets are changed.`
           )
         )
