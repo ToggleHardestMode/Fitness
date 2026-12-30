@@ -1,6 +1,7 @@
 import { drawClashes, mergeEdit, sameValue, showClash } from './edit-clash.js';
 import {FOOD_KEY,EMPTY_DIARY,NUTRIENTS,validateDiary,saveEntry,deleteEntry,totalsForDate,emptyOnlyRestore,recentFoods,repeatEntryToDate} from './food-diary-core.js';
 import { initSgFoodLookup } from './sg-food-lookup.js';
+import { eachNewDay } from './new-day.js';
 import { LABELLED_PROTEIN_PIECE } from './food-staples.js';
 import {blankDailyFoodCsv,previewDailyFoodCsv,applyDailyFoodCsv} from './food-diary-csv.js';
 import {readCsvBatch,previewFoodBatch} from './batch-import.js';
@@ -25,7 +26,11 @@ export function initFoodDiary(storage=localStorage){
     for(const id of ['fd-save','fd-import','fd-date','fd-export','fd-csv-file','fd-csv-template'])$(id).disabled=true;
     return;
   }
-  date.value=localDate();
+  // Daily links to the day it shows, as food-diary.html#2026-12-28. Anything else opens today.
+  let day=localDate();
+  const linked=globalThis.location?.hash.slice(1);
+  date.value=day;
+  if(/^\d{4}-\d{2}-\d{2}$/.test(linked)&&linked<day){try{totalsForDate(diary,linked);date.value=linked;}catch{/* Not a real date. */}}
   const inform=(message,error=false)=>{status.textContent=message;status.classList.toggle('fd-error',error);};
   function saveDownload(filename,contents,type){
     const blob=new Blob([contents],{type});
@@ -180,6 +185,17 @@ export function initFoodDiary(storage=localStorage){
     editing=null;drawClashes(form,[]);
     form.reset();$('fd-id').value='';$('fd-save').textContent='Save food';
   }
+  // Open past midnight: an untouched page moves on, but a food being typed or corrected keeps its day.
+  function followDay(){
+    const now=localDate(),was=day;
+    if(now===was)return;
+    day=now;
+    if(date.value!==was)return;
+    const typing=$('fd-id').value||Array.from(form.querySelectorAll('input:not([type=hidden]),select')).some(field=>(field.tagName==='SELECT'
+      ?field.selectedIndex!==Math.max(0,Array.from(field.options).findIndex(option=>option.defaultSelected)):field.value!==field.defaultValue));
+    if(typing)return inform('It is now '+now+'. This page stays on '+was+' because you had started a food.');
+    date.value=now;undo=null;render();inform('It is a new day, so this page now shows '+now+'.');
+  }
   function renderRecent(){
     const host=$('fd-recent');host.replaceChildren();
     const matches=recentFoods(diary,date.value,8);
@@ -242,6 +258,7 @@ export function initFoodDiary(storage=localStorage){
     $('fd-undo').hidden=!undo;
   }
   date.addEventListener('change',()=>{
+    if(globalThis.location?.hash)history.replaceState(null,'',location.pathname+location.search); // A reload must not go back to the linked day.
     try{totalsForDate(diary,date.value);reset();render();inform('Showing selected day.');}
     catch(error){inform(error.message,true);}
   });
@@ -317,7 +334,8 @@ export function initFoodDiary(storage=localStorage){
   reset();render();renderCsvPreview();initSgFoodLookup();inform('Food Diary is saved only in this browser. Export a backup regularly.');
   // Another window saved, or this one was frozen or in the background while it did.
   window.addEventListener('storage',syncStored);
-  window.addEventListener('pageshow',event=>{if(event.persisted)syncStored();});
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncStored();});
+  window.addEventListener('pageshow',event=>{if(event.persisted){syncStored();followDay();}});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncStored();followDay();}});
+  eachNewDay(followDay);
 }
 if(typeof document!=='undefined'&&document.getElementById('fd-form'))initFoodDiary();

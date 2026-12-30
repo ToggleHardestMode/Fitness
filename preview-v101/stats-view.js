@@ -1,4 +1,5 @@
 import { esc } from './html.js';
+import { addDays } from './core.js';
 import { taperLabel } from './v-taper.js';
 import { addSetView } from './add-set.js';
 import { MUSCLE_VIEWS, OVERLAP_VIEWS, viewOf, viewPicker } from './stats-charts.js';
@@ -101,14 +102,25 @@ function trendChart(windows, label, unit, nice) {
     ${windows.map((w,i) => `<text class="st-axis" x="${50 + i * 62}" y="116">${nice(w.end)}</text>`).join('')}</svg>`;
 }
 
-function bodyCard(state, field, label, unit, minimum, {nice, today}) {
-  const t = bodyTrend(state, field, today(), minimum), change = t.change;
-  const summary = change === null ? `The 4-week change needs ${plural(minimum, 'reading')} in the last 7 days and ${minimum} in the 7 days ending ${nice(t.before.end)}.
+// A past week chosen in Week or the report shows Body and Lifts as they stood when it ended.
+function asOfWeek(tab) {
+  return (state, options, helpers) => {
+    const end = options.selectedWeekStart && addDays(options.selectedWeekStart, 6);
+    if (!end || end >= helpers.today()) return tab(state, options, helpers);
+    return `<p class="notice" id="st-as-of"><strong>As of ${helpers.nice(end)}</strong>, the end of the week you chose.
+      <button type="button" class="btn secondary" data-action="week-current">Back to today</button></p>` +
+      tab(state, options, {...helpers, today:() => end, past:true});
+  };
+}
+
+function bodyCard(state, field, label, unit, minimum, {nice, today, past}) {
+  const t = bodyTrend(state, field, today(), minimum), change = t.change, days = past ? '7 days to ' + nice(t.now.end) : 'last 7 days';
+  const summary = change === null ? `The 4-week change needs ${plural(minimum, 'reading')} in the ${days} and ${minimum} in the 7 days ending ${nice(t.before.end)}.
       You have ${t.now.count} and ${t.before.count}.` :
     `<strong>${changeText(change, unit)}</strong> in 4 weeks`;
   return `<section class="card st-card" data-body="${field}"><h2>${label}</h2>
-    ${t.now.count ? `<p class="st-big">${t.now.average} ${unit}</p><p class="hint">Average of ${plural(t.now.count, 'reading')}, last 7 days</p>` :
-      t.latest ? `<p class="st-big">${exact(t.latest.value)} ${unit}</p><p class="hint">Last reading, ${nice(t.latest.date)}. None in the last 7 days.</p>` :
+    ${t.now.count ? `<p class="st-big">${t.now.average} ${unit}</p><p class="hint">Average of ${plural(t.now.count, 'reading')}, ${days}</p>` :
+      t.latest ? `<p class="st-big">${exact(t.latest.value)} ${unit}</p><p class="hint">Last reading, ${nice(t.latest.date)}. None in the ${days}.</p>` :
         '<p>Not recorded yet.</p>'}
     ${t.latest ? `<p>${summary}</p>${trendChart(t.windows, label, unit, nice)}
       <p class="hint">Seven-day averages. Missing days are never guessed. The change is worked out before rounding.</p>` : ''}
@@ -116,16 +128,16 @@ function bodyCard(state, field, label, unit, minimum, {nice, today}) {
 }
 
 const setText = (s, timed) => (s.kg ? exact(s.kg) + ' kg × ' : '') + s.reps + (timed ? ' s per side' : s.kg ? '' : ' reps');
-function liftsTab(state, _options, {nice, today}) {
+function liftsTab(state, _options, {nice, today, past}) {
   const lifts = liftTrends(state, today());
-  if (!lifts.length) return '<section class="card"><p>No saved lifts yet.</p></section>';
+  if (!lifts.length) return `<section class="card"><p>No saved lifts ${past ? 'by then' : 'yet'}.</p></section>`;
   const life = lifetimeLifts(state, today());
   const groups = lifts.reduce((m,l) => m.set(l.workoutId, [...(m.get(l.workoutId) || []), l]), new Map());
   const newest = list => list.reduce((date,l) => l.now.date > date ? l.now.date : date, '');
   const ordered = [...groups.values()].sort((a,b) => newest(b).localeCompare(newest(a)));
   const summary = list => ['Up','Same','Mixed','Down'].map(r => [list.filter(l => l.result === r).length, r.toLowerCase()])
     .filter(([n]) => n).map(([n,r]) => n + ' ' + r).join(' · ') || 'nothing to compare yet';
-  return `<section class="card st-card"><h2>Now and about 4 weeks ago</h2><p class="hint">Heaviest set, then most reps, for the same exercise in
+  return `<section class="card st-card"><h2>${past ? 'Then and about 4 weeks before' : 'Now and about 4 weeks ago'}</h2><p class="hint">Heaviest set, then most reps, for the same exercise in
     the same workout. Up means more weight or reps with neither lower. Mixed means one rose and the other fell.</p>
     ${life.compared ? `<p id="st-lifetime"><strong>All time: ${life.up} of ${life.compared} lifts up</strong> since their first saved session.</p>` : ''}
     ${ordered.map((list,i) => `<details${i ? '' : ' open'}><summary><span><strong>${esc(list[0].workout)}</strong><small>${summary(list)}</small></span></summary>
@@ -141,7 +153,7 @@ function liftsTab(state, _options, {nice, today}) {
 const body = (state, _options, helpers) => bodyCard(state, 'weight', 'Body weight', 'kg', 2, helpers) +
   bodyCard(state, 'waist', 'Waist', 'cm', 1, helpers) +
   '<p class="hint">A small waist change can be measuring error. Look for the same direction over several weeks.</p>';
-const TABS = {week:weekTab, muscles:musclesTab, overlap:overlapTab, body, lifts:liftsTab};
+const TABS = {week:weekTab, muscles:musclesTab, overlap:overlapTab, body:asOfWeek(body), lifts:asOfWeek(liftsTab)};
 export function statsView(state, options, helpers) {
   const tab = TABS[options.statsTab] ? options.statsTab : 'week';
   return `${helpers.shellHeading()}<h1 class="st-title">Stats</h1><div class="st-tabs" role="group" aria-label="Stats sections">${STATS_TABS.map(([id, label]) =>

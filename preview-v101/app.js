@@ -1,6 +1,7 @@
 import { requiresPtReview } from './exercise-clearance.js';
 import { createActions } from './actions.js';
 import { dateKey } from './core.js';
+import { eachNewDay } from './new-day.js';
 import { dailyView } from './daily-view.js';
 import { dashboardView } from './dashboard-view.js';
 import { esc } from './html.js';
@@ -99,6 +100,7 @@ function render() {
   const options = actions.viewOptions();
   const storage = view === trainView || view === planView || view === statsView ? undefined : localStorage;
   $('#main').innerHTML = error + view(state, options, helpers, storage);
+  actions.noteDrawn();
   // CSP blocks inline style attributes. Apply numeric chart values through CSS properties.
   for (const fill of document.querySelectorAll('#main [data-progress-percent]')) {
     fill.style.width = Number(fill.dataset.progressPercent) + '%';
@@ -114,15 +116,15 @@ function render() {
 
 render();
 actions.restoreDraft();
-// Going back from the Food Diary can show a frozen copy of Home or Daily, so read the totals again.
-window.addEventListener('pageshow', (event) => {
-  if (!event.persisted || actions.syncStored()) return;
-  if (actions.page === 'dashboard') render();
-  if (actions.page === 'daily') actions.redrawKeepingTyping(); // Going back and forward again must not lose a typed check-in.
-});
-// Another window saved, or this one was in the background while it did.
-window.addEventListener('storage', () => { actions.syncStored(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { actions.syncStored(); actions.refreshDaily(); } });
+// Another window saved, the day changed, or this window was frozen or in the background meanwhile.
+function catchUp() {
+  actions.syncStored();
+  actions.refresh();
+}
+window.addEventListener('pageshow', (event) => { if (event.persisted) catchUp(); });
+window.addEventListener('storage', catchUp);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) catchUp(); });
+eachNewDay(() => { actions.refresh(); });
 if ('serviceWorker' in navigator && location.protocol !== 'file:')
   void watchForUpdates();
 initRoFeedback();

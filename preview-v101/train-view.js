@@ -262,8 +262,8 @@ function recoveryLine(metrics, activeDate, nice) {
 }
 
 export function trainView(state, selection, helpers) {
-  const { workout, activeDate, selected, day, pendingCompletedCsv, listed = state.templates } = selection;
-  const { fmt, nice } = helpers;
+  const { workout, activeDate, selected, day, kept, pendingCompletedCsv, listed = state.templates } = selection;
+  const { fmt, nice, today } = helpers;
   const options = '<option value="">Select a workout</option>' + listed.map(t =>
     `<option value="${esc(t.id)}" ${t.id === selected ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
   const metrics = state.metrics.find(m => m.date === activeDate) || {};
@@ -278,6 +278,8 @@ export function trainView(state, selection, helpers) {
     <div><h1>Train</h1><span>${DAY_NAMES[day]} · ${daySets} ${daySets === 1 ? 'set' : 'sets'} saved</span></div>
     <input class="field" type="date" id="active-date" aria-label="Workout date" value="${activeDate}">
     <select class="field" id="active-workout" aria-label="Workout for this date">${options}</select></div>
+    ${kept ? `<p class="notice warn" id="train-kept" role="status">It is now ${nice(today())}. Train stays on ${nice(activeDate)} because you had started, so sets are saved to that day.
+      <button type="button" class="btn secondary" data-action="train-today">Switch to today</button></p>` : ''}
     ${workout ? workoutSummary(state, selection) : ''}
     ${exercises}
     ${workout ? '<p class="hint">Saved working sets only. No clinical clearance is implied.</p>' : ''}

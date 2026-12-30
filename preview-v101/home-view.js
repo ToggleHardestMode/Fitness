@@ -126,7 +126,7 @@ export function foodCard(storage, { today, nice, fmt }, day = null) {
   }
   if (day) return `<section class="card st-card hm-food"><h2>${isToday ? 'Food today' : 'Food on ' + nice(date)}</h2>${body}
     <p class="hint">From your Food Diary. It is never copied into the check-in above.</p>
-    <div class="hm-actions"><a class="btn secondary hm-log-food" href="./food-diary.html">${isToday ? 'Log food' : 'Open Food Diary'}</a></div></section>`;
+    <div class="hm-actions"><a class="btn secondary hm-log-food" href="./food-diary.html${isToday ? '' : '#' + date}">${isToday ? 'Log food' : 'Open Food Diary'}</a></div></section>`;
   return `<section class="card st-card hm-food"><h2>Food today</h2>${body}
     <nav class="hm-actions" aria-label="Nutrition quick links"><a class="btn hm-log-food" href="./food-diary.html">Log food</a>
     <a class="btn ghost" href="./nutrition.html">Nutrition</a><a class="btn ghost" href="./nutrition-cheatsheet.html">Cheatsheet</a></nav></section>`;
