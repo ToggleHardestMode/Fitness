@@ -65,7 +65,7 @@ function effortControls(i, score, timed, focusMode) {
     <details data-effort="${i}"><summary><span aria-live="polite">${esc(effortSummary(score))}</span></summary>
       <label class="form-label">Effort score (RPE), 1–10
         <input class="field" inputmode="decimal" type="number" min="1" max="10" step="0.5" name="rpe${i}"
-          aria-label="Set ${i + 1} effort score 1 to 10 (RPE)" value="${esc(score ?? '')}"></label>
+          data-saved="${esc(score ?? '')}" aria-label="Set ${i + 1} effort score 1 to 10 (RPE)" value="${esc(score ?? '')}"></label>
       ${focusMode ? `<div class="v1512-quick-row">${effortButtons}</div>` : ''}
       <p class="fp-effort-help">${timed ? 'Rate the effort of the hold. Leave blank if unsure.' : esc(effortHint)}</p>
     </details></fieldset>`;
@@ -89,9 +89,9 @@ function setFieldsMarkup(ex, current, previous, focusMode, focusSet, plan) {
     return `<div class="log-grid set-row ${focusMode ? 'v152-focused-row' : ''}">` +
       `<strong class="tiny set-target-label">${i + 1}<small>${target.min}–${target.max}</small></strong>` +
       `<input class="field" inputmode="decimal" type="number" min="0" max="500" step="0.01" name="kg${i}" ` +
-      `aria-label="Set ${i + 1} ${weight}" value="${esc(old?.kg ?? prior?.kg ?? '')}">` +
+      `data-saved="${esc(old?.kg ?? '')}" aria-label="Set ${i + 1} ${weight}" value="${esc(old?.kg ?? prior?.kg ?? '')}">` +
       `<input class="field" inputmode="numeric" type="number" min="1" max="100" step="1" name="reps${i}" ` +
-      `aria-label="Set ${i + 1} ${unit}" value="${esc(old?.reps ?? prior?.reps ?? '')}">` +
+      `data-saved="${esc(old?.reps ?? '')}" aria-label="Set ${i + 1} ${unit}" value="${esc(old?.reps ?? prior?.reps ?? '')}">` +
       `${completion}</div>` +
       (context ? `<p class="set-reference">${context}</p>` : '') +
       effortControls(i, old?.rpe, ex.repUnit === 'seconds_per_side', focusMode);

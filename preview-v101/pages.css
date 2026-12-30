@@ -3179,3 +3179,9 @@ h3 + .wk-days { margin-top: 0; }
 @media (max-width: 480px) {
   .codex-board .schedule-row { grid-template-columns: minmax(0, 1fr); gap: 5px; padding: 7px 0; }
 }
+
+/* The same box was changed in two places. */
+.edit-clash > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.edit-clash strong { flex-basis: 100%; }
+.edit-clash .btn { min-height: 44px; }
+.edit-clash p { margin: 0; }

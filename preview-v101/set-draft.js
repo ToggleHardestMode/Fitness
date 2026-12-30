@@ -10,8 +10,9 @@ function basis(state, { date, templateId, exerciseIndex }) {
 }
 
 // Returns the stored text, which identifies this draft, or null when storage refused it.
-export function saveSetDraft(storage, state, place, fields, now = Date.now()) {
-  const text = JSON.stringify({ ...place, fields, basis: basis(state, place), at: now });
+// started: for boxes whose record changed underneath, the saved value the typing began from.
+export function saveSetDraft(storage, state, place, fields, now = Date.now(), started = {}) {
+  const text = JSON.stringify({ ...place, fields, ...(Object.keys(started).length ? { started } : {}), basis: basis(state, place), at: now });
   try { storage.setItem(SET_DRAFT_KEY, text); } catch { return null; }
   return text;
 }
