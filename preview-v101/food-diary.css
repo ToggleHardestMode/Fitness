@@ -29,3 +29,4 @@
 .fd-recent-desc{display:grid;gap:4px;min-width:0;flex:1;color:var(--look-ink, #ffe4b4)}
 .fd-recent-desc strong{overflow-wrap:anywhere}
 @media(max-width:420px){.fd-recent-entry .btn{width:100%;text-align:center}}
+#fd-undo[hidden],#fd-room[hidden]{display:none}

@@ -1,5 +1,6 @@
 import { drawClashes, mergeEdit, sameValue, showClash } from './edit-clash.js';
-import {FOOD_KEY,EMPTY_DIARY,NUTRIENTS,validateDiary,saveEntry,deleteEntry,totalsForDate,emptyOnlyRestore,recentFoods,repeatEntryToDate} from './food-diary-core.js';
+import {formDrafts} from './form-draft.js';
+import {FOOD_KEY,FOOD_LIMIT,FOOD_WARNING,EMPTY_DIARY,NUTRIENTS,validateDiary,saveEntry,deleteEntry,totalsForDate,emptyOnlyRestore,recentFoods,repeatEntryToDate} from './food-diary-core.js';
 import { initSgFoodLookup } from './sg-food-lookup.js';
 import { eachNewDay } from './new-day.js';
 import { LABELLED_PROTEIN_PIECE } from './food-staples.js';
@@ -115,7 +116,7 @@ export function initFoodDiary(storage=localStorage){
           }
           const current=snapshot===null?EMPTY_DIARY():JSON.parse(snapshot);
           const out=applyDailyFoodCsv(current,preview,{apply:true,confirmed:true});
-          persist(out.diary);undo=null;reset();render();
+          persist(out.diary);undo=null;followEdit();render();
           inform('Added '+out.added+', corrected '+(out.updated||0)+
                  ', skipped '+out.skipped+' · '+dateSummary+'.');
         }catch(error){inform(error.message,true);}
@@ -181,6 +182,30 @@ export function initFoodDiary(storage=localStorage){
     drawClashes(form,clashes.map(key=>({label:BOXES[key],saved:saved[key],mine:values[key],
       keep:()=>settle(key,saved[key]),use:()=>settle(key,$('fd-'+key).value)})));
   }
+  const TYPED=['name','occasion','servings',...NUTRIENTS];
+  // Anything typed or changed that is not saved. A food only opened for editing does not count.
+  function begun(){
+    if(editing)return Object.keys(BOXES).some(key=>!sameValue($('fd-'+key).value,editing[key]));
+    return Array.from(form.querySelectorAll('input:not([type=hidden]),select')).some(field=>(field.tagName==='SELECT'
+      ?field.selectedIndex!==Math.max(0,Array.from(field.options).findIndex(option=>option.defaultSelected)):field.value!==field.defaultValue));
+  }
+  const mayReplace=()=>!begun()||confirm('Discard the food you are typing?');
+  // Kept so that a reload, or leaving and coming back, does not lose typing.
+  const draft=formDrafts('food',(()=>{try{return [sessionStorage,storage];}catch{return [storage];}})());
+  const remember=()=>draft.keep(begun()?{date:date.value,id:$('fd-id').value,editing,fields:TYPED.map(key=>[key,$('fd-'+key).value])}:null);
+  function restoreDraft(linkedDay){
+    const kept=draft.read();
+    if(!kept)return false;
+    try{
+      totalsForDate(diary,kept.date);
+      if(!kept.fields.every(([key,value])=>TYPED.includes(key)&&typeof value==='string'))return false;
+      const exists=kept.id&&kept.editing&&diary.entries.some(entry=>entry.id===kept.id);
+      if(exists||!linkedDay)date.value=kept.date; // A new food follows the day that was opened; a saved one keeps its own.
+      for(const [key,value] of kept.fields)$('fd-'+key).value=value;
+      if(exists){$('fd-id').value=kept.id;editing=kept.editing;$('fd-save').textContent='Save changes';}
+      return true;
+    }catch{reset();return false;}
+  }
   function reset(){
     editing=null;drawClashes(form,[]);
     form.reset();$('fd-id').value='';$('fd-save').textContent='Save food';
@@ -213,7 +238,7 @@ export function initFoodDiary(storage=localStorage){
       article.append(summary,button('Repeat on this day',()=>{
         try{
           persist(repeatEntryToDate(diary,food.id,date.value,crypto.randomUUID()));
-          undo=null;reset();render();inform('Copied the saved food and its previous portion. Edit if today’s serving differed.');
+          undo=null;render();inform('Copied the saved food and its previous portion. Edit if today’s serving differed.');
         }catch(error){inform(error.message,true);}
       }));
       host.append(article);
@@ -238,6 +263,7 @@ export function initFoodDiary(storage=localStorage){
       values.textContent=NUTRIENTS.map(k=>(k==='kcal'?'Energy':k)+': '+(entry[k]===null?'unknown':number(entry[k]*entry.servings)+' '+(k==='kcal'?'kcal':'g'))).join(' · ');
       const actions=document.createElement('div');actions.className='fd-actions';
       actions.append(button('Edit',()=>{
+        if(!mayReplace())return;
         $('fd-id').value=entry.id;date.value=entry.date;$('fd-name').value=entry.name;
         $('fd-occasion').value=entry.occasion;$('fd-servings').value=entry.servings;
         for(const k of NUTRIENTS)$('fd-'+k).value=entry[k]===null?'':entry[k];
@@ -250,16 +276,23 @@ export function initFoodDiary(storage=localStorage){
       }));
       actions.append(button('Delete',()=>{
         if(!confirm('Delete “'+entry.name+'” from '+entry.date+'?'))return;
-        try{persist(deleteEntry(diary,entry.id));undo=entry;reset();render();inform('Deleted. Undo delete is available until your next change.');}
+        try{persist(deleteEntry(diary,entry.id));undo=entry;if($('fd-id').value===entry.id)reset();render();inform('Deleted. Undo delete is available until your next change.');}
         catch(error){inform(error.message,true);}
       }));
       article.append(head,values,actions);list.append(article);
     }
     $('fd-undo').hidden=!undo;
+    const room=FOOD_LIMIT-diary.entries.length;
+    $('fd-room').hidden=room>FOOD_WARNING;
+    $('fd-room').textContent=room>0?'Room for '+room+' more foods. Export a backup, then delete the oldest foods to make room.':'The Food Diary is full. Export a backup, then delete the oldest foods to make room.';
   }
   date.addEventListener('change',()=>{
     if(globalThis.location?.hash)history.replaceState(null,'',location.pathname+location.search); // A reload must not go back to the linked day.
-    try{totalsForDate(diary,date.value);reset();render();inform('Showing selected day.');}
+    try{
+      totalsForDate(diary,date.value);render();
+      inform(editing?'You are still editing “'+editing.name+'”. Saving moves it to '+date.value+'. Tap Cancel edit if you only want to look at this day.':
+        begun()?'Your unsaved food is still in the form. Saving records it on '+date.value+'.':'Showing selected day.');
+    }
     catch(error){inform(error.message,true);}
   });
   form.addEventListener('submit',event=>{
@@ -275,7 +308,7 @@ export function initFoodDiary(storage=localStorage){
   $('fd-cancel').addEventListener('click',()=>{reset();inform('Edit canceled.');});
   $('fd-undo').addEventListener('click',()=>{
     if(!undo)return;
-    try{persist(saveEntry(diary,undo));date.value=undo.date;undo=null;reset();render();inform('Deleted entry restored.');}
+    try{persist(saveEntry(diary,undo));if(!editing&&!begun())date.value=undo.date;undo=null;render();inform('Deleted entry restored.');}
     catch(error){inform(error.message,true);}
   });
   $('fd-csv-template').addEventListener('click',()=>{
@@ -314,13 +347,14 @@ export function initFoodDiary(storage=localStorage){
     const file=event.target.files?.[0];event.target.value='';if(!file)return;
     syncStored();
     try{
-      if(file.size>1000000)throw Error('Food Diary backup must be under 1 MB.');
+      if(file.size>4000000)throw Error('Food Diary backup must be under 4 MB.');
       const imported=emptyOnlyRestore(diary,JSON.parse(await file.text()));
       if(!confirm('Restore '+imported.entries.length+' entries into the empty Food Diary? Existing workouts will not be changed.'))return;
-      persist(imported);undo=null;reset();render();inform('Diary restored from backup.');
+      persist(imported);undo=null;render();inform('Diary restored from backup.');
     }catch(error){inform(error.message,true);}
   });
   function prefillStaple(servings){
+    if(!mayReplace())return;
     reset();
     $('fd-name').value=LABELLED_PROTEIN_PIECE.name;
     $('fd-occasion').value=LABELLED_PROTEIN_PIECE.occasion;
@@ -331,7 +365,12 @@ export function initFoodDiary(storage=localStorage){
   }
   $('fd-staple-six').addEventListener('click',()=>prefillStaple(6));
   $('fd-staple-three').addEventListener('click',()=>prefillStaple(3));
-  reset();render();renderCsvPreview();initSgFoodLookup();inform('Food Diary is saved only in this browser. Export a backup regularly.');
+  reset();
+  const back=restoreDraft(date.value!==day);
+  render();followEdit();renderCsvPreview();
+  initSgFoodLookup({start:()=>{if(!mayReplace())return false;reset();return true;}});
+  inform(back?'Not saved yet: the food you were typing is back. Check it and its day, then save, or tap Cancel edit to clear it.':'Food Diary is saved only in this browser. Export a backup regularly.');
+  for(const type of ['input','change','click','submit'])document.addEventListener(type,remember);
   // Another window saved, or this one was frozen or in the background while it did.
   window.addEventListener('storage',syncStored);
   window.addEventListener('pageshow',event=>{if(event.persisted){syncStored();followDay();}});

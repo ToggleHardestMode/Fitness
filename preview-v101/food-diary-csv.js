@@ -1,6 +1,6 @@
 // CSV import uses each row's date and reviews additions and corrections.
 // Manual food entries and the empty-only JSON restore remain protected.
-import {validateDiary,validateEntry,NUTRIENTS} from './food-diary-core.js';
+import {FOOD_LIMIT,validateDiary,validateEntry,NUTRIENTS} from './food-diary-core.js';
 
 export const FOOD_CSV_COLUMNS = Object.freeze(['date','name','occasion','servings',...NUTRIENTS]);
 const MAX_BYTES = 100_000,MAX_ROWS=100;
@@ -126,7 +126,7 @@ export function previewDailyFoodCsv(current,csv){
       throw Error('Food import ID already exists with different data. Nothing imported.');
     occupied.add(item.id);
   }
-  if(diary.entries.length+add.length>3000)throw Error('Food Diary would exceed 3,000 entries.');
+  if(diary.entries.length+add.length>FOOD_LIMIT)throw Error('Food Diary would exceed 6,000 entries.');
   return {dates:[...dates].sort(),add,skipped,updates,total:rows.length};
 }
 
