@@ -1797,8 +1797,11 @@ def check_food_csv(context, base, errors):
     expect(preview).to_contain_text("2 dates (2030-01-01 to 2030-01-02)")
     assert_absent(page)
     select_day(page, "2030-01-02")
+    asked = []
+    page.once("dialog", lambda dialog: (asked.append(dialog.message), dialog.accept()))  # Both days are after today.
     preview.get_by_role("button", name="Import 2 food entries").click()
     expect(page.locator("#fd-total-kcal")).to_have_text("300 kcal")
+    assert "2 dates are after today: 2030-01-01, 2030-01-02" in asked[0], asked
     select_day(page, "2030-01-01")
     expect(page.locator("#fd-total-kcal")).to_have_text("220 kcal")
     saved = get_store(page, FOOD_KEY)
