@@ -1,5 +1,6 @@
 import {previewCompletedCsv} from './completed-workout-csv.js';
 import {previewDailyFoodCsv} from './food-diary-csv.js';
+import {FOOD_LIMIT} from './food-diary-core.js';
 
 const MAX_FILES = 20;
 const limits = {workout: 1_000_000, food: 100_000};
@@ -90,7 +91,7 @@ export function previewFoodBatch(diary, files) {
     p.dates.forEach(date => dates.add(date));
     add.push(...p.add); skipped.push(...p.skipped); updates.push(...p.updates);
     total += p.total;
-    if (diary.entries.length + add.length > 3000) throw Error('Food Diary would exceed 3,000 entries.');
+    if (diary.entries.length + add.length > FOOD_LIMIT) throw Error('Food Diary would exceed 6,000 entries.');
     summaries.push({name: file.name, added: p.add.length, skipped: p.skipped.length, corrected: p.updates.length});
   });
   return {add, skipped, updates, total, dates: [...dates].sort(), files: summaries};
