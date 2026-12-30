@@ -583,7 +583,8 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
   // Daily has its own date. It never changes the workout date in Train.
   function showDay(date) {
     dateFromKey(date);
-    if (date > today()) throw Error('Choose today or an earlier day.');
+    // A check-in that was already saved for a later day can be corrected; a new one cannot be made.
+    if (date > today() && !state.metrics.some((m) => m.date === date)) throw Error('Choose today or an earlier day.');
     if (!mayLeave()) return false;
     dailyDate = date === today() ? null : date;
     goto('daily');
@@ -596,7 +597,9 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
   // "Today" moves on, but a day that was picked, a check-in being typed and a workout that was started keep theirs.
   function refresh() {
     const now = today(), newDay = now !== day;
-    if (!newDay && (!['dashboard', 'daily', 'report'].includes(page) || storedFood() === drawnFood)) return false;
+    const views = readViews(localStorage), newLook = JSON.stringify(views) !== JSON.stringify(statsViews);
+    statsViews = views; // Another window may have saved a different look or view.
+    if (!newDay && !(newLook && ['stats', 'tools'].includes(page)) && (!['dashboard', 'daily', 'report'].includes(page) || storedFood() === drawnFood)) return false;
     let sameSet = true;
     if (newDay) {
       const checkin = page === 'daily' && $('#metrics-form');
@@ -611,7 +614,7 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
         }
       }
       day = now;
-      if (['plan', 'tools'].includes(page)) return false; // Nothing there depends on the day until the next tap.
+      if (['plan', 'tools'].includes(page) && !newLook) return false; // Nothing there depends on the day until the next tap.
     }
     const { form, name } = document.activeElement ?? {};
     renderKeepingTyping(sameSet);
@@ -1004,6 +1007,8 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
           selectedWeekStart = week === mondayOf(today()) ? null : week; // The current week keeps following the calendar.
         }
         render();
+        // The keyboard stays where it was. "Current week" and "Back to today" disappear once used.
+        ($(`[data-action="${act}"]`) ?? $('[data-action="week-prev"]') ?? $(`[data-action="stats-tab"][data-value="${statsTab}"]`))?.focus({ preventScroll: true });
         return;
       }
       if (act === 'return-stage-cancel') {

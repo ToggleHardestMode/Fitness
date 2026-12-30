@@ -856,6 +856,44 @@ def check_right_day(context, base, errors):
     page.close()
 
 
+def check_last_findings(context, base, errors):
+    """Changing weeks keeps the keyboard's place, windows keep each other's look, and a later check-in can be corrected."""
+    page = context.new_page()
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.clock.set_fixed_time("2026-10-30T10:00:00")
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    page.evaluate("""async key => { const c = await import('./core.js'); const s = c.emptyState();
+      s.metrics = [{ date: '2026-10-31', weight: null, waist: null, calories: null, protein: null, sleep: null, recovery: 4 }];
+      localStorage.setItem(key, JSON.stringify(s)); }""", WORKOUT_KEY)
+    page.reload(wait_until="domcontentloaded")
+    views = "fitnesspilot.preview.v101.ui.stats-views.v1"
+
+    page.locator("button[data-page=stats]:visible").first.click()
+    page.locator("[data-action='week-prev']").focus()
+    page.keyboard.press("Enter")
+    assert page.evaluate("() => document.activeElement.dataset.action") == "week-prev"
+    page.keyboard.press("Enter")
+    page.locator("[data-action='week-current']").focus()
+    page.keyboard.press("Enter")
+    assert page.evaluate("() => document.activeElement.dataset.action") == "week-prev"
+
+    # Another window saves a look. Choosing a layout here must not put the old look back.
+    page.evaluate("key => localStorage.setItem(key, JSON.stringify({ app: 'classic' }))", views)
+    page.locator(".wk-design").evaluate("d => { d.open = true; }")
+    page.locator(".wk-design [data-tab=week][data-value=chart]").click()
+    saved = get_store(page, views)
+    assert (saved["app"], saved["week"]) == ("classic", "chart"), saved
+
+    page.locator("button[data-page=daily]:visible").first.click()
+    page.locator("#daily-later .dl-day").click()
+    assert page.locator("#metrics-form").get_attribute("data-date") == "2026-10-31"
+    page.locator("#metrics-form [name=recovery]").fill("2")
+    page.locator("#metrics-form [type=submit]").click()
+    assert [(m["date"], m["recovery"]) for m in get_store(page, WORKOUT_KEY)["metrics"]] == [("2026-10-31", 2)]
+    page.evaluate("() => localStorage.clear()")
+    page.close()
+
+
 def check_reduced_and_paused(context, base, errors):
     """Every screen follows the reduced set count, and no screen offers a paused lift. Recording a set stays possible."""
     page = context.new_page()
@@ -2288,6 +2326,7 @@ def smoke(repo, chromium_binary=None, headed=False):
                     check_daily(stats, base, errors)
                     check_reduced_and_paused(stats, base, errors)
                     check_right_day(stats, base, errors)
+                    check_last_findings(stats, base, errors)
                     check_symptom_entry(stats, base, errors)
                     check_edit_clash(stats, base, errors)
                     findings.append("Stats totals match a hand-checked V-taper week at three phone widths without changing storage.")

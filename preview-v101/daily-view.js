@@ -44,11 +44,16 @@ function dayRow(state, date, shown, { today, nice, fmt }) {
 export function dailyView(state, { dailyDate }, helpers, storage) {
   const today = helpers.today(), date = dailyDate ?? today;
   const days = Array.from({ length: 7 }, (_, back) => addDays(today, -back));
+  const later = state.metrics.map(m => m.date).filter(d => d > today).sort();
   return `<div class="dl-head"><div><h1>Daily</h1><span>${date === today ? 'Today' : DAY_NAMES[weekdayOf(date)]} · ${helpers.nice(date)}</span></div>
     ${date === today ? '' : `<button type="button" class="btn secondary" data-action="open-day" data-value="${today}">Today</button>`}
-    <input class="field" type="date" id="daily-date" aria-label="Check-in date" value="${date}" max="${today}"></div>
+    <input class="field" type="date" id="daily-date" aria-label="Check-in date" value="${date}" max="${date > today ? date : today}"></div>
+    ${date > today ? '<p class="hint" id="daily-later-note">This day has not come yet. You can correct what is saved for it.</p>' : ''}
     ${checkinForm(state.metrics.find(m => m.date === date) || {}, date, today)}
-    ${foodCard(storage, helpers, date)}
+    ${date > today ? '' : foodCard(storage, helpers, date)}
     <section class="card st-card" id="daily-week"><h2>Last 7 days</h2><p class="hint">Tap a day to fill it in or correct it.</p>
-    <ul class="dl-days">${days.map(day => dayRow(state, day, date, helpers)).join('')}</ul></section>`;
+    <ul class="dl-days">${days.map(day => dayRow(state, day, date, helpers)).join('')}</ul></section>
+    ${later.length ? `<section class="card st-card" id="daily-later"><h2>Dated after today</h2>
+    <p class="hint">Saved for a day that has not come yet, perhaps by mistake. Tap one to correct it.</p>
+    <ul class="dl-days">${later.map(day => dayRow(state, day, date, helpers)).join('')}</ul></section>` : ''}`;
 }
