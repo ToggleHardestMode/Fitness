@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="./pages.css">
 </head>
 <body>
-  <div class="preview-banner">FITNESSPILOT V15.26.122 · NUTRITION CHEATSHEET</div>
+  <div class="preview-banner">FITNESSPILOT V15.26.123 · NUTRITION CHEATSHEET</div>
   <main class="nj-main">
     <nav class="nj-shortcuts"><a class="btn secondary" href="./nutrition.html">← Nutrition</a><a class="btn secondary" href="./index.html">Dashboard</a><a class="btn secondary" href="./food-diary.html">Food Diary</a></nav>
     <header class="nj-header"><div class="eyebrow">Reference · Nutrition v1.1</div>
@@ -49,7 +49,7 @@
       <h2 id="vitamin-title">Vitamins — Singapore / International units</h2>
       <p class="hint">Choose the dietary reference system; values below are population recommendations for healthy adult men, not targets calculated from your meals. Changing systems does <strong>not</strong> mathematically convert Singapore RDA into an international RDA.</p>
       <label for="vitamin-standard" class="form-label">Daily reference system</label>
-      <select id="vitamin-standard" class="field" style="max-width:390px"><option value="sg">Singapore HealthHub (international fallback if unavailable)</option><option value="international">International / North American DRI</option></select>
+      <select id="vitamin-standard" class="field"><option value="sg">Singapore HealthHub (international fallback if unavailable)</option><option value="international">International / North American DRI</option></select>
       <p class="hint" id="vitamin-standard-note" aria-live="polite">Singapore HealthHub RDA where published.</p>
       <div class="nj-table-scroll"><table><thead><tr><th scope="col">Vitamin</th><th scope="col">Daily reference</th><th scope="col">Source / type</th><th scope="col">Important unit caveat</th></tr></thead>
       <tbody id="vitamin-table-body"><tr><th scope="row">Vitamin D</th><td>2.5 µg (100 IU)</td><td>Singapore RDA</td><td>1 µg vitamin D = 40 IU</td></tr></tbody></table></div>
@@ -61,7 +61,7 @@
       <form id="vitamin-convert-form" class="nj-fields">
         <label>Amount<input class="field" id="vitamin-input" type="number" step="any" min="0" max="1000000" placeholder="e.g. 600" required></label>
         <label>Convert<select class="field" id="vitamin-method"></select></label>
-        <div style="align-self:end"><button class="btn" type="submit">Convert</button></div>
+        <div class="nj-field-action"><button class="btn" type="submit">Convert</button></div>
       </form>
       <p class="hint" id="vitamin-result" role="status" aria-live="polite">Choose an amount and conversion.</p>
       <div class="nj-table-scroll"><table><thead><tr><th>Unit</th><th>Meaning</th><th>Conversion guidance</th></tr></thead><tbody>

@@ -27,3 +27,11 @@
 .nj-reference-card span{color:var(--look-muted, #dbd0c2);font-size:13px}
 .nj-steps{padding-left:22px;line-height:1.8}
 .nj-steps li{margin-bottom:9px}
+
+/* The page policy blocks inline styles, so these live here. */
+#vitamin-standard {
+  max-width: 390px;
+}
+.nj-field-action {
+  align-self: end;
+}
