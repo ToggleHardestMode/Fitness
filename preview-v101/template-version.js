@@ -1,4 +1,8 @@
 import { addWorkouts } from './core.js';
+import { hasPtLabel, requiresPtReview } from './exercise-clearance.js';
+
+const LABEL = ' [PT Review]';
+const labelled = (name, max) => name.slice(0, max - LABEL.length).trim() + LABEL;
 
 // Append a custom template instead of editing a template referenced by saved logs.
 // The original keeps its ID, exercise indices, history and weekday assignments.
@@ -40,11 +44,14 @@ export function createExerciseVersion(state, templateId, exerciseIndex, changes,
   if (name !== old.name || muscle !== old.muscle) delete revised.muscleDetail;
   if (note) revised.sourceNote = note;
   else delete revised.sourceNote;
+  // A customized exercise never loses its PT label.
+  if (requiresPtReview({}, old) && !requiresPtReview({}, revised)) revised.name = labelled(name, 80);
   const unchanged = ['name','muscle','sets','min','max','rest','sourceNote']
     .every(key => (revised[key] ?? '') === (old[key] ?? ''));
   if (unchanged) throw Error('Change at least one exercise field before saving a custom version.');
 
-  const nameStem = original.name.replace(/ · Custom \d+$/, '').slice(0, 45);
+  let nameStem = original.name.replace(/ · Custom \d+$/, '').slice(0, 45);
+  if (hasPtLabel(original.name) && !hasPtLabel(nameStem)) nameStem = labelled(nameStem.replace(/\s*\[[^\]]*$/, ''), 45);
   let n = 1, templateName;
   do {
     templateName = `${nameStem} · Custom ${n++}`;
@@ -57,7 +64,7 @@ export function createExerciseVersion(state, templateId, exerciseIndex, changes,
   const isLower = template.exercises.some(ex =>
     ['quads','hamstrings','glutes','calves'].includes(ex.muscle.toLowerCase()) ||
     /\b(squat|deadlift|lunge|leg press|split squat)\b/i.test(ex.name));
-  template.requiresClinicalReview = !!original.requiresClinicalReview ||
+  template.requiresClinicalReview = requiresPtReview(original) ||
     /\b(lower|legs?)\b/i.test(original.name) || isLower;
   const result = addWorkouts(state, [template], false, makeId);
   if (result.added !== 1) throw Error('Custom version was not added; review the exercise fields.');

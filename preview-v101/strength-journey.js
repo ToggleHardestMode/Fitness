@@ -1,6 +1,6 @@
 // Pure selectors: saved working sets only. No training records or targets are mutated.
 export const STRENGTH_RULE_VERSION = "strength-v1";
-import { linkedSources } from "./exercise-equivalence.js";
+import { linkedGroup, linkedSources } from "./exercise-equivalence.js";
 import { exerciseStep } from "./progression-steps.js";
 import { expectedSetCount } from "./active-sets.js";
 import { activeClearance, requiresPtReview } from "./exercise-clearance.js";
@@ -116,11 +116,58 @@ export function recommendNextExercise(state, selection) {
 // A lift without an earlier session has no session date to look from, so symptoms of this many days count.
 const NO_HISTORY_DAYS = 7;
 
+const latestOf = dates => dates.sort().at(-1) ?? null;
+// The last day this exercise was really done before this date. A later "Day 1" does not hide it.
+const lastDone = (state, {templateId, exerciseIndex}, date) => {
+  const count = expectedSetCount(state, templateId, exerciseIndex);
+  return latestOf((state.logs || []).filter(row => isValid(row) && row.templateId === templateId && row.exerciseIndex === exerciseIndex &&
+    row.date < date && Number.isInteger(row.set) && row.set >= 1 && row.set <= count).map(row => row.date));
+};
+const exerciseAt = (state, ref) => (state.templates || []).find(item => item.id === ref.templateId)?.exercises?.[ref.exerciseIndex];
+
+// Owner decision 2026-12-30: pain follows only the links the owner made. It lasts until a newer session of any exercise in the group.
+function linkedPause(state, {templateId, exerciseIndex, date}) {
+  const others = linkedGroup(state, templateId, exerciseIndex).filter(ref => exerciseAt(state, ref));
+  if (!others.length) return null;
+  const last = latestOf([{templateId, exerciseIndex}, ...others].map(ref => lastDone(state, ref, date)).filter(Boolean));
+  const found = (state.symptomLogs || []).filter(row => row.templateId != null && row.date <= date && isConcern(settledRow(row)) &&
+    (last ? row.date >= last : daysBetween(row.date, date) <= NO_HISTORY_DAYS))
+    .map(row => ({row, ref:others.find(ref => inScope(row, ref.templateId, ref.exerciseIndex))})).filter(({ref}) => ref)
+    .sort((a, b) => a.row.date.localeCompare(b.row.date)).at(-1);
+  if (!found) return null;
+  return "Concerning symptoms were recorded on " + found.row.date + " for a linked exercise: " + exerciseAt(state, found.ref).name + ", in " +
+    state.templates.find(item => item.id === found.ref.templateId).name + ". No target is suggested.";
+}
+
+// The same exercise in another workout, not linked: a line of information, never a pause. Null when there is nothing to say.
+const plainName = name => String(name ?? "").replace(/\[PT( Review)?\]|\(SS\d+\)/gi, " ").replace(/\s+/g, " ").trim().toLowerCase();
+export function sameNameSymptom(state, {templateId, exerciseIndex, date}) {
+  const name = plainName(exerciseAt(state, {templateId, exerciseIndex})?.name);
+  if (!name) return null;
+  const linked = linkedGroup(state, templateId, exerciseIndex);
+  const same = state.templates.flatMap(item => item.exercises.map((exercise, index) => ({templateId:item.id, exerciseIndex:index, exercise})))
+    .filter(ref => plainName(ref.exercise.name) === name);
+  const others = same.filter(ref => ref.templateId !== templateId &&
+    !linked.some(other => other.templateId === ref.templateId && other.exerciseIndex === ref.exerciseIndex));
+  const last = latestOf(same.map(ref => lastDone(state, ref, date)).filter(Boolean));
+  const row = (state.symptomLogs || []).filter(entry => entry.templateId != null && entry.date <= date && daysBetween(entry.date, date) <= MAX_BREAK_DAYS &&
+    (!last || entry.date >= last) && isConcern(settledRow(entry)) && others.some(ref => inScope(entry, ref.templateId, ref.exerciseIndex)))
+    .sort((a, b) => a.date.localeCompare(b.date)).at(-1);
+  return row ? {date:row.date, workout:state.templates.find(item => item.id === row.templateId).name, whole:row.exerciseIndex == null} : null;
+}
+
 // Why symptoms pause this exercise on this date, or null. The same answer for loaded, timed and [PT Review] exercises.
 function symptomPause(state, {templateId, exerciseIndex, date, template, exercise, latest}) {
   const weakness = openWeakness(state, date);
   if (weakness) return "Weakness or a walking change was recorded on " + weakness + ". Every lift stays paused. New or worsening weakness " +
     "needs prompt medical assessment. Once it has been assessed or has resolved, save a General symptom entry with “No change noticed” and confirm.";
+  const earlier = state.strengthJourneyStartDate ? lastDone(state, {templateId, exerciseIndex}, date) : null; // Hidden by "Day 1".
+  return ownPause(state, {templateId, exerciseIndex, date, template, exercise, latest}) ??
+    (earlier ? ownPause(state, {templateId, exerciseIndex, date, template, exercise, latest:{date:earlier}}) : null) ??
+    linkedPause(state, {templateId, exerciseIndex, date});
+}
+
+function ownPause(state, {templateId, exerciseIndex, date, template, exercise, latest}) {
   const concerns = row => pauses(settledRow(row), template, exercise);
   if (latest && responseDetails(state, latest.date, templateId, exerciseIndex, concerns).status === "concerning")
     return "Concerning symptoms were recorded. No target is suggested.";

@@ -28,6 +28,7 @@ export function equivalencePanel(state, {templateId, exerciseIndex}) {
     options + '</select><button class="btn secondary" type="button" data-action="equivalence-link">Link earlier history</button></div>' :
     '<p class="hint">No other workout has an exercise that can be linked here.</p>';
   return '<section class="eq-panel" aria-label="Linked exercise history"><h3>Earlier history</h3>' + list + form +
-    '<p class="hint">A link only shows the earlier exercise on the Strength Journey chart and as a starting-weight reference. ' +
+    '<p class="hint">Link exercises that are the same movement. Pain logged for one linked exercise also pauses the other. ' +
+    'The earlier sessions also show on the Strength Journey chart and as a starting-weight reference. ' +
     'Progression suggestions still use only this exercise\'s own sessions. No saved sets are changed, and nothing is linked automatically.</p></section>';
 }
