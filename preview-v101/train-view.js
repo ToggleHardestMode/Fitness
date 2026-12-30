@@ -6,6 +6,7 @@ import { equivalencePanel } from './exercise-equivalence-ui.js';
 import { effortHint, effortQuickLabel } from './floating-rest.js';
 import { controlledSaveLabel, EFFORT_CHOICES, effortSummary, QUICK_RPE, recordSaveLabel } from './focus-quick-entry.js';
 import { workoutProgress } from './home-view.js';
+import { laterDatesNote } from './batch-import.js';
 import { esc } from './html.js';
 import { countLabel, weightLabel } from './set-units.js';
 import { repeatLastSessionSet } from './quick-repeat.js';
@@ -14,11 +15,13 @@ import { sameNameSymptom } from './strength-journey.js';
 import { strengthNextSession, strengthWorkoutDay } from './strength-journey-ui.js';
 import { symptomPanel } from './symptom-ui.js';
 
-function completedCsvPanel(pending, selected, fmt) {
+function completedCsvPanel(pending, selected, fmt, today) {
+  const later = pending ? laterDatesNote(pending.add, today) : '';
   const preview = pending
     ? '<div class="completed-csv-preview" role="status"><strong>Completed-session import preview</strong>' +
       '<p>' + pending.add.length + ' new working set(s) to add · ' + pending.skipped.length +
       ' identical set(s) already saved · dates: ' + pending.days.map(esc).join(', ') + '</p>' +
+      (later ? '<p class="notice warn" id="csv-later">' + later + '</p>' : '') +
       (pending.files ? '<details class="volume-explanation" open><summary>' + pending.files.length +
         ' file(s) reviewed</summary>' + pending.files.map(file =>
         '<p>' + esc(file.name) + ' · ' + file.added + ' new · ' + file.skipped +
@@ -290,6 +293,6 @@ export function trainView(state, selection, helpers) {
     ${exercises}
     ${workout ? '<p class="hint">Saved working sets only. No clinical clearance is implied.</p>' : ''}
     ${workout ? strengthWorkoutDay(state, { templateId: selected, date: activeDate }) : ''}
-    ${completedCsvPanel(pendingCompletedCsv, selected, fmt)}
+    ${completedCsvPanel(pendingCompletedCsv, selected, fmt, today())}
     ${recoveryLine(metrics, activeDate, nice)}${symptomPanel(activeDate, state, selected, listed)}`;
 }

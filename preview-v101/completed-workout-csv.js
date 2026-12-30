@@ -6,6 +6,8 @@ const FIELDS = [...REQUIRED,'rpe','template_id','exercise_index','difficulty','t
 const MAX_SIZE = 1_000_000;
 const clean = value => String(value ?? '').trim();
 const equalName = (a,b) => clean(a).toLocaleLowerCase('en') === clean(b).toLocaleLowerCase('en');
+// Our own CSV puts ' before names a spreadsheet would run as a formula.
+const namedAs = (text,name) => equalName(text,name) || (/^[=+@-]/.test(clean(name)) && equalName(text,"'"+clean(name)));
 const keyFor = (date,id,index,set) => [date,id,index,set].join('|');
 const csvCell = value => {
   let text=String(value ?? '');
@@ -55,16 +57,16 @@ function splitCsv(text) {
 function resolve(state,row,line) {
   const found = row.template_id
     ? state.templates.filter(t=>t.id===row.template_id)
-    : state.templates.filter(t=>equalName(t.name,row.workout));
+    : state.templates.filter(t=>namedAs(row.workout,t.name));
   if(found.length!==1)throw Error("CSV row "+line+": workout '"+row.workout+"' "+(found.length?'is ambiguous':'is not in your library')+". Import its template separately first.");
   const template=found[0];
-  if(!equalName(template.name,row.workout))throw Error('CSV row '+line+': workout name does not match its template_id.');
+  if(!namedAs(row.workout,template.name))throw Error('CSV row '+line+': workout name does not match its template_id.');
   const positions=template.exercises.map((exercise,index)=>({exercise,index}))
-    .filter(item=>equalName(item.exercise.name,row.exercise));
+    .filter(item=>namedAs(row.exercise,item.exercise.name));
   let index;
   if(row.exercise_index) {
     index=intRange(row.exercise_index,'CSV row '+line+' exercise_index',1,template.exercises.length)-1;
-    if(!equalName(template.exercises[index].name,row.exercise))
+    if(!namedAs(row.exercise,template.exercises[index].name))
       throw Error('CSV row '+line+': exercise name and exercise_index disagree.');
   } else if(positions.length===1) index=positions[0].index;
   else throw Error("CSV row "+line+": exercise '"+row.exercise+"' is "+(positions.length?'ambiguous':'not in this workout')+". Download this workout's CSV for its exact exercise_index.");

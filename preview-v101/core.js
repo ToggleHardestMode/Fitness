@@ -292,16 +292,39 @@ export function bestSets(state) {
   }
   return [...map.values()].sort((a,b)=>b.kg-a.kg || a.exerciseName.localeCompare(b.exerciseName));
 }
-// For a backup file only. Records already in the app are never refused for this, so they can always be opened.
+// For a backup file only. Records already in the app are never refused or changed for this, so they can always be opened.
+export function readBackupText(text) {
+  let value;
+  try { value = JSON.parse(text); } catch { fail("This file is empty, damaged or not a FitnessPilot backup. Nothing was restored."); }
+  return validateImport(value);
+}
+const NUMBERS = { logs: ["exerciseIndex", "set", "kg", "reps", "rpe", "rest"], metrics: ["weight", "waist", "calories", "protein", "sleep", "recovery"], exercises: ["sets", "min", "max", "rest"] };
+// Every number field of a backup, with where it is. Anything that is not a record is left for validateBackup to refuse.
+function numberFields(value) {
+  const list = rows => Array.isArray(rows) ? rows.filter(row => row && typeof row === "object") : [], templates = list(value?.templates);
+  return [...templates.map(t => [t, ["day"], t.name]), ...templates.flatMap(t => list(t.exercises).map(e => [e, NUMBERS.exercises, e.name])),
+    ...list(value?.logs).map(l => [l, NUMBERS.logs, `${l.date}, set ${l.set}`]), ...list(value?.metrics).map(m => [m, NUMBERS.metrics, `check-in of ${m.date}`]),
+    ...list([value?.reminder]).map(r => [r, ["hour", "minute", "lead"], "reminder"])];
+}
 export function validateImport(value) {
-  const clean = validateBackup(value);
+  const next = structuredClone(value);
+  // The app always writes numbers. In an edited file "20" is read as 20; anything less clear is refused.
+  for (const [row, keys] of numberFields(next)) for (const key of keys)
+    if (typeof row[key] === "string" && /^\d+(\.\d+)?$/.test(row[key].trim())) row[key] = Number(row[key]);
+  const clean = validateBackup(next);
   for (const l of clean.logs) for (const [key, what] of [["kg", "weight"], ["reps", "number of reps"]])
-    if (typeof l[key] !== "number") fail(`This backup has a set without a valid ${what}: ${l.date}, set ${l.set}. Nothing was restored.`);
+    if (l[key] == null) fail(`This backup has a set without a valid ${what}: ${l.date}, set ${l.set}. Nothing was restored.`);
+  for (const [row, keys, place] of numberFields(clean)) for (const key of keys)
+    if (row[key] != null && typeof row[key] !== "number") fail(`This backup has an unreadable value for ${key}: ${place}. Nothing was restored.`);
   return clean;
+}
+function eachReadable(list, what) {
+  list.forEach((row, i) => { if (!row || typeof row !== "object" || Array.isArray(row)) fail(`These records contain an unreadable ${what} (number ${i + 1}).`); });
 }
 export function validateBackup(value) {
   if (!value || value.version !== 1 || !Array.isArray(value.templates) || !Array.isArray(value.logs) || !Array.isArray(value.metrics) || !value.assignments || typeof value.assignments !== "object") fail("Not a compatible FitnessPilot backup.");
   if (value.templates.length > 500 || value.logs.length > 100000 || value.metrics.length > 50000) fail("Backup exceeds supported size.");
+  eachReadable(value.templates, "workout"); eachReadable(value.logs, "set"); eachReadable(value.metrics, "check-in");
   const tids = new Set();
   for (const t of value.templates) {
     limited(t.id, "Template ID", 140); limited(t.name, "Workout name", 60);
@@ -312,6 +335,7 @@ export function validateBackup(value) {
     if (tids.has(t.id)) fail("Backup has duplicate template IDs.");
     tids.add(t.id);
     if (!Array.isArray(t.exercises) || !t.exercises.length || t.exercises.length > 200) fail("Backup contains an invalid exercise list.");
+    eachReadable(t.exercises, "exercise");
     t.exercises.forEach(e => {
       limited(e.name, "Exercise name", 80); limited(e.muscle, "Muscle", 40);
       intRange(e.sets, "Sets", 1, 10); intRange(e.min, "Minimum reps", 1, 100);
