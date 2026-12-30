@@ -26,7 +26,11 @@ export function readViews(storage) {
 }
 export function saveView(storage, views, tab, id) {
   if (!STATS_VIEWS[tab] || !listed(tab, id)) throw Error('Choose a listed view.');
-  const next = {...views, [tab]:id};
+  let stored = null;
+  try { stored = JSON.parse(storage.getItem(VIEWS_KEY)); } catch { /* Missing or damaged: keep this window's choices. */ }
+  // Another window may have saved a different choice, so only the one made here changes.
+  const next = Object.fromEntries(Object.keys(STATS_VIEWS).map(key => [key, listed(key, stored?.[key]) ? stored[key] : viewOf(key, views)]));
+  next[tab] = id;
   try { storage.setItem(VIEWS_KEY, JSON.stringify(next)); }
   catch { throw Error('Could not save the chosen view. Nothing changed.'); }
   return next;
