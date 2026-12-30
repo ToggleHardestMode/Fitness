@@ -1986,13 +1986,10 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
           )
         )
           return;
-        const open = customizing;
-        customizing = null; // Saving draws the screen again, without the form.
-        try { commit(out.state, `Custom workout "${out.template.name}" added. Assign it in Plan when ready.`); }
-        catch (error) {
-          customizing = open;
-          throw error;
-        }
+        // The form stays until the save went through: another window may have saved first, and then nothing typed may be lost.
+        commit(out.state, `Custom workout "${out.template.name}" added. Assign it in Plan when ready.`);
+        customizing = null;
+        render();
         return;
       }
       if (form.id === 'schedule-form') {
