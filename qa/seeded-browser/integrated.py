@@ -665,7 +665,7 @@ def check_stats(context, base, errors):
 
 
 def check_app_look(context, base, errors):
-    """Calm by default on every page; Dark and gold is one tap away, is remembered, and changes no record."""
+    """Calm by default on every page; every other look is one tap away, is remembered, and changes no record."""
     page = context.new_page()
     page.on("pageerror", lambda exc: errors.append(str(exc)))
     page.emulate_media(color_scheme="light")
@@ -675,7 +675,9 @@ def check_app_look(context, base, errors):
     before = page.evaluate("() => ({...localStorage})")
     assert page.evaluate(background) == calm
     go(page, "tools")
-    for name, colour in (("classic", dark), ("calm", calm), ("classic", dark)):
+    looks = {"blend": "rgb(16, 24, 39)", "bold": "rgb(0, 0, 0)", "blue": "rgb(243, 244, 246)", "gold": "rgb(233, 236, 239)",
+             "orange": "rgb(244, 246, 249)", "green": "rgb(243, 244, 241)", "lime": "rgb(246, 249, 253)"}
+    for name, colour in (("classic", dark), ("calm", calm), *looks.items(), ("classic", dark)):
         page.locator(f"[data-action='app-look'][data-value='{name}']").click()
         assert page.evaluate("() => document.activeElement.dataset.value") == name
         assert page.locator(f"[data-action='app-look'][data-value='{name}'][aria-pressed='true']").count() == 1
@@ -684,9 +686,22 @@ def check_app_look(context, base, errors):
             go(page, view)
             assert page.evaluate(background) == colour or view == "stats", (name, view)
             assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), (name, view)
-    for name in ("index", "food-diary", "nutrition", "nutrition-cheatsheet", "encrypted-backup", "compare-exports", "qa"):
+    pages = ("index", "food-diary", "nutrition", "nutrition-cheatsheet", "encrypted-backup", "compare-exports", "qa")
+    for name in pages:
         page.goto(f"{base}/{name}.html", wait_until="domcontentloaded")
         assert page.evaluate("() => document.documentElement.dataset.appLook") == "classic", name
+    # A separate page has the chosen look too. The Week tab keeps its own design until App is chosen there.
+    views = "fitnesspilot.preview.v101.ui.stats-views.v1"
+    for name in pages:
+        page.evaluate("key => localStorage.setItem(key, JSON.stringify({ app: 'gold' }))", views)
+        page.goto(f"{base}/{name}.html", wait_until="load")
+        assert page.evaluate(background) == looks["gold"], name
+    for look, colour in (("calm", calm), ("lime", looks["lime"]), ("app", looks["gold"])):
+        page.evaluate("([key, look]) => localStorage.setItem(key, JSON.stringify({ app: 'gold', look }))", [views, look])
+        page.goto(base + "/index.html", wait_until="domcontentloaded")
+        go(page, "stats")
+        assert page.evaluate(background) == colour, look
+    page.evaluate("key => localStorage.setItem(key, JSON.stringify({ app: 'classic' }))", views)
     after = page.evaluate("() => ({...localStorage})")
     assert json.loads(after.pop("fitnesspilot.preview.v101.ui.stats-views.v1"))["app"] == "classic"
     before.pop("fitnesspilot.preview.v101.ui.stats-views.v1", None)

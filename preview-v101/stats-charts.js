@@ -15,7 +15,7 @@ export const STATS_VIEWS = {
   look:[['calm','Calm','Grey, white and blue'], ['app','App','The app look chosen in Tools'], ['blend','Blend','Calm, in the app\'s dark colours'], ['bold','Bold','Largest numbers'],
     ['blue','Blue','White cards, bright blue'], ['gold','Ink and gold','Heavy rules, no cards'], ['orange','Orange','White cards, orange'], ['green','Green','Soft paper, green'],
     ['lime','Lime','Navy and lime']],
-  app:[['calm','Calm'], ['classic','Dark and gold']] // The whole app; look.js reads it before the page is drawn.
+  app:[['calm','Calm'], ['classic','Dark and gold'], ['blend','Blend'], ['bold','Bold'], ['blue','Blue'], ['gold','Ink and gold'], ['orange','Orange'], ['green','Green'], ['lime','Lime']] // The whole app; look.js reads it before the page is drawn.
 };
 const listed = (tab, id) => STATS_VIEWS[tab].some(([known]) => known === id);
 export const viewOf = (tab, views) => listed(tab, views?.[tab]) ? views[tab] : STATS_VIEWS[tab][0][0];

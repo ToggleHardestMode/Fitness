@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { emptyState } from '../preview-v101/core.js';
-import { VIEWS_KEY, readViews, saveView } from '../preview-v101/stats-charts.js';
+import { STATS_VIEWS, VIEWS_KEY, readViews, saveView } from '../preview-v101/stats-charts.js';
 import { toolsView } from '../preview-v101/tools-view.js';
 
 const read = name => readFileSync(new URL('../preview-v101/' + name, import.meta.url), 'utf8');
@@ -71,9 +71,36 @@ test('look.js reads the saved choice, and shows Calm when it is missing or damag
   for (const bad of [null, '', '{', 'null', '[]', '{"app":"gone"}', '{"app":{}}', Error]) assert.deepEqual(run(bad), ['calm', '#f2f3f1']);
   assert.deepEqual(run('{"app":"calm"}', true), ['calm', '#101214']);
   assert.deepEqual(run('{"app":"classic"}', true), ['classic', '#101827']);
+  assert.deepEqual(run('{"app":"toString"}'), ['calm', '#f2f3f1']);
+  // Each other look fills Calm's slots with its own colours, and the browser bar matches the page behind it.
+  const css = read('tokens.css'), [light, night] = [css.replace(/@media[^{]*dark[^]*?\n\}/g, ''), [...css.matchAll(/@media[^{]*dark[^]*?\n\}/g)].join('')];
+  const paper = (sheet, id) => [...sheet.matchAll(/([^{};]+)\{([^{}]*)\}/g)].filter(([, selector, body]) => selector.includes(`[data-app-theme="${id}"]`) && body.includes('--wk-paper'))
+    .map(([, , body]) => body.match(/--wk-paper: (#\w+)/)[1]).at(-1);
+  for (const [id] of STATS_VIEWS.app.filter(([id]) => id !== 'calm' && id !== 'classic')) {
+    const saved = JSON.stringify({ app: id });
+    assert.ok(paper(light, id), id + ' has colours of its own');
+    assert.deepEqual(run(saved), ['calm', paper(light, id)], id);
+    assert.deepEqual(run(saved, true), ['calm', paper(night, id) ?? paper(light, id)], id + ' in the dark');
+  }
 });
 
-test('Tools offers both looks and the choice is kept with the other views', () => {
+// WCAG contrast of the colours that carry words, warnings and results.
+test('every look is readable in light and dark', () => {
+  const css = read('tokens.css').replace(/\/\*[^]*?\*\//g, ''), night = [...css.matchAll(/@media[^{]*dark[^]*?\n\}/g)].join(''), light = css.replace(/@media[^{]*dark[^]*?\n\}/g, '');
+  const rules = (sheet, id) => Object.assign({}, ...[...sheet.matchAll(/([^{};]+)\{([^{}]*)\}/g)]
+    .filter(([, selector]) => id === 'calm' ? selector.includes('.wk-page), :root[data-app-look') : selector.trim().split(' ').length < 9 && selector.includes(`[data-app-theme="${id}"]`) && !/\)\) [:.]/.test(selector))
+    .map(([, , body]) => Object.fromEntries([...body.matchAll(/--wk-([a-z-]+): (#[0-9a-f]{3,6})/g)].map(([, name, colour]) => [name, colour]))));
+  const level = hex => { const h = hex.length === 4 ? [...hex.slice(1)].map(c => c + c).join('') : hex.slice(1);
+    const [r, g, b] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+  const contrast = (a, b) => { const [x, y] = [level(a), level(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+  for (const [id] of STATS_VIEWS.app.filter(([id]) => id !== 'classic')) for (const isDark of [false, true]) {
+    const c = { ...rules(light, 'calm'), ...(isDark ? rules(night, 'calm') : {}), ...rules(light, id), ...(isDark ? rules(night, id) : {}) };
+    for (const [ink, on] of [['ink', 'paper'], ['ink', 'surface'], ['muted', 'paper'], ['muted', 'surface'], ['mark', 'surface'], ['on', 'mark'], ['good', 'surface'], ['mid', 'surface'], ['low', 'surface'], ...(c.gold ? [['on-gold', 'gold']] : [])])
+      assert.ok(contrast(c[ink], c[on]) >= 4.5, `${id} ${isDark ? 'dark' : 'light'}: ${ink} on ${on} is ${contrast(c[ink], c[on]).toFixed(2)}`);
+  }
+});
+
+test('Tools offers every look and the choice is kept with the other views', () => {
   const store = new Map(), storage = {getItem:key => store.get(key) ?? null, setItem:(key, value) => store.set(key, value)};
   const page = views => toolsView(emptyState(), {views}, {shellHeading:() => '', heading:() => '', today:() => '2026-12-24', timerRemaining:() => ''}, storage);
   const pressed = html => html.match(/data-action="app-look" data-value="(\w+)" aria-pressed="true"/g);
@@ -81,5 +108,11 @@ test('Tools offers both looks and the choice is kept with the other views', () =
   saveView(storage, {...readViews(storage), week:'chart'}, 'app', 'classic');
   assert.equal(readViews(storage).week, 'chart');
   assert.deepEqual(pressed(page(readViews(storage))), ['data-action="app-look" data-value="classic" aria-pressed="true"']);
+  for (const [id, name] of STATS_VIEWS.app) {
+    const html = page(saveView(storage, readViews(storage), 'app', id));
+    assert.deepEqual(pressed(html), [`data-action="app-look" data-value="${id}" aria-pressed="true"`]);
+    assert.ok(html.includes(`aria-pressed="true">${name}</button>`), name);
+  }
+  assert.equal(readViews(storage).week, 'chart');
   assert.deepEqual([...store.keys()], [VIEWS_KEY]);
 });

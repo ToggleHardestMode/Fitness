@@ -29,7 +29,7 @@
 /* Every fixed colour in the app is var(--look-slot, its dark and gold colour). Without the values below, the app is dark and gold.
    Blend and Bold on the Week tab keep the dark frame, so Calm steps aside for them. */
 :root[data-app-look="calm"]:not(:has([data-look="blend"], [data-look="bold"])) {
-  --look-scheme: light dark; --look-font: var(--wk-font); --look-text-shadow: none; --look-shadow: none; --look-frame: transparent;
+  --look-scheme: var(--wk-scheme, light dark); --look-font: var(--wk-font); --look-text-shadow: none; --look-shadow: none; --look-frame: transparent;
   --look-paper: var(--wk-paper); --look-card: var(--wk-surface); --look-raised: color-mix(in srgb, var(--wk-paper) 55%, var(--wk-surface));
   --look-ink: var(--wk-ink); --look-muted: var(--wk-muted); --look-line: var(--wk-line); --look-edge: color-mix(in srgb, var(--wk-muted) 78%, var(--wk-surface));
   --look-mark: var(--wk-mark); --look-half: var(--wk-half); --look-on: var(--wk-on); --look-good: var(--wk-good); --look-warn: var(--wk-mid); --look-low: var(--wk-low);
@@ -37,3 +37,67 @@
   --look-sel: color-mix(in srgb, var(--wk-mark) 15%, var(--wk-surface)); --look-good-bg: color-mix(in srgb, var(--wk-good) 12%, var(--wk-surface));
   --look-warn-bg: color-mix(in srgb, var(--wk-mid) 13%, var(--wk-surface)); --look-low-bg: color-mix(in srgb, var(--wk-low) 13%, var(--wk-surface));
 }
+
+/* The other looks: for the Week tab when chosen there, and for the whole app when chosen in Tools. A Week design of its own always wins on that tab. */
+:root:has([data-look="blue"]), :root[data-app-theme="blue"]:not(:has(.wk-page, [data-look="blend"], [data-look="bold"])) {
+  --wk-paper: #f3f4f6; --wk-ink: #14171a; --wk-muted: #586069; --wk-line: #dcdfe4; --wk-track: #e6e9ee;
+  --wk-mark: #2453c9; --wk-half: #9db5ee; --wk-low: #b42318; --wk-mid: #8a4500; --wk-good: #17703a;
+}
+:root:has([data-look="gold"]), :root[data-app-theme="gold"]:not(:has(.wk-page, [data-look="blend"], [data-look="bold"])) {
+  --wk-paper: #e9ecef; --wk-surface: #e9ecef; --wk-ink: #17202b; --wk-muted: #4b5765; --wk-line: #b4bcc6; --wk-track: #d0d6dd;
+  --wk-mark: #17202b; --wk-half: #7b8695; --wk-low: #9c2f14; --wk-mid: #6a4e00; --wk-good: #1c5f3c; --wk-gold: #e2a700; --wk-on-gold: #17202b;
+}
+:root:has([data-look="orange"]), :root[data-app-theme="orange"]:not(:has(.wk-page, [data-look="blend"], [data-look="bold"])) {
+  --wk-paper: #f4f6f9; --wk-ink: #0f172a; --wk-muted: #4b5768; --wk-line: #dde3ea; --wk-track: #e6eaf0;
+  --wk-mark: #c2410c; --wk-half: #fdba74; --wk-low: #b91c1c; --wk-mid: #854d0e; --wk-good: #15703a;
+}
+:root:has([data-look="green"]), :root[data-app-theme="green"]:not(:has(.wk-page, [data-look="blend"], [data-look="bold"])) {
+  --wk-paper: #f3f4f1; --wk-ink: #16191a; --wk-muted: #5b6163; --wk-line: #d9dcd7; --wk-track: #e4e7e2;
+  --wk-mark: #1d6a57; --wk-half: #8fbfae; --wk-low: #a8401b; --wk-mid: #7a5600; --wk-good: #1d6a57;
+}
+:root:has([data-look="lime"]), :root[data-app-theme="lime"]:not(:has(.wk-page, [data-look="blend"], [data-look="bold"])) {
+  --wk-paper: #f6f9fd; --wk-surface: #f6f9fd; --wk-ink: #020a30; --wk-muted: #505b6a; --wk-line: #b9c2cd; --wk-track: #dde4ec;
+  --wk-mark: #020a30; --wk-half: #7f8db5; --wk-low: #a3181a; --wk-mid: #7a5600; --wk-good: #2c661e; --wk-lime: #c5ec2f;
+}
+@media (prefers-color-scheme: dark) {
+  :root:has([data-look="blue"]), :root[data-app-theme="blue"]:not(:has(.wk-page, [data-look="blend"], [data-look="bold"])) {
+    --wk-paper: #0e1013; --wk-ink: #eceef1; --wk-muted: #a3aab4; --wk-line: #2f353d; --wk-track: #262b33;
+    --wk-mark: #84a8ff; --wk-half: #41599a; --wk-low: #ff8f84; --wk-mid: #ffb766; --wk-good: #74d394;
+  }
+  :root:has([data-look="gold"]), :root[data-app-theme="gold"]:not(:has(.wk-page, [data-look="blend"], [data-look="bold"])) {
+    --wk-paper: #1b2129; --wk-surface: #1b2129; --wk-ink: #e8ebee; --wk-muted: #a9b3bf; --wk-line: #3d4652; --wk-track: #323b46;
+    --wk-mark: #e8ebee; --wk-half: #8c96a3; --wk-on: #1b2129; --wk-low: #ff9d80; --wk-mid: #f2c230; --wk-good: #86cfa8; --wk-gold: #f2c230;
+  }
+  :root:has([data-look="orange"]), :root[data-app-theme="orange"]:not(:has(.wk-page, [data-look="blend"], [data-look="bold"])) {
+    --wk-paper: #0a0d13; --wk-surface: #141922; --wk-ink: #f1f5f9; --wk-muted: #a3aebe; --wk-line: #2b3444; --wk-track: #222a38;
+    --wk-mark: #fda769; --wk-half: #9a5424; --wk-on: #1a0e05; --wk-low: #fca5a5; --wk-mid: #fde047; --wk-good: #4ade80;
+  }
+  :root:has([data-look="green"]), :root[data-app-theme="green"]:not(:has(.wk-page, [data-look="blend"], [data-look="bold"])) {
+    --wk-paper: #101312; --wk-surface: #181c1b; --wk-ink: #e9ece8; --wk-muted: #a3aaa7; --wk-line: #2c3230; --wk-track: #262c2a;
+    --wk-mark: #6fc4a8; --wk-half: #33715e; --wk-low: #f0946a; --wk-mid: #e5c069; --wk-good: #6fc4a8;
+  }
+  :root:has([data-look="lime"]), :root[data-app-theme="lime"]:not(:has(.wk-page, [data-look="blend"], [data-look="bold"])) {
+    --wk-paper: #0b0f18; --wk-surface: #0b0f18; --wk-ink: #eaeef4; --wk-muted: #a9b3c0; --wk-line: #2f3849; --wk-track: #232b3a;
+    --wk-mark: #c5ec2f; --wk-half: #6d8420; --wk-on: #020a30; --wk-low: #ff8f84; --wk-mid: #f2c230; --wk-good: #86d98f;
+  }
+}
+:root[data-app-look="calm"]:is([data-app-theme="blue"], [data-app-theme="gold"], [data-app-theme="orange"], [data-app-theme="green"], [data-app-theme="lime"], [data-app-theme="blend"], [data-app-theme="bold"]):not(:has(.wk-page, [data-look="blend"], [data-look="bold"])) { --wk-font: -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; }
+:root[data-app-look="calm"]:is([data-app-theme="blue"], [data-app-theme="gold"], [data-app-theme="orange"], [data-app-theme="green"], [data-app-theme="lime"], [data-app-theme="blend"], [data-app-theme="bold"]):not(:has(.wk-page, [data-look="blend"], [data-look="bold"])) :is(body, button, input, select, textarea) { word-spacing: normal; }
+/* Blend and Bold are dark whatever the phone is set to. */
+:root[data-app-look="calm"]:is([data-app-theme="blend"], [data-app-theme="bold"]):not(:has(.wk-page, [data-look="blend"], [data-look="bold"])) {
+  color-scheme: dark; --wk-scheme: dark; --wk-paper: #101827; --wk-surface: #1b2030; --wk-ink: #f5ecdd; --wk-muted: #cfc5c2; --wk-line: #343a52; --wk-track: #2b3045;
+  --wk-mark: #e6c587; --wk-half: #5d8fd6; --wk-on: #241e24; --wk-low: #ffb59e; --wk-mid: #ffe1a0; --wk-good: #9be1c1;
+}
+:root[data-app-look="calm"][data-app-theme="bold"]:not(:has(.wk-page, [data-look="blend"], [data-look="bold"])) {
+  --wk-paper: #000; --wk-surface: #05070c; --wk-ink: #fff; --wk-muted: #d5d8e4; --wk-line: #4a5170; --wk-track: #262b3d;
+  --wk-mark: #ffd15c; --wk-half: #6fa8ff; --wk-on: #000; --wk-low: #ff9d80; --wk-mid: #ffe08a; --wk-good: #7ff0b4;
+}
+:root[data-app-look="calm"][data-app-theme="bold"]:not(:has(.wk-page, [data-look="blend"], [data-look="bold"])) :is(.card, .codex-quest, .v151-gold-summary, .fp-adventurer, .nj-panel, .sj-journey, .hero, .fd-panel) { border: 2px solid var(--wk-line); }
+:root[data-app-look="calm"][data-app-theme="bold"]:not(:has(.wk-page, [data-look="blend"], [data-look="bold"])) :is(h1, h2, h3, .btn) { font-weight: 800; }
+/* Ink and gold, and Lime: heavy rules instead of cards. */
+:root[data-app-look="calm"]:is([data-app-theme="gold"], [data-app-theme="lime"]):not(:has(.wk-page, [data-look="blend"], [data-look="bold"])) :is(.card, .codex-quest, .v151-gold-summary, .fp-adventurer, .nj-panel, .sj-journey, .hero, .fd-panel) { border-top: 3px solid var(--wk-ink); border-radius: 0; }
+:root[data-app-look="calm"]:is([data-app-theme="gold"], [data-app-theme="lime"]):not(:has(.wk-page, [data-look="blend"], [data-look="bold"])) :is(.btn, input, select, textarea) { border-radius: 6px; }
+:root[data-app-look="calm"]:is([data-app-theme="gold"], [data-app-theme="lime"]):not(:has(.wk-page, [data-look="blend"], [data-look="bold"])) :is(h1, h2, h3) { font-weight: 750; }
+:root[data-app-look="calm"][data-app-theme="gold"]:not(:has(.wk-page, [data-look="blend"], [data-look="bold"])) :is(.btn:not(.secondary, .danger, .ghost), .tab.active) { background: var(--wk-gold); color: var(--wk-on-gold); border-color: var(--wk-gold); }
+:root[data-app-look="calm"][data-app-theme="gold"]:not(:has(.wk-page, [data-look="blend"], [data-look="bold"])) .tab.active svg { color: var(--wk-on-gold); }
+:root[data-app-look="calm"][data-app-theme="lime"]:not(:has(.wk-page, [data-look="blend"], [data-look="bold"])) h1 { font-weight: 800; text-transform: uppercase; }
