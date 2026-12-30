@@ -224,7 +224,7 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
       note.textContent = `Not saved yet: your ${form === checkin ? 'check-in' : 'symptom entry'} for ${
         form.dataset.date === today() ? 'today' : form.dataset.date} is back after the app reloaded. Check it, then save. `;
       discard.type = 'button';
-      discard.className = 'btn secondary small-btn';
+      discard.className = 'btn secondary';
       discard.dataset.action = 'form-draft-discard';
       discard.textContent = 'Discard entry';
       note.append(discard);
@@ -639,7 +639,7 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
     note.textContent = `Not saved yet: your entries for ${day} are back after the app reloaded. Check them, then save. `;
     const discard = document.createElement('button');
     discard.type = 'button';
-    discard.className = 'btn secondary small-btn';
+    discard.className = 'btn secondary';
     discard.dataset.action = 'draft-discard';
     discard.textContent = 'Discard entries';
     note.append(discard);
