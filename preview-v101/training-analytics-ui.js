@@ -36,6 +36,8 @@ export function trainingAnalyticsPanel(state, monday, today) {
       <div><div class="kpi-label">On-schedule sets</div><div class="kpi-value">${report.assignedCompleted}</div></div>
       <div><div class="kpi-label">Off-plan sets</div><div class="kpi-value">${report.offPlan}</div></div>
     </div>
+    <p class="hint">Scheduled sets follow the set counts you chose in Train. ${report.extra ? `${report.extra} saved ${report.extra === 1 ? 'set is' : 'sets are'} above them and shown as extra. ` : ''}` +
+    `On-schedule sets were saved on their own weekday; the sentence at the top of this report accepts any day of the week.</p>
     <p class="hint">Counts are saved working sets, not finished workout sessions. Recorded includes off-plan sets. An imported template without assigned weekdays adds zero planned sets. Timed holds count as sets, not lifting repetitions.</p>
     ${report.planned===0?'<p class="hint">No weekdays are assigned in Plan. You can still record workouts; those saved sets appear under Off-plan until a matching day is assigned.</p>':''}
     <div class="section-label"><h2>Muscle sets this week</h2><span>Direct working sets logged</span></div>
@@ -48,7 +50,7 @@ export function trainingAnalyticsPanel(state, monday, today) {
       const assigned = state.templates.find(t => t.id === d.templateId);
       const actual = `${d.completed} ${d.completed === 1 ? 'set' : 'sets'} logged`;
       const comparison = assigned
-        ? `${esc(assigned.name)}: ${d.assignedCompleted} of ${d.planned} planned · ${esc(STATUS[d.status])}${d.offPlan ? ` · ${d.offPlan} off-plan` : ''}`
+        ? `${esc(assigned.name)}: ${d.assignedCompleted} of ${d.planned} planned · ${esc(STATUS[d.status])}${d.offPlan ? ` · ${d.offPlan} off-plan` : ''}${d.extra ? ` · ${d.extra} extra` : ''}`
         : 'No workout scheduled';
       return `<div class="data-row"><strong>${DAY_NAMES[d.day]}</strong><div class="score">${actual} · ${comparison}</div></div>`;
     }).join('')}

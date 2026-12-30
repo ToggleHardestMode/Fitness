@@ -1,4 +1,5 @@
 // Read-only training and recovery summaries. No medical clearance or automatic progression.
+import {expectedSetCount} from './active-sets.js';
 const V101_ARMS = Object.freeze({
   'DB Supinating Curl (SS1)': 'Biceps',
   'Lying DB Triceps Extension (SS1)': 'Triceps',
@@ -70,7 +71,8 @@ const addCount = (map, muscle, field) => {
 };
 
 /**
- * Scheduled working sets are today's assigned template's prescription.
+ * Scheduled working sets are today's assigned template's prescription, with only the sets the owner is doing now.
+ * A saved set above that count is extra, not planned.
  * Completed sets are unique saved working-set logs, even on off-plan days.
  * No unilateral multiplier or indirect-compound muscle attribution.
  * Timed holds count as sets; their seconds are not counted as repetitions in tonnage.
@@ -79,24 +81,25 @@ export function weeklyTrainingAnalysis(state, monday) {
   const templates = new Map((state.templates ?? []).map(t => [t.id, t]));
   const days = Array.from({length: 7}, (_, day) => ({
     date: addDays(monday, day), day, templateId: state.assignments?.[day] ?? null,
-    planned: 0, completed: 0, assignedCompleted: 0, offPlan: 0, loadVolume: 0, status: 'not_scheduled'
+    planned: 0, completed: 0, assignedCompleted: 0, offPlan: 0, extra: 0, loadVolume: 0, status: 'not_scheduled'
   }));
   const dates = new Set(days.map(d => d.date));
   const byDate = new Map(days.map(d => [d.date, d]));
   const byMuscle = Object.create(null);
-  let planned = 0, completed = 0, offPlan = 0, loadVolume = 0;
+  let planned = 0, completed = 0, offPlan = 0, extra = 0, loadVolume = 0;
   const timedHolds = [];
   const volumeEntries = [];
 
   for (const day of days) {
     const t = templates.get(day.templateId);
     if (!t) continue;
-    day.planned = t.exercises.reduce((total, e) => total + e.sets, 0);
+    const active = t.exercises.map((_, index) => expectedSetCount(state, t.id, index));
+    day.planned = active.reduce((total, sets) => total + sets, 0);
     planned += day.planned;
     day.status = 'not_logged';
-    for (const exercise of t.exercises) {
-      for (let i = 0; i < exercise.sets; i++) addCount(byMuscle, directMuscle(t, exercise), 'planned');
-    }
+    t.exercises.forEach((exercise, index) => {
+      for (let i = 0; i < active[index]; i++) addCount(byMuscle, directMuscle(t, exercise), 'planned');
+    });
   }
 
   const keys = new Set();
@@ -110,8 +113,9 @@ export function weeklyTrainingAnalysis(state, monday) {
     keys.add(key);
     const day = byDate.get(log.date);
     completed++; day.completed++;
-    if (day.templateId === log.templateId) day.assignedCompleted++;
-    else {day.offPlan++;offPlan++;}
+    if (day.templateId !== log.templateId) {day.offPlan++;offPlan++;}
+    else if (log.set > expectedSetCount(state, log.templateId, log.exerciseIndex)) {day.extra++;extra++;}
+    else day.assignedCompleted++;
     addCount(byMuscle, directMuscle(template, exercise), 'completed');
     if (exercise.repUnit === 'seconds_per_side') {
       timedHolds.push({date: log.date, exercise: exercise.name, secondsPerSide: log.reps, muscle: exercise.muscle});
@@ -133,7 +137,7 @@ export function weeklyTrainingAnalysis(state, monday) {
   }
   return {
     planned, completed, assignedCompleted: days.reduce((n,d)=>n+d.assignedCompleted,0),
-    offPlan, byMuscle: {...byMuscle}, days, timedHolds, loadVolume,
+    offPlan, extra, byMuscle: {...byMuscle}, days, timedHolds, loadVolume,
     volumeEntries: volumeEntries.sort((a,b)=>a.date.localeCompare(b.date) || a.exercise.localeCompare(b.exercise) || a.set-b.set),
     caveat: 'Direct categories only. V10.1 biceps and triceps are separated by exact exercise names; legacy arms without explicit labels remain unclassified. No indirect credits. Logged unilateral sets count once. Untagged legacy logs are assumed working sets.'
   };

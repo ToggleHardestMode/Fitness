@@ -65,7 +65,7 @@ test('zero volume baseline is separate from positive visible columns', () => {
 });
 
 test('dashboard retains auditable secondary load-volume details', () => {
-  const html = dashboardHtml(state());
+  const html = dashboardHtml(state(), {day: '2026-10-25'});
   const details = html.match(/<summary>Show calculation · weight × reps \(secondary\)<\/summary>(.*?)<\/details>/s)?.[1];
   assert.ok(details, 'volume breakdown is available');
   assert.equal((details.match(/class="volume-detail-row"/g) ?? []).length, 6);

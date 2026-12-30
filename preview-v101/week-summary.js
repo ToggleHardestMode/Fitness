@@ -90,6 +90,12 @@ export function weekSummary(state, monday, today) {
   return w;
 }
 
+// What the opening sentence leaves out. Week and the weekly report say the same.
+export const weekNotes = (w, isCurrent) => [w.pause,
+  !w.pause && !w.closed && w.review && `${sets(w.review)} marked ${PT} ${w.review === 1 ? 'is' : 'are'} not counted as to go. PT Review is not medical clearance.`,
+  w.extra && `${w.extra} extra ${w.extra === 1 ? 'set' : 'sets'} saved outside the plan.`,
+  !isCurrent && w.planned && 'Compared with the plan you have today.'].filter(Boolean);
+
 // The opening sentence. It never says "to go" for a paused lift or a [PT Review] set.
 export function weekAnswer(w) {
   if (w.pause) return w.done ? `You did ${sets(w.done)} from your plan this week.` : 'No planned sets saved this week.';

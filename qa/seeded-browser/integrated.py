@@ -787,6 +787,75 @@ def check_daily(context, base, errors):
     page.close()
 
 
+def check_right_day(context, base, errors):
+    """Open screens follow midnight and food saved elsewhere, and Week and the report count the same."""
+    page = context.new_page()
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    main = lambda: page.locator("#main").inner_text()
+
+    def seed(sets, kcal=450):
+        page.clock.set_fixed_time("2026-11-01T23:55:00")  # A Sunday.
+        page.goto(base + "/index.html", wait_until="domcontentloaded")
+        page.evaluate("""async ([key, foodKey, sets, kcal]) => { const c = await import('./core.js'), v = await import('./v-taper.js');
+          const s = v.addTaper(c.emptyState()).state, t = s.templates[0]; s.assignments = { 0: t.id, 6: t.id }; s.activeSets = { [t.id + '|0']: 1 };
+          s.logs = sets.map((date, i) => ({ id: 'synthetic-' + i, date, templateId: t.id, exerciseIndex: 0, set: 1,
+            kg: 15, reps: 10, rpe: 7, rest: 90, notes: '', tempo: '' }));
+          localStorage.setItem(key, JSON.stringify(s));
+          localStorage.setItem(foodKey, JSON.stringify({ version: 1, entries: [{ id: 'synthetic-meal', date: '2026-11-01', name: 'Rice', occasion: 'meal',
+            servings: 1, kcal, protein: 20, carbs: null, fat: null }] })); }""", [WORKOUT_KEY, FOOD_KEY, sets, kcal])
+        page.reload(wait_until="domcontentloaded")
+
+    def midnight():
+        page.clock.set_fixed_time("2026-11-02T00:10:00")
+        page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
+
+    # An untouched Train moves to the new day. A started workout stays until the owner switches.
+    page.once("dialog", lambda dialog: dialog.accept())
+    seed([])
+    page.locator("button[data-page=train]:visible").first.click()
+    assert page.locator("#active-date").input_value() == "2026-11-01"
+    midnight()
+    assert page.locator("#active-date").input_value() == "2026-11-02" and page.locator("#train-kept").count() == 0
+    seed(["2026-11-01"])
+    page.locator("button[data-page=train]:visible").first.click()
+    midnight()
+    assert page.locator("#active-date").input_value() == "2026-11-01"
+    page.locator("[data-action='train-today']").click()
+    assert page.locator("#active-date").input_value() == "2026-11-02" and page.locator("#train-kept").count() == 0
+
+    # Daily follows food saved in another window, keeps what was typed, and opens the Food Diary on its own day.
+    seed([])
+    page.locator("button[data-page=daily]:visible").first.click()
+    assert "450" in main()
+    page.locator("#metrics-form [name=sleep]").fill("7")
+    page.evaluate("""key => { localStorage.setItem(key, localStorage.getItem(key).replace('450', '590')); window.dispatchEvent(new StorageEvent('storage')); }""", FOOD_KEY)
+    assert "590" in main() and "450" not in main()
+    assert page.locator("#metrics-form [name=sleep]").input_value() == "7"
+    midnight()
+    assert page.locator("#metrics-form").get_attribute("data-date") == "2026-11-01"
+    page.locator("#metrics-form [type=submit]").click()
+    assert [m["date"] for m in get_store(page, WORKOUT_KEY)["metrics"]] == ["2026-11-01"]
+    page.locator(".hm-food a").click()
+    page.wait_for_function("() => document.querySelector('#fd-status')?.textContent.startsWith('Food Diary is saved')")  # The page has started.
+    assert page.locator("#fd-date").input_value() == "2026-11-01", page.locator("#fd-date").input_value()
+
+    # A later record and a reduced set count no longer split Week from the report. See all keeps the chosen week.
+    seed(["2026-11-01", "2026-11-05"])
+    page.locator("button[data-page=stats]:visible").first.click()
+    sentence = page.locator(".wk-card strong").all_inner_texts()
+    page.locator("[data-page=report]").click()
+    assert page.locator("#report-week p strong").inner_text() in main() and "1 saved set is dated after" in main()
+    assert "Not yet." in page.locator("#report-week p strong").inner_text() and sentence
+    page.locator("button[data-page=stats]:visible").first.click()
+    page.locator("[data-action='week-prev']").click()
+    page.locator("[data-action='stats-tab'][data-value='body']").click()
+    assert "As of 25 Oct" in main()
+    page.locator("[data-action='week-current']").click()
+    assert "As of" not in main()
+    page.evaluate("() => localStorage.clear()")
+    page.close()
+
+
 def check_reduced_and_paused(context, base, errors):
     """Every screen follows the reduced set count, and no screen offers a paused lift. Recording a set stays possible."""
     page = context.new_page()
@@ -2218,6 +2287,7 @@ def smoke(repo, chromium_binary=None, headed=False):
                     check_app_look(stats, base, errors)
                     check_daily(stats, base, errors)
                     check_reduced_and_paused(stats, base, errors)
+                    check_right_day(stats, base, errors)
                     check_symptom_entry(stats, base, errors)
                     check_edit_clash(stats, base, errors)
                     findings.append("Stats totals match a hand-checked V-taper week at three phone widths without changing storage.")
