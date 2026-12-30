@@ -52,6 +52,7 @@ import { carefulState, setSyncSafety } from './sync-safety.js';
 import { createSync } from './sync-ui.js';
 import { syncPanel, syncTime } from './sync-view.js';
 import { loadWorkoutState, saveWorkoutState, storedElsewhere } from './state.js';
+import { symptomExerciseOptions } from './symptom-ui.js';
 import { clearSetDraft, fillForm, formFields, readSetDraft, saveSetDraft, storedSetDraft } from './set-draft.js';
 import {
   DAYS,
@@ -72,7 +73,7 @@ import {
   UNIFIED_UL_CSV
 } from './core.js';
 
-export function createActions({ render, today, isPTReview, sync: startSync = SYNC_SERVER && createSync }) {
+export function createActions({ render: draw, today, isPTReview, sync: startSync = SYNC_SERVER && createSync }) {
   const $ = (selector) => document.querySelector(selector);
 
   let resetBackupReady = false;
@@ -159,6 +160,56 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
     clearTimeout(toastHandle);
     toastHandle = setTimeout(() => el.classList.remove('on'), 3600);
   }
+  // Every redraw goes through here, so an unfinished symptom entry stays until it is saved or given up.
+  function render() {
+    const entry = symptomEntry();
+    draw();
+    returnSymptoms(entry);
+  }
+  function isChanged(field) {
+    if (field.type === 'checkbox' || field.type === 'radio') return field.checked !== field.defaultChecked;
+    if (field.tagName !== 'SELECT') return field.value !== field.defaultValue;
+    if (field.value === '?') return true; // Waiting to be chosen again.
+    return field.selectedIndex !== Math.max(0, Array.from(field.options).findIndex((option) => option.defaultSelected));
+  }
+  const symptomFields = () => Array.from($('#symptom-form')?.elements ?? []).filter((field) => field.name);
+  // A time or workout alone says nothing yet.
+  const symptomsBegun = () => symptomFields().some((field) => isChanged(field) && !['timepoint', 'templateId'].includes(field.name));
+  function symptomEntry() {
+    const fields = symptomFields();
+    if (!fields.some(isChanged)) return null;
+    return { date: $('#symptom-form').dataset.date, exercise: $('#symptom-exercise').selectedOptions[0]?.textContent,
+      fields: fields.map(({ name, value, checked }) => ({ name, value, checked })) };
+  }
+  // The form cannot be saved until something is chosen here.
+  function chooseAgain(select, message) {
+    if (select.value !== '?') {
+      const option = new Option(message, '?');
+      option.disabled = true;
+      select.prepend(option);
+      select.value = '?';
+    }
+    select.setCustomValidity(message);
+  }
+  function returnSymptoms(entry) {
+    const form = $('#symptom-form');
+    if (!entry || form?.dataset.date !== entry.date) return;
+    const typed = Object.fromEntries(entry.fields.map((field) => [field.name, field]));
+    for (const field of symptomFields()) {
+      if (['templateId', 'exerciseIndex'].includes(field.name)) continue;
+      if (field.type === 'checkbox') field.checked = typed[field.name].checked;
+      else field.value = typed[field.name].value;
+    }
+    // The workout and exercise must still be the ones chosen, not whatever now has that place.
+    const { templateId: workout, exerciseIndex: exercise } = form.elements, has = (select, value, text) =>
+      Array.from(select.options).some((option) => option.value === value && (text === undefined || option.textContent === text));
+    const sameWorkout = has(workout, typed.templateId.value);
+    if (sameWorkout) workout.value = typed.templateId.value;
+    else chooseAgain(workout, 'Workout changed. Choose it again.');
+    exercise.innerHTML = symptomExerciseOptions(state.templates.find((t) => t.id === workout.value));
+    if (sameWorkout && has(exercise, typed.exerciseIndex.value, entry.exercise)) exercise.value = typed.exerciseIndex.value;
+    else if (typed.exerciseIndex.value) chooseAgain(exercise, 'Exercise changed. Choose it again.');
+  }
   // A non-logging action (e.g. changing the increment) must leave the current form intact.
   function renderKeepingSet() {
     const draft = $('#sets-form');
@@ -204,12 +255,8 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
   }
   // Puts back only what was typed or picked, so saved values from the other window still show.
   function renderKeepingTyping(sameSet) {
-    const chosen = (field) => field.tagName === 'SELECT'
-      ? Array.from(field.options).some((option) => option.selected !== option.defaultSelected) &&
-        field.selectedIndex !== Math.max(0, Array.from(field.options).findIndex((option) => option.defaultSelected))
-      : field.type === 'checkbox' || field.type === 'radio' ? field.checked !== field.defaultChecked : field.value !== field.defaultValue;
-    const typed = Array.from(document.querySelectorAll('#main form[id] :is(input, select, textarea)'))
-      .filter((field) => field.name && field.type !== 'file' && chosen(field))
+    const typed = Array.from(document.querySelectorAll('#main form[id]:not(#symptom-form) :is(input, select, textarea)'))
+      .filter((field) => field.name && field.type !== 'file' && isChanged(field))
       .map((field) => ({ form: field.form.id, name: field.name, type: field.type, value: field.value, checked: field.checked }));
     const note = $('#draft-note'); // Entries that came back after a reload are still unsaved.
     render();
@@ -227,12 +274,13 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
     }
     updateSaveLabel();
   }
-  function commit(next, message, { replaceSets = false } = {}) {
+  function commit(next, message, { replaceSets = false, entered = null } = {}) {
     if (!storageError && syncStored()) {
       throw Error(storageError ? 'Not saved: the stored data changed and cannot be read. Nothing was overwritten.'
         : 'Not saved yet: your records changed in another window. This page is now up to date. Check your entry, then save again.');
     }
     state = saveWorkoutState(next, storageError);
+    entered?.reset(); // Saved, so it is no longer an unfinished entry.
     resetBackupReady = false;
     pendingReturnStage = null;
     pendingV103 = null;
@@ -442,6 +490,13 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
     return (!setFormEdited() || confirm('Discard your unsaved set changes?')) &&
       (!checkinEdited() || confirm('Discard your unsaved check-in?'));
   }
+  // Leaving Train, or its date, also gives up an unfinished symptom entry.
+  function mayLeave() {
+    return mayLeaveSet() && mayLeaveSymptoms();
+  }
+  function mayLeaveSymptoms() {
+    return !symptomsBegun() || confirm('Discard your unsaved symptom entry?');
+  }
   function checkinEdited() {
     return Array.from($('#metrics-form')?.elements ?? []).some((field) => field.name && field.value !== field.defaultValue);
   }
@@ -449,7 +504,7 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
   function showDay(date) {
     dateFromKey(date);
     if (date > today()) throw Error('Choose today or an earlier day.');
-    if (!mayLeaveSet()) return false;
+    if (!mayLeave()) return false;
     dailyDate = date === today() ? null : date;
     goto('daily');
     return true;
@@ -652,7 +707,8 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
   }
 
   function handleClick(event) {
-    if (event.target.closest('a[href]') && checkinEdited() && !mayLeaveSet()) return event.preventDefault();
+    if (event.target.closest('a[href]:not([href^="#"], [target="_blank"], [download])') &&
+      ((checkinEdited() && !mayLeaveSet()) || !mayLeaveSymptoms())) return event.preventDefault();
     const button = event.target.closest(
       '[data-page],[data-exercise],[data-action],[data-rest],[data-focus-set],[data-template-edit]'
     );
@@ -661,7 +717,7 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
     if (page === 'finish' && performance.now() - finishOpenedAt < 700) return;
     if (button.dataset.page) {
       if (button.dataset.page === page) return;
-      if (!mayLeaveSet()) return;
+      if (!mayLeave()) return;
       if (button.dataset.page === 'daily') dailyDate = null;
       goto(button.dataset.page);
       return;
@@ -741,7 +797,7 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
         const id = button.dataset.workoutId, date = button.dataset.workoutDate;
         dateFromKey(date);
         if (!state.templates.some((t) => t.id === id)) throw Error('Workout not found.');
-        if (mayLeaveSet()) openFinish(id, date);
+        if (mayLeave()) openFinish(id, date);
         return;
       }
       if (act === 'finish-back' || act === 'finish-symptoms') {
@@ -1546,7 +1602,7 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
       return;
     }
     if (target.id === 'active-date') {
-      if (!mayLeaveSet()) {
+      if (!mayLeave()) {
         target.value = activeDate;
         return;
       }
@@ -1572,13 +1628,14 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
     if (target.id === 'symptom-template') {
       const tmpl = state.templates.find((t) => t.id === target.value);
       const list = $('#symptom-exercise');
-      if (list)
-        list.innerHTML =
-          '<option value="">Whole workout / not exercise-specific</option>' +
-          (tmpl
-            ? tmpl.exercises.map((e, i) => `<option value="${i}">${i + 1}. ${esc(e.name)}</option>`).join('')
-            : '');
+      if (list) {
+        const lost = list.value === '?'; // Its exercise is gone, so "Whole workout" must be a choice, not a leftover.
+        list.innerHTML = symptomExerciseOptions(tmpl);
+        list.setCustomValidity('');
+        if (lost && tmpl) chooseAgain(list, 'Choose the exercise again.');
+      }
     }
+    if (['symptom-template', 'symptom-exercise'].includes(target.id) && target.value !== '?') target.setCustomValidity('');
     if (target.id === 'completed-workout-file') {
       const files = Array.from(target.files || []);
       target.value = '';
@@ -1807,8 +1864,7 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
         };
         if (activeDate === today() && !finished(beforeSave) && finished(state)) {
           floatingRest.stop(); // Nothing is left to rest for.
-          openFinish(chosenTemplate, activeDate, true);
-          return;
+          if (!symptomsBegun()) return openFinish(chosenTemplate, activeDate, true); // "See results" stays in Train.
         }
         if (freshSets > 0) showSlimeHit();
       }
@@ -1839,7 +1895,8 @@ export function createActions({ render, today, isPTReview, sync: startSync = SYN
         }
         commit(
           addSymptomEntry(state, draft),
-          'Symptom observation saved locally and included in full backups.'
+          'Symptom observation saved locally and included in full backups.',
+          { entered: form }
         );
       }
       if (form.id === 'metrics-form') {
