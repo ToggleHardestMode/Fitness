@@ -1,9 +1,11 @@
+import { expectedSetCount } from './active-sets.js';
 import { activeSetsLabel, activeSetsPanel } from './active-sets-ui.js';
 import { DAY_NAMES } from './core.js';
 import { clearancePanel } from './exercise-clearance-ui.js';
 import { equivalencePanel } from './exercise-equivalence-ui.js';
 import { effortHint, effortQuickLabel } from './floating-rest.js';
 import { controlledSaveLabel, EFFORT_CHOICES, effortSummary, QUICK_RPE } from './focus-quick-entry.js';
+import { workoutProgress } from './home-view.js';
 import { esc } from './html.js';
 import { countLabel, weightLabel } from './set-units.js';
 import { repeatLastSessionSet } from './quick-repeat.js';
@@ -71,7 +73,7 @@ function effortControls(i, score, timed, focusMode) {
     </details></fieldset>`;
 }
 
-function setFieldsMarkup(ex, current, previous, focusMode, focusSet, plan) {
+function setFieldsMarkup(ex, current, previous, focusMode, focusSet, plan, active) {
   const visibleSetIndices = focusMode ? [focusSet] : Array.from({ length: ex.sets }, (_, i) => i);
   return visibleSetIndices.map(i => {
     const old = current.find(l => l.set === i + 1);
@@ -82,7 +84,8 @@ function setFieldsMarkup(ex, current, previous, focusMode, focusSet, plan) {
     const reference = !focusMode && !old && prior ? `Last · ${esc(prior.kg)} ${weight} × ${esc(prior.reps)} ${unit}` : '';
     const suggestion = goal && !old && ['rep', 'load'].includes(plan.status)
       ? `Suggested · ${esc(goal.kg)} ${weight} × ${esc(goal.reps)} reps <a href="#strength-target">Why?</a>` : '';
-    const context = [reference, suggestion].filter(Boolean).join(' · ');
+    const extra = !focusMode && i >= active ? 'Extra set · not one of your active sets' : '';
+    const context = [extra, reference, suggestion].filter(Boolean).join(' · ');
     const completion = focusMode
       ? `<span class="v152-set-status">${old ? 'Saved' : 'New'}</span>`
       : `<input class="tick" type="checkbox" name="done${i}" aria-label="Mark set ${i + 1} complete" ${old ? 'checked' : ''}>`;
@@ -115,20 +118,20 @@ function focusControls(state, selection, ex, current, previous) {
      </div>`;
   const selectedOld = current.find(l => l.set === focusSet + 1);
   const selectedPrior = previous.find(l => l.set === focusSet + 1);
-  const unit = countLabel(ex);
+  const unit = countLabel(ex), active = expectedSetCount(state, selected, chosenExercise);
   const history = selectedOld
     ? 'Saved today — values below are editable.'
     : selectedPrior
       ? `Previous: ${esc(selectedPrior.kg)} ${weightLabel(ex)} × ${esc(selectedPrior.reps)} ${unit} (${esc(selectedPrior.date)}). Review before saving.`
       : '';
-  const intro = `<div class="v152-focus-header"><strong>Set ${focusSet + 1} of ${ex.sets}</strong>` +
+  const intro = `<div class="v152-focus-header"><strong>${focusSet < active ? `Set ${focusSet + 1} of ${active}` : `Extra set · ${focusSet + 1} of ${ex.sets} planned`}</strong>` +
     `<span>${selectedOld ? 'Editing a saved set' : 'Not logged yet'}</span></div>` +
     (history ? `<p class="v152-history">${history}</p>` : '');
   const navigation = '<div class="v152-set-navigation">' +
     `<button class="btn secondary small-btn" data-focus-set="${focusSet - 1}" type="button" ` +
     `${focusSet === 0 ? 'disabled' : ''}>← Previous set</button>` +
     `<button class="btn secondary small-btn" data-focus-set="${focusSet + 1}" type="button" ` +
-    `${focusSet === ex.sets - 1 ? 'disabled' : ''}>Next set →</button></div>` +
+    `${focusSet === ex.sets - 1 ? 'disabled' : ''}>${focusSet + 1 >= active && focusSet + 1 < ex.sets ? 'Extra set' : 'Next set'} →</button></div>` +
     '<p class="hint">Only the displayed set will be saved. Change the values to match what you actually completed; ' +
     'no weights are increased automatically.</p>';
   const shown = selectedOld ?? selectedPrior;
@@ -189,14 +192,14 @@ function exerciseMarkup(state, selection, { rangeSummary, isPTReview, today, nic
   const exerciseSelection = { templateId: selected, exerciseIndex: chosenExercise };
   const choice = { date: activeDate, ...exerciseSelection };
   const plan = nextExercise(state, choice);
-  const fields = setFieldsMarkup(ex, current, previous, focusMode, focusSet, plan);
+  const fields = setFieldsMarkup(ex, current, previous, focusMode, focusSet, plan, expectedSetCount(state, selected, chosenExercise));
   const focus = focusMode ? focusControls(state, selection, ex, current, previous) : null;
   const exList = workout.exercises.map((e, i) => {
-    const done = state.logs.filter(l => l.date === activeDate && l.templateId === selected && l.exerciseIndex === i).length;
-    const active = activeSetsLabel(state, selected, i);
+    const count = expectedSetCount(state, selected, i), active = activeSetsLabel(state, selected, i);
+    const done = state.logs.filter(l => l.date === activeDate && l.templateId === selected && l.exerciseIndex === i && l.set <= count).length;
     return `<button class="exercise-choice ${i === chosenExercise ? 'active' : ''}" type="button" data-exercise="${i}">` +
       `<div><strong>${i + 1}. ${esc(e.name)}</strong><span>${esc(e.muscle)} · ${e.sets} sets · ${esc(rangeSummary(e))}` +
-      `${active ? ' · ' + active : ''}</span></div><b>${done}/${e.sets}</b></button>`;
+      `${active ? ' · ' + active : ''}</span></div><b>${done}/${count}</b></button>`;
   }).join('');
   const picker = focusMode
     ? '<details class="v152-exercise-picker">' +
@@ -232,16 +235,16 @@ function exerciseMarkup(state, selection, { rangeSummary, isPTReview, today, nic
 
 function workoutSummary(state, { workout, activeDate, selected, focusMode, undoLabel }) {
   const logged = state.logs.filter(l => l.date === activeDate && l.templateId === selected).length;
-  const planned = workout.exercises.reduce((n, e) => n + e.sets, 0);
-  const progress = Math.min(100, Math.round(logged / planned * 100));
+  const { done, expected } = workoutProgress(state, workout, activeDate), extra = logged - done;
+  const progress = Math.round(done / expected * 100);
   return `<section class="codex-session train-progress" aria-label="Current workout">
-    <div class="train-session-line"><strong>${logged} / ${planned} sets logged</strong>
+    <div class="train-session-line"><strong>${done} / ${expected} sets logged${extra > 0 ? ` · ${extra} extra` : ''}</strong>
     <button type="button" class="btn secondary" data-action="focus-toggle" aria-pressed="${focusMode}">
     ${focusMode ? 'Use standard logging' : 'Try Focus Mode'}</button></div>
     <div class="progress-track"><div class="progress-fill" data-progress-percent="${progress}"></div></div>
     ${undoLabel ? `<button type="button" class="btn secondary undo-set" data-action="undo-set">${esc(undoLabel)}</button>` : ''}
     ${logged ? `<button type="button" class="btn secondary train-finish" data-action="open-finish" data-workout-id="${esc(selected)}"
-      data-workout-date="${esc(activeDate)}">${logged < planned ? 'Finish workout' : 'See results'}</button>` : ''}
+      data-workout-date="${esc(activeDate)}">${done < expected ? 'Finish workout' : 'See results'}</button>` : ''}
     </section>`;
 }
 

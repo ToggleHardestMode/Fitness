@@ -30,6 +30,10 @@ export function expectedSetCount(state, templateId, exerciseIndex) {
   return Number.isInteger(value) && value >= 1 && value <= exercise.sets ? value : exercise.sets;
 }
 
+// A workout's exercises with only the sets the owner is doing now. For deciding what comes next; saving still allows every planned set.
+export const activeExercises = (state, template) =>
+  template.exercises.map((exercise, index) => ({ ...exercise, sets: expectedSetCount(state, template.id, index) }));
+
 // Owner action only. Setting the full planned count removes the entry; logs are never touched.
 export function setActiveSets(state, {templateId, exerciseIndex, count}, options) {
   if (options?.confirmed !== true) fail('Changing active sets needs your explicit confirmation.');

@@ -36,7 +36,7 @@ import { createExerciseVersion } from './template-version.js';
 import { generateOneSetCoverage } from './return-coverage.js';
 import { workoutLogbookCsv } from './workout-logbook.js';
 import { mondayOf, shiftWeek, latestLoggedWeek } from './week-window.js';
-import { setActiveSets } from './active-sets.js';
+import { activeExercises, expectedSetCount, setActiveSets } from './active-sets.js';
 import { recordExerciseClearance, revokeExerciseClearance } from './exercise-clearance.js';
 import { addExerciseEquivalence, removeExerciseEquivalence, linkCandidates } from './exercise-equivalence.js';
 import { readCsvBatch, previewWorkoutBatch } from './batch-import.js';
@@ -476,7 +476,7 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
   function selectFocusSet() {
     const exercise = state.templates.find((t) => t.id === chosenTemplate)?.exercises[chosenExercise];
     const next = exercise
-      ? nextPendingSet(state.logs, activeDate, chosenTemplate, chosenExercise, exercise.sets)
+      ? nextPendingSet(state.logs, activeDate, chosenTemplate, chosenExercise, expectedSetCount(state, chosenTemplate, chosenExercise))
       : -1;
     focusSet = next < 0 ? 0 : next;
   }
@@ -484,7 +484,7 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
   function resumeFocus() {
     const workout = state.templates.find((t) => t.id === chosenTemplate);
     const step = focusMode && workout
-      ? resumeFocusStep(state.logs, activeDate, chosenTemplate, workout.exercises, chosenExercise) : null;
+      ? resumeFocusStep(state.logs, activeDate, chosenTemplate, activeExercises(state, workout), chosenExercise) : null;
     if (!step) return selectFocusSet();
     chosenExercise = step.exercise;
     focusSet = step.set;
@@ -1904,7 +1904,7 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
         let following = null;
         if (focusMode) {
           following = nextFocusStep(
-            out.state.logs, activeDate, chosenTemplate, template.exercises, chosenExercise, focusSet);
+            out.state.logs, activeDate, chosenTemplate, activeExercises(out.state, template), chosenExercise, focusSet);
         }
         // Navigate only after localStorage has accepted the saved record.
         const beforeSave = state;
@@ -1920,7 +1920,7 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
         const added = changes.filter((change) => !change.before).map((change) => change.after);
         if (added.length) floatingRest.afterSave(added.length > 1 ? 0 : restAfterSave({
           logs: state.logs, date: activeDate, today: today(), templateId: chosenTemplate,
-          exercises: template.exercises, exercise: chosenExercise, set: added[0].set - 1, rest: added[0].rest
+          exercises: activeExercises(state, template), exercise: chosenExercise, set: added[0].set - 1, rest: added[0].rest
         }));
         render();
         if (following) {
@@ -2012,7 +2012,7 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
   function workoutOpen() {
     const workout = page === 'train' && !storageError && activeDate === today() &&
       state.templates.find((t) => t.id === chosenTemplate);
-    return !!workout && nextPendingExercise(state.logs, activeDate, chosenTemplate, workout.exercises) >= 0;
+    return !!workout && nextPendingExercise(state.logs, activeDate, chosenTemplate, activeExercises(state, workout)) >= 0;
   }
 
   return {
