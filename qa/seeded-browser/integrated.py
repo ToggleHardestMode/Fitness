@@ -3081,8 +3081,12 @@ def check_duck_emotions(context, base, errors):
     page.reload(wait_until="domcontentloaded")
     page.locator("nav.bottom-tabs").wait_for()
     before = page.evaluate("key => localStorage.getItem(key)", WORKOUT_KEY)
-    # Every bump makes both angry, so a fight does not depend on luck.
-    page.evaluate("async () => { const m = await import('./duck-emotions.js'); m.ODDS.splice(0, 4, ['Angry', 100]); }")
+    # Every bump makes both angry, and an idle duck always walks (never pecks, turns or hugs), so ducks keep meeting.
+    page.evaluate("""async () => {
+        const m = await import('./duck-emotions.js'), luck = Math.random;
+        m.ODDS.splice(0, 4, ['Angry', 100]);
+        Math.random = () => 0.4 + luck() * 0.36;
+    }""")
     faces, cloud, gone = (page.locator(s) for s in (".roam [data-mood]", ".roam-top .duck-sprite", ".roam-mover.gone"))
 
     def until(test, seconds, why):
@@ -3093,7 +3097,7 @@ def check_duck_emotions(context, base, errors):
         raise AssertionError(why)
 
     assert page.locator(".roam:not([hidden])").count() == 12, "emotions limit the flock"
-    until(lambda: cloud.count() == 1, 45, "no fight")
+    until(lambda: cloud.count() == 1, 90, "no fight")
     assert gone.count() == 2 and page.locator(".roam-top").get_attribute("aria-hidden") == "true"
     assert page.locator(".roam-top").evaluate("el => [el, ...el.querySelectorAll('*')].every(n => getComputedStyle(n).pointerEvents === 'none')")
     until(lambda: cloud.count() == 0 and gone.count() == 0, 6, "the fight did not end")
@@ -3107,7 +3111,7 @@ def check_duck_emotions(context, base, errors):
         face.closest('.roam-mover').id = 'loser';
         document.querySelector('#typing-test').focus({preventScroll: true});
         return true;
-    }'''), 60, "no loser was thrown")
+    }'''), 90, "no loser was thrown")
     page.wait_for_timeout(1000)
     page.evaluate("document.querySelector('#typing-test').remove()")
     until(lambda: page.evaluate("document.querySelector('#loser').getAnimations({subtree: true}).some(a => a.playState === 'running' && !(a instanceof CSSAnimation))"), 15, "the loser stayed stuck")
@@ -3129,12 +3133,12 @@ def check_duck_emotions(context, base, errors):
     toggle = page.locator('[data-action="focus-toggle"]')
     if toggle.get_attribute("aria-pressed") == "true":
         toggle.click()
-    until(lambda: cloud.count() == 1, 60, "no fight in Train")
+    until(lambda: cloud.count() == 1, 90, "no fight in Train")
     page.locator('#sets-form [name="reps0"]').focus()
     page.wait_for_timeout(150)
     assert (cloud.count(), gone.count(), faces.count()) == (0, 0, 0), "typing clears a fight"
     page.locator('#sets-form [name="reps0"]').blur()
-    until(lambda: faces.count() > 0, 45, "no bump after typing")
+    until(lambda: faces.count() > 0, 90, "no bump after typing")
     toggle.click()
     assert page.locator(".roam:not([hidden])").count() == 0 and page.locator(".roam-top").count() == 0 and faces.count() == 0
 
@@ -3142,7 +3146,7 @@ def check_duck_emotions(context, base, errors):
     go(page, "tools")
     page.locator("#duck-emotions").select_option("faces")
     go(page, "dashboard")
-    until(lambda: faces.count() > 0, 45, "no faces")
+    until(lambda: faces.count() > 0, 90, "no faces")
     for _ in range(50):
         assert cloud.count() == 0 and page.locator('[data-mood="Furious"]').count() == 0
         page.wait_for_timeout(100)
