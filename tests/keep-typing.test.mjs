@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { emptyState, validateBackup, validateImport } from '../preview-v101/core.js';
 import { FOOD_LIMIT, emptyOnlyRestore, saveEntry, validateDiary, EMPTY_DIARY } from '../preview-v101/food-diary-core.js';
 import { applyDailyFoodCsv, previewDailyFoodCsv } from '../preview-v101/food-diary-csv.js';
+import { previewFoodBatch } from '../preview-v101/batch-import.js';
 import { formDraftKey, formDrafts } from '../preview-v101/form-draft.js';
 import { trainView } from '../preview-v101/train-view.js';
 
@@ -77,6 +78,8 @@ test('the Food Diary holds 6,000 foods everywhere, and its largest backup can be
   assert.ok(JSON.stringify(full, null, 2).length < 4000000);
   const csv = 'date,name,occasion,servings,kcal,protein,carbs,fat\n2026-12-28,Rice,meal,1,200,4,40,1';
   assert.equal(applyDailyFoodCsv(doc, previewDailyFoodCsv(doc, csv), { apply: true, confirmed: true }).diary.entries.length, FOOD_LIMIT);
+  assert.equal(previewFoodBatch(doc, [{ name: 'a.csv', text: csv }]).add.length, 1);
+  assert.throws(() => previewFoodBatch(full, [{ name: 'a.csv', text: csv }]), /6,000/);
   assert.throws(() => applyDailyFoodCsv(full, previewDailyFoodCsv(full, csv), { apply: true, confirmed: true }), /6,000/);
 });
 
