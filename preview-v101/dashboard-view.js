@@ -5,6 +5,7 @@ import { dashboardWalkerBanner } from './dashboard-walker.js';
 import { foodDiaryChartForInput, readFoodDiaryInput } from './food-diary-chart.js';
 import { dashboardMetricSnapshot } from './metric-selectors.js';
 import { dashboardInsights, insightsMarkup, weeklyInsightsMarkup } from './dashboard-insights.js';
+import { pausedLifts, workoutProgress } from './home-view.js';
 import { esc } from './html.js';
 import { METRIC_FIELDS, weeklyMetricSources } from './metric-breakdown.js';
 import { strengthDashboard } from './strength-journey-ui.js';
@@ -12,9 +13,10 @@ import { lifetimeTrainingSets, setMilestoneProgress } from './training-analytics
 import { trainingAnalyticsPanel } from './training-analytics-ui.js';
 import { v102OverlapPanel, v103OverlapPanel } from './v102-overlap-ui.js';
 import { setsBarsMarkup } from './volume-bars.js';
-import { latestLoggedWeek } from './week-window.js';
+import { weekSummary } from './week-summary.js';
+import { latestLoggedWeek, mondayOf } from './week-window.js';
 
-function gildedSummary(analysis, lifetimeSets, dates, { nice, fmt }) {
+function gildedSummary(analysis, lifetimeSets, dates, { nice, fmt }, paused) {
   const milestone = setMilestoneProgress(lifetimeSets);
   const daysLogged = analysis.days.filter(day => day.completed > 0).length;
   // Off-plan sets are included in the logged total, but not in schedule completion.
@@ -30,13 +32,13 @@ function gildedSummary(analysis, lifetimeSets, dates, { nice, fmt }) {
     <div class="v151-gold-head"><span>YOUR TRAINING PROGRESS</span><span>Saved sets only</span></div>
     <div class="v151-gold-feature"><span>Total completed sets</span><strong>${fmt(lifetimeSets)}</strong>
       <small>All-time saved working sets, including bodyweight, timed holds and off-plan sessions</small></div>
-    <div class="v151-milestone" aria-label="Lifetime set milestone progress">
+    ${paused ? '' : `<div class="v151-milestone" aria-label="Lifetime set milestone progress">
       <div class="v151-milestone-top"><span>Next milestone <strong>${fmt(milestone.next)} sets</strong></span>` +
     `<span>${fmt(milestone.next-lifetimeSets)} remaining</span></div>
       <div class="v151-milestone-track" ${progressLabel} ${progressValues}>` +
     `<div class="v151-milestone-fill" data-progress-percent="${milestone.percent}"></div></div>
       <small>${milestoneLabel}. No deadline or extra sets required.</small>
-    </div>
+    </div>`}
     <div class="v151-gold-stats">
       <div><span>Selected week</span><strong>${analysis.completed} sets</strong></div>` +
     `<div><span>Planned sets</span><strong>${analysis.planned}</strong></div>
@@ -107,15 +109,15 @@ function workoutCard(state, nextDay, { today, nice, isPTReview }) {
   if (!nextDay) return header + '<p>No workout scheduled. Assign training days in Plan.</p>' +
     '<div class="fp-today-actions">' + todayButton + '<button class="btn" data-page="plan">Open Plan →</button></div></section>';
   const t = nextDay.t;
-  const review = isPTReview(t);
+  const review = isPTReview(t), { left, paused } = pausedLifts(state, t, nextDay.date), hold = assigned && paused > 0 && paused === left;
   const summary = (assigned ? 'Assigned today' : 'No workout scheduled today · Next: ' + nice(nextDay.date)) +
-    ' · ' + t.exercises.length + ' exercises · ' + t.exercises.reduce((n, e) => n + e.sets, 0) + ' planned sets';
+    ' · ' + t.exercises.length + ' exercises · ' + workoutProgress(state, t, nextDay.date).expected + ' planned sets';
   const caution = review ? '<p class="hint">PT review required. PT Review is not medical clearance.</p>' : '';
   return header + '<div class="fp-today-main"><div><strong>' + esc(t.name) + '</strong>' +
     '<p class="hint">' + esc(summary) + '</p><p class="hint">Program: ' + esc(t.sourceVersion || 'Custom / unspecified') +
     '</p></div><button type="button" class="btn" data-action="open-scheduled-workout" data-workout-date="' +
-    esc(nextDay.date) + '" data-workout-id="' + esc(t.id) + '">' + (assigned ? 'Start workout' : 'Open next workout') +
-    ' →</button></div>' + caution + '<div class="fp-today-actions">' + todayButton +
+    esc(nextDay.date) + '" data-workout-id="' + esc(t.id) + '">' + (assigned ? hold ? 'Open workout' : 'Start workout' : 'Open next workout') +
+    ' →</button></div>' + caution + (hold ? '<p class="notice warn">Every lift left today is paused because of a symptom you logged.</p>' : '') + '<div class="fp-today-actions">' + todayButton +
     '<button type="button" class="btn ghost small-btn" data-page="plan">Open Plan →</button></div></section>';
 }
 
@@ -189,7 +191,7 @@ export function dashboardView(state, selection, helpers, storage) {
     `${taperReview(state, s.dates[0], today())}` +
     `${backupReminderCard(storage, today)}` +
     `${strengthDashboard(state, strengthJourneyIndex, { today: today(), metric: strengthViewMetric, range: strengthHistoryFilter })}` +
-    `${dashboardWalkerBanner(walkerDataUrl)}${gildedSummary(analysis, lifetimeTrainingSets(state), s.dates, helpers)}` +
+    `${dashboardWalkerBanner(walkerDataUrl)}${gildedSummary(analysis, lifetimeTrainingSets(state), s.dates, helpers, Boolean(weekSummary(state, mondayOf(today()), today()).pause))}` +
     `
   ${earlierHint}${inWeekCards(s, analysis, fmt)}
   <div class="two-panels weekly-charts"><section class="card"><div class="card-head">` +

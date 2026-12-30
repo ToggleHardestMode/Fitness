@@ -53,17 +53,17 @@ function weightCard(state, asOf, nice) {
     ${chart}${chart ? '<p class="wk-note">Seven-day averages. Missing weeks stay blank and are never guessed.</p>' : ''}</section>`;
 }
 
-function historyCards(state, asOf, past, nice) {
+function historyCards(state, asOf, past, nice, paused) {
   const {sets} = lifetimeTotals(state, asOf), recent = recentSessions(state, asOf, 6);
   if (!sets) return '';
   const mile = setMilestoneProgress(sets);
   return `<div class="wk-stack"><section class="card wk-card"><h2>All-time sets</h2><p class="wk-num">${whole(sets)}</p>
-    <p>${past ? 'Up to ' + nice(asOf) + '. ' : ''}${plural(mile.next - sets, 'set')} until ${whole(mile.next)}</p>
-    <div class="wk-bar" aria-hidden="true"><i data-progress-percent="${mile.percent}"></i></div></section>
+    ${past || !paused ? `<p>${past ? 'Up to ' + nice(asOf) + '. ' : ''}${paused ? '' : `${plural(mile.next - sets, 'set')} until ${whole(mile.next)}`}</p>` : ''}
+    ${paused ? '' : `<div class="wk-bar" aria-hidden="true"><i data-progress-percent="${mile.percent}"></i></div>`}</section>
   ${recent.length ? `<section class="card wk-card"><h2>Recent sessions</h2><table class="wk-table"><thead><tr><th scope="col">Date</th><th scope="col">Workout</th><th scope="col">Sets</th></tr></thead>
     <tbody>${recent.map(r => `<tr><td>${DAYS[weekdayOf(r.date)].slice(0, 3)} ${nice(r.date)}</td><td>${esc(r.workout)}</td><td>${r.sets}</td></tr>`).join('')}</tbody></table></section>` : ''}</div>`;
 }
 
-export function weekDetails(state, {asOf, past, chosen, nice}) {
-  return liftsCard(state, asOf, chosen, nice) + weightCard(state, asOf, nice) + historyCards(state, asOf, past, nice);
+export function weekDetails(state, {asOf, past, chosen, nice, paused = false}) {
+  return liftsCard(state, asOf, chosen, nice) + weightCard(state, asOf, nice) + historyCards(state, asOf, past, nice, paused);
 }

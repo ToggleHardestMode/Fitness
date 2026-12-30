@@ -40,6 +40,12 @@ export function controlledSaveLabel(kg, reps, timed = false) {
   return `Save ${kg} kg × ${reps}${timed ? ' s per side' : ''} · controlled form`;
 }
 
+// For a paused exercise the button asks for a record of what was done, never for a set to do.
+export function recordSaveLabel(kg, reps, timed = false) {
+  const typed = String(kg ?? '') !== '' && String(reps ?? '') !== '';
+  return `Record a set you did${typed ? ` · ${kg} kg × ${reps}${timed ? ' s per side' : ''}` : ''} · controlled form`;
+}
+
 export function effortSummary(score, unsure = false) {
   if (score == null || score === '') return unsure ? 'Unrated · Edit RPE' : 'Exact RPE (optional)';
   const choice = EFFORT_CHOICES.find(item => item.rpe === String(score));

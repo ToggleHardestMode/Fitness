@@ -787,6 +787,71 @@ def check_daily(context, base, errors):
     page.close()
 
 
+def check_reduced_and_paused(context, base, errors):
+    """Every screen follows the reduced set count, and no screen offers a paused lift. Recording a set stays possible."""
+    page = context.new_page()
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.clock.set_fixed_time("2026-10-30T10:00:00")
+
+    def seed(symptoms, active):
+        page.goto(base + "/index.html", wait_until="domcontentloaded")
+        page.evaluate("""async ([key, symptoms, active]) => { const c = await import('./core.js'), v = await import('./v-taper.js');
+          const s = v.addTaper(c.emptyState()).state, t = s.templates[0]; s.assignments = { 4: t.id };
+          for (const x of [0, 1]) s.logs.push({ id: 'earlier-' + x, date: '2026-10-23', templateId: t.id, exerciseIndex: x, set: 1,
+            kg: 15, reps: 10, rpe: 7, rest: 90, notes: '', tempo: '' });
+          if (active) s.activeSets = { [t.id + '|0']: 1 };
+          s.symptomLogs = symptoms.map(e => ({ id: 'synthetic', date: '2026-10-30', timepoint: 'before', templateId: null, exerciseIndex: null,
+            side: 'right', location: 'none', severity: 0, tingling: false, numbness: false, functionChange: 'none', notes: '',
+            createdAt: '2026-10-30T09:00:00.000Z', ...e }));
+          localStorage.setItem(key, JSON.stringify(s)); }""", [WORKOUT_KEY, symptoms, active])
+        page.reload(wait_until="domcontentloaded")
+
+    save = page.locator("[data-action='save-controlled']")
+    field = lambda name: page.locator(f"#sets-form [name={name}]")
+    main = lambda: page.locator("#main").inner_text()
+
+    # One of two sets: Focus Mode moves on, and Train counts like Home.
+    seed([], True)
+    page.get_by_role("button", name="Start in Focus Mode").click()
+    assert "Set 1 of 1" in page.locator(".v152-focus-header").inner_text()
+    save.click()
+    assert page.locator(".v152-exercise-picker summary").inner_text().startswith("Exercise 2")
+    assert "1 / 15 sets logged" in page.locator(".train-progress").inner_text()
+    go(page, "dashboard")
+    assert "1 of 15 sets saved" in main()
+
+    # Weakness: no start button, empty boxes, nothing saved in one tap, and a typed set is still recorded.
+    seed([{"functionChange": "new_weakness"}], False)
+    assert "Every lift today is paused" in main() and "in Focus Mode" not in main(), main()
+    page.get_by_role("button", name="Open workout").click()
+    if save.count() == 0:
+        page.locator("[data-action='focus-toggle']").first.click()
+    assert [field("kg0").input_value(), field("reps0").input_value()] == ["", ""]
+    assert save.inner_text() == "Record a set you did · controlled form"
+    save.click()
+    assert len(get_store(page, WORKOUT_KEY)["logs"]) == 2
+    field("kg0").fill("10")
+    field("reps0").fill("8")
+    save.click()
+    assert len(get_store(page, WORKOUT_KEY)["logs"]) == 3
+    assert "Next:" not in page.locator("#toast").inner_text() and field("kg0").input_value() == "10"
+
+    # Logging the symptom in Train empties the boxes at once, and leaves no unfinished set behind.
+    seed([], False)
+    page.get_by_role("button", name="Start in Focus Mode").click()
+    assert field("kg0").input_value() == "15"
+    symptom = lambda name: page.locator(f"#symptom-form [name={name}]")
+    for name, value in (("templateId", ""), ("timepoint", "before"), ("side", "none"), ("location", "none"), ("functionChange", "new_weakness")):
+        symptom(name).select_option(value)
+    symptom("severity").fill("0")
+    page.locator("#symptom-form [type=submit]").click()
+    assert len(get_store(page, WORKOUT_KEY)["symptomLogs"]) == 1
+    assert [field("kg0").input_value(), field("reps0").input_value()] == ["", ""]
+    page.reload(wait_until="domcontentloaded")
+    page.locator(".hm-food").wait_for()
+    page.close()
+
+
 def check_symptom_entry(context, base, errors):
     """An unfinished symptom entry stays through redraws, is never dropped without asking, and keeps the exercise that was chosen."""
     page = context.new_page()
@@ -2152,6 +2217,7 @@ def smoke(repo, chromium_binary=None, headed=False):
                     check_stats(stats, base, errors)
                     check_app_look(stats, base, errors)
                     check_daily(stats, base, errors)
+                    check_reduced_and_paused(stats, base, errors)
                     check_symptom_entry(stats, base, errors)
                     check_edit_clash(stats, base, errors)
                     findings.append("Stats totals match a hand-checked V-taper week at three phone widths without changing storage.")
