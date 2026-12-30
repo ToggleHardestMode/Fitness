@@ -49,6 +49,11 @@ export function emptyOnlyRestore(current,incoming){
   return validateDiary(incoming);
 }
 
+export function readDiaryText(text){
+  let doc;try{doc=JSON.parse(text);}catch{throw Error('This file is empty, damaged or not a Food Diary backup. Nothing was restored.');}
+  return validateDiary(doc);
+}
+
 /** Recent historical consumed entries are reusable without a separate or unbacked-up favourites store. */
 export function recentFoods(doc,selectedDate,limit=8){
   day(selectedDate);

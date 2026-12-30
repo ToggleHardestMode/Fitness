@@ -58,11 +58,11 @@ test('a backup with an empty weight is refused, but records in the app still ope
   const log = (more) => ({ ...state, logs: [{ id: 'l', date: '2026-12-21', templateId: 't', exerciseIndex: 0, exerciseName: 'Row', muscle: 'Back', set: 2, kg: 20, reps: 10, ...more }] });
   assert.deepEqual(validateImport(log()), validateBackup(log()));
   assert.ok(validateImport(log({ kg: 0 })), 'zero is a real weight');
-  for (const kg of [null, '20']) {
+  for (const kg of [null]) {
     assert.throws(() => validateImport(log({ kg })), /without a valid weight: 2026-12-21, set 2\. Nothing was restored/);
   }
   assert.ok(validateBackup(log({ kg: null })));
-  assert.throws(() => validateImport(log({ reps: '10' })), /number of reps/);
+  assert.deepEqual(validateImport(log({ kg: '20', reps: '10' })), validateBackup(log()), 'a number written as text is read as that number');
 });
 
 const foods = (count, name = 'x') => Array.from({ length: count }, (_, i) => ({ id: `synthetic-${i}`, date: '2026-01-01', name, occasion: 'meal', servings: 1.25, kcal: 1234.5, protein: 123.4, carbs: 123.4, fat: 123.4 }));

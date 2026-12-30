@@ -1,11 +1,11 @@
 import { drawClashes, mergeEdit, sameValue, showClash } from './edit-clash.js';
 import {formDrafts} from './form-draft.js';
-import {FOOD_KEY,FOOD_LIMIT,FOOD_WARNING,EMPTY_DIARY,NUTRIENTS,validateDiary,saveEntry,deleteEntry,totalsForDate,emptyOnlyRestore,recentFoods,repeatEntryToDate} from './food-diary-core.js';
+import {readDiaryText,FOOD_KEY,FOOD_LIMIT,FOOD_WARNING,EMPTY_DIARY,NUTRIENTS,validateDiary,saveEntry,deleteEntry,totalsForDate,emptyOnlyRestore,recentFoods,repeatEntryToDate} from './food-diary-core.js';
 import { initSgFoodLookup } from './sg-food-lookup.js';
 import { eachNewDay } from './new-day.js';
 import { LABELLED_PROTEIN_PIECE } from './food-staples.js';
 import {blankDailyFoodCsv,previewDailyFoodCsv,applyDailyFoodCsv} from './food-diary-csv.js';
-import {readCsvBatch,previewFoodBatch} from './batch-import.js';
+import {laterDatesNote,readCsvBatch,previewFoodBatch} from './batch-import.js';
 const $=id=>document.getElementById(id);
 const number=value=>Number(value).toLocaleString('en-SG',{maximumFractionDigits:1});
 const numeric=value=>value===''?null:Number(value);
@@ -55,6 +55,11 @@ export function initFoodDiary(storage=localStorage){
       ' new, '+preview.updates.length+' corrected, '+preview.skipped.length+
       ' unchanged. Nothing has been saved yet.';
     host.append(count);
+    const later=laterDatesNote([...preview.add,...preview.updates.map(item=>item.after)],localDate());
+    if(later){
+      const note=document.createElement('p');note.className='notice warn';note.id='fd-csv-later';note.textContent=later;
+      host.append(note);
+    }
     const batch = preview.files && preview.files.length > 1;
     if(batch){
       const files=document.createElement('ul');
@@ -106,8 +111,10 @@ export function initFoodDiary(storage=localStorage){
       const apply=button(label,()=>{
         try{
           if(batch&&!ack.checked)throw Error('Save and acknowledge a Food Diary backup before importing multiple files.');
-          if(batch&&!preview.updates.length&&!confirm('Import '+preview.add.length+' new food entries from the reviewed batch?'))return;
-          if(preview.updates.length&&!confirm('Add '+preview.add.length+' new and correct '+preview.updates.length+
+          const start=later&&later+'\n\n';
+          if(batch&&!preview.updates.length&&!confirm(start+'Import '+preview.add.length+' new food entries from the reviewed batch?'))return;
+          if(!batch&&later&&!preview.updates.length&&!confirm(start+'Import '+preview.add.length+' food entries?'))return;
+          if(preview.updates.length&&!confirm(start+'Add '+preview.add.length+' new and correct '+preview.updates.length+
               ' previously CSV-imported food(s) for '+dateSummary+'?'))return;
           // Recheck AFTER the modal: another tab may have changed localStorage.
           if(storage.getItem(FOOD_KEY)!==snapshot){
@@ -348,7 +355,7 @@ export function initFoodDiary(storage=localStorage){
     syncStored();
     try{
       if(file.size>4000000)throw Error('Food Diary backup must be under 4 MB.');
-      const imported=emptyOnlyRestore(diary,JSON.parse(await file.text()));
+      const imported=emptyOnlyRestore(diary,readDiaryText(await file.text()));
       if(!confirm('Restore '+imported.entries.length+' entries into the empty Food Diary? Existing workouts will not be changed.'))return;
       persist(imported);undo=null;render();inform('Diary restored from backup.');
     }catch(error){inform(error.message,true);}

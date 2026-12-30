@@ -1721,6 +1721,14 @@ def check_batch_csv(context, base, errors):
     upload.set_input_files([a, b])
     expect(preview).to_contain_text("All rows already match saved entries")
     assert get_store(page, FOOD_KEY) == saved_food
+    # A day after today is named, and needs a yes.
+    upload.set_input_files([file("later.csv", header + "2099-01-01,Synthetic later meal,meal,1,100,5,10,3\n")])
+    expect(page.locator("#fd-csv-later")).to_contain_text("1 date is after today: 2099-01-01")
+    asked = []
+    page.once("dialog", lambda dialog: (asked.append(dialog.message), dialog.dismiss()))
+    preview.get_by_role("button", name="Import 1 food entries").click()
+    assert "2099-01-01" in asked[0] and get_store(page, FOOD_KEY) == saved_food
+    preview.get_by_role("button", name="Cancel CSV preview").click()
     assert get_store(page, WORKOUT_KEY) == saved
     page.close()
 
@@ -1789,8 +1797,11 @@ def check_food_csv(context, base, errors):
     expect(preview).to_contain_text("2 dates (2030-01-01 to 2030-01-02)")
     assert_absent(page)
     select_day(page, "2030-01-02")
+    asked = []
+    page.once("dialog", lambda dialog: (asked.append(dialog.message), dialog.accept()))  # Both days are after today.
     preview.get_by_role("button", name="Import 2 food entries").click()
     expect(page.locator("#fd-total-kcal")).to_have_text("300 kcal")
+    assert "2 dates are after today: 2030-01-01, 2030-01-02" in asked[0], asked
     select_day(page, "2030-01-01")
     expect(page.locator("#fd-total-kcal")).to_have_text("220 kcal")
     saved = get_store(page, FOOD_KEY)

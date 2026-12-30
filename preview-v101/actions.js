@@ -40,7 +40,7 @@ import { FOOD_KEY } from './food-diary-core.js';
 import { activeExercises, expectedSetCount, setActiveSets } from './active-sets.js';
 import { recordExerciseClearance, revokeExerciseClearance } from './exercise-clearance.js';
 import { addExerciseEquivalence, removeExerciseEquivalence, linkCandidates } from './exercise-equivalence.js';
-import { readCsvBatch, previewWorkoutBatch } from './batch-import.js';
+import { laterDatesNote, readCsvBatch, previewWorkoutBatch } from './batch-import.js';
 import { applyCompletedCsv, blankCompletedCsv } from './completed-workout-csv.js';
 import { verifyLocalSnapshot, inspectBackupFileText } from './recovery-check.js';
 import {
@@ -71,7 +71,7 @@ import {
   weekdayOf,
   calendarICS,
   validateBackup,
-  validateImport,
+  readBackupText,
   intRange,
   RECOVERY_UL_CSV,
   UNIFIED_UL_CSV
@@ -905,7 +905,7 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
     if (!file || file.size > 8_000_000) throw Error('Choose a JSON backup smaller than 8 MB.');
     if (!/\.json$/i.test(file.name)) throw Error('Choose a .json FitnessPilot backup.');
     pendingBackup = null;
-    pendingBackup = validateImport(JSON.parse(await file.text()));
+    pendingBackup = readBackupText(await file.text());
     render();
     toast('Backup preview ready. No records replaced.');
   }
@@ -1512,9 +1512,11 @@ export function createActions({ render: draw, today, isPTReview, sync: startSync
           renderKeepingSet();
           throw Error('Workout history changed since CSV preview. Choose the CSV again and recheck.');
         }
+        const later = laterDatesNote(pendingCompletedCsv.add, today());
         if (
           !confirm(
-            'Add ' +
+            (later && later + '\n\n') +
+              'Add ' +
               pendingCompletedCsv.add.length +
               ' actual completed sets to your saved history? No existing sets will be replaced.'
           )

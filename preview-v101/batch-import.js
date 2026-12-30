@@ -2,6 +2,14 @@ import {previewCompletedCsv} from './completed-workout-csv.js';
 import {previewDailyFoodCsv} from './food-diary-csv.js';
 import {FOOD_LIMIT} from './food-diary-core.js';
 
+// Rows for a day that has not come are allowed, but are usually a typing mistake in the year.
+export function laterDatesNote(rows, today) {
+  const dates = [...new Set(rows.map(row => row.date).filter(date => date > today))].sort(), one = dates.length === 1;
+  if (!dates.length) return '';
+  return `${dates.length} ${one ? 'date is' : 'dates are'} after today: ${dates.slice(0, 3).join(', ')}${
+    dates.length > 3 ? ` and ${dates.length - 3} more` : ''}. Check ${one ? 'it' : 'them'} before you import.`;
+}
+
 const MAX_FILES = 20;
 const limits = {workout: 1_000_000, food: 100_000};
 
