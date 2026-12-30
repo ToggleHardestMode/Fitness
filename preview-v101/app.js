@@ -1,3 +1,4 @@
+import { requiresPtReview } from './exercise-clearance.js';
 import { createActions } from './actions.js';
 import { dateKey } from './core.js';
 import { dailyView } from './daily-view.js';
@@ -63,7 +64,7 @@ function rangeSummary(exercise) {
     : `${exercise.min}–${exercise.max}`;
 }
 function isPTReview(t) {
-  return !!t?.requiresClinicalReview || !!t?.name?.includes('[PT Review]');
+  return requiresPtReview(t);
 }
 
 const views = new Map([

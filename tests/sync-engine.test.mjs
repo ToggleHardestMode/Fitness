@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { STORAGE_KEY, emptyState } from '../preview-v101/core.js';
+import { removeSets } from '../preview-v101/undo-set.js';
 import { localRecords } from '../preview-v101/sync-engine.js';
 import { SyncError, syncServer } from '../preview-v101/sync-server.js';
 import { clearance, equal, set, start, symptom, workout } from './support/sync-devices.mjs';
@@ -289,4 +290,14 @@ test('requests carry no record details in the address, and every failure has a p
   reply = Error('no network');
   await assert.rejects(server.state(), code('offline'));
   await assert.rejects(syncServer({ url: '', key: '', token: async () => null }).state(), code('signin'));
+});
+
+test('removing one of two sets that share an ID leaves the other one on both devices', async () => {
+  const twin = { id: 'synthetic-twin' };
+  const { phone, pc } = await pair({ logs: [set(1, { ...twin, date: '2026-12-27' }), set(1, { ...twin, date: '2026-12-28' })] });
+  phone.state = removeSets(phone.state, phone.state.logs.filter(log => log.date === '2026-12-28'));
+  await phone.engine.sync();
+  await pc.engine.sync();
+  equal(phone, pc);
+  assert.deepEqual(pc.state.logs.map(log => log.date), ['2026-12-27']);
 });

@@ -3,15 +3,13 @@ export const STRENGTH_RULE_VERSION = "strength-v1";
 import { linkedSources } from "./exercise-equivalence.js";
 import { exerciseStep } from "./progression-steps.js";
 import { expectedSetCount } from "./active-sets.js";
-import { activeClearance } from "./exercise-clearance.js";
+import { activeClearance, requiresPtReview } from "./exercise-clearance.js";
 import { openWeakness, SERIOUS_CHANGES } from "./symptom-journal.js";
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const isWorking = row => row && row.isWarmup !== true && row.kind !== "warmup";
 const isValid = row => isWorking(row) && DATE.test(row.date) &&
   Number.isFinite(row.kg) && row.kg >= 0 && row.kg <= 500 &&
   Number.isInteger(row.reps) && row.reps >= 1 && row.reps <= 100;
-const ptReview = (template, exercise) =>
-  Boolean(template.requiresClinicalReview || template.name.includes("[PT Review]") || /\[PT\]/i.test(exercise.name));
 export const isConcern = row => row.severity !== 0 || row.tingling !== false ||
   row.numbness !== false || row.location !== "none" || row.functionChange !== "none";
 
@@ -27,7 +25,7 @@ const NOT_UPPER = new RegExp("\\b(deadlifts?|rdls?|romanian|good mornings?|squat
   "hamstrings?|back extensions?|hyperextensions?|rack pulls?|swings?|cleans?|snatch(es)?|carry|carries)\\b", "i");
 const upperBody = exercise => UPPER.test(String(exercise.muscle ?? "").trim()) && !NOT_UPPER.test(String(exercise.name ?? ""));
 const pauses = (row, template, exercise) => isConcern(row) && (row.templateId != null ||
-  WHOLE_BODY.includes(row.functionChange) || ptReview(template, exercise) || !upperBody(exercise));
+  WHOLE_BODY.includes(row.functionChange) || requiresPtReview(template, exercise) || !upperBody(exercise));
 // Used only once openWeakness finds nothing open: the settled weakness no longer counts, but anything else in the entry still does.
 const settledRow = row => SERIOUS_CHANGES.includes(row.functionChange) ? {...row, functionChange:"none"} : row;
 const daysBetween = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
@@ -128,7 +126,7 @@ function nextPlan(state, {templateId, exerciseIndex, date}) {
   const latest = sessions.at(-1) || null;
   const base = {version:STRENGTH_RULE_VERSION, status:"review", targets:[],
     reason:"", priorDate:latest?.date || null, sampleSessions:sessions.length};
-  if (ptReview(template, exercise) && !activeClearance(state, templateId, exerciseIndex, date)) return {...base, status:"pt-review",
+  if (requiresPtReview(template, exercise) && !activeClearance(state, templateId, exerciseIndex, date)) return {...base, status:"pt-review",
     reason:"[PT Review]: previous sets are reference only. No loading recommendation."};
   if (exercise.repUnit === "seconds_per_side") return {...base, status:"timed",
     reason:"Timed holds use seconds/side and cannot receive a kilogram progression target."};

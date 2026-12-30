@@ -1,4 +1,5 @@
 // "Can I add a set?" checks one V10.4 lift against the plan's own limits. Only the owner's confirmed tap changes the plan.
+import { requiresPtReview } from './exercise-clearance.js';
 import { DAYS, addDays } from './core.js';
 import { esc } from './html.js';
 import { expectedSetCount, setActiveSets } from './active-sets.js';
@@ -17,7 +18,7 @@ export function addSetLifts(state) {
   if (!planLimits(state)) return null;
   return state.templates.flatMap(t => {
     const on = Object.keys(state.assignments).filter(day => state.assignments[day] === t.id).map(Number);
-    if (!on.length || t.requiresClinicalReview) return [];
+    if (!on.length || requiresPtReview(t)) return [];
     return mappedMoves(t).map((move, index) => ({key:t.id + '|' + index, templateId:t.id, name:move.name, move, days:on,
       now:expectedSetCount(state, t.id, index), saved:t.exercises[index].sets}));
   });
