@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { SQUISH_SOUND_URL } from '../ro-sound-data.js';
+import { SQUISH_SOUND_URL } from '../archive/root-app/ro-sound-data.js';
 
 class EventSink {
   listeners = new Map();
@@ -33,7 +33,7 @@ class FakeAudio {
 globalThis.document = doc;
 globalThis.window = win;
 globalThis.Audio = FakeAudio;
-const { initRoFeedback, isRoSoundEnabled } = await import('../ro-feedback.js');
+const { initRoFeedback, isRoSoundEnabled } = await import('../archive/root-app/ro-feedback.js');
 initRoFeedback();
 const original = doc.listeners.get('click').length;
 initRoFeedback();

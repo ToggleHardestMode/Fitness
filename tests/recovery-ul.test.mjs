@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RECOVERY_UL_CSV, parseWorkouts, addWorkouts, emptyState, validateBackup } from '../core.js';
+import { RECOVERY_UL_CSV, parseWorkouts, addWorkouts, emptyState, validateBackup } from '../archive/root-app/core.js';
 
 test('latest user plan has the original four weekdays and 30 exercise rows', () => {
   const templates=parseWorkouts(RECOVERY_UL_CSV);

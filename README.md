@@ -5,10 +5,10 @@ FitnessPilot is a local-first workout planner, training log and food diary that 
 ## Open the app
 
 - [Current preview](https://togglehardestmode.github.io/Fitness/preview-v101/) — see the banner for its actual version.
-- [Production (older, separate app)](https://togglehardestmode.github.io/Fitness/).
+- [Old address](https://togglehardestmode.github.io/Fitness/) — links to the app and downloads records saved by the retired root app.
 - [Roadmap](ROADMAP.md) · [Release history](CHANGELOG.md) · [Preview notes](preview-v101/README.md).
 
-The two editions keep separate workout stores. A Safari tab and an installed home-screen app may also keep different local data.
+A Safari tab and an installed home-screen app may also keep different local data.
 
 ## Install and log
 
@@ -26,7 +26,7 @@ The two editions keep separate workout stores. A Safari tab and an installed hom
 
 ## Development
 
-The preview app lives in `preview-v101/` (a historical folder name, **not** its current version). The root app is separate and remains in production. Serve the repository over HTTP, not by opening HTML files directly.
+The preview app lives in `preview-v101/` (a historical folder name, **not** its current version). The old root app is retired: the root page links to the app and can download old records, and the old files are in `archive/root-app/`. Serve the repository over HTTP, not by opening HTML files directly.
 
 Requires Node.js 22 for the checks. The app itself is static HTML, CSS and JavaScript.
 

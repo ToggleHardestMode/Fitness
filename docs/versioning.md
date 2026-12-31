@@ -1,6 +1,6 @@
 # FitnessPilot version checkpoints (Git tags)
 
-FitnessPilot keeps **one** active preview source tree in `preview-v101/`. That folder name is historical, not a release number. The production app is separate at the repository root. Do **not** duplicate the preview folder for every version or change the app's browser storage keys.
+FitnessPilot keeps **one** active preview source tree in `preview-v101/`. That folder name is historical, not a release number. The old root app is retired and archived in `archive/root-app/`. Do **not** duplicate the preview folder for every version or change the app's browser storage keys.
 
 A Git tag fixes a **source commit**, not a copy of the user's locally stored workouts or Food Diary. GitHub Pages still serves its configured source; creating a tag does not promote preview to production.
 

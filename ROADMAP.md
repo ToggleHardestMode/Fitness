@@ -90,7 +90,7 @@ Starts after step 1.4 and after the owner's iPhone session (findings from it go 
 
 | Step | ID | Work | Done when | Needs | Status |
 |---|---|---|---|---|---|
-| 5.1 | B101, B123 | Root `index.html` becomes a short page linking to `preview-v101/`; old root app files move to `archive/root-app/`. The preview URL, storage keys and cache scope do not change. These are production files: the agent lists them and asks, and makes no branch or commit before the owner's explicit production approval. Follow the release gates in `docs/decisions/2026-11-05-roadmap-owner-decisions.md`. | Gate list ticked or marked not applicable in the pull request. | Owner decision D3, production approval, O1–O9 passed | Blocked |
+| 5.1 | B101, B123 | Root `index.html` becomes a short page linking to `preview-v101/`; old root app files move to `archive/root-app/`. The preview URL, storage keys and cache scope do not change. These are production files: the agent lists them and asks, and makes no branch or commit before the owner's explicit production approval. Follow the release gates in `docs/decisions/2026-11-05-roadmap-owner-decisions.md`. | Gate list ticked or marked not applicable in the pull request. | Owner decision D3, production approval, O1–O9 passed (file list approved 2026-12-27; do not merge before the iPhone checks) | PR #214 |
 
 ## Owner checklist
 
@@ -120,7 +120,7 @@ Write the date and pass/fail for each step under "Device log" below.
 |---|---|---|
 | D1 | Should a general symptom entry block progression for every exercise that day, or only lower-body and PT-review ones? (B116) **Answered 2026-12-27: not every exercise.** | 4.7 |
 | D2 | What do you use for pulldowns: cable/plates in kg, or a band? (B113) **Answered 2026-12-27: kg.** | 4.6 |
-| D3 | Retire the old root app in favour of the preview? (B101) **Answered 2026-12-27: yes; the file list still needs approval.** | 5.1 |
+| D3 | Retire the old root app in favour of the preview? (B101) **Answered 2026-12-27: yes, and the file list is approved.** | 5.1 |
 | D4 | Cosmetics freeze (B089–B091): keep frozen, or pick a review date? | nothing |
 
 ### Device log

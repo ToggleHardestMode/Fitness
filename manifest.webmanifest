@@ -1,11 +1,11 @@
 {
   "id": "./",
-  "name": "FitnessPilot Training",
-  "short_name": "FitnessPilot",
-  "description": "Private workouts, progress, and weekly training planner",
+  "name": "FitnessPilot (old address)",
+  "short_name": "FitnessPilot old",
+  "description": "FitnessPilot has moved. This page links to the current app.",
   "start_url": "./",
   "scope": "./",
-  "display": "standalone",
+  "display": "browser",
   "background_color": "#101827",
   "theme_color": "#101827",
   "icons": [{"src":"./assets/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]

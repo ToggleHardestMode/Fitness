@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyState, STARTER_CSV, UNIFIED_UL_CSV, parseWorkouts, addWorkouts, recordSets, validateBackup } from '../core.js';
+import { emptyState, STARTER_CSV, UNIFIED_UL_CSV, parseWorkouts, addWorkouts, recordSets, validateBackup } from '../archive/root-app/core.js';
 
 const freshIds = prefix => { let n=0;return ()=>prefix+(++n); };
 const workouts = () => parseWorkouts(UNIFIED_UL_CSV);

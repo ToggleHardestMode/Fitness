@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseWorkouts, addWorkouts, emptyState, validateBackup } from '../core.js';
+import { parseWorkouts, addWorkouts, emptyState, validateBackup } from '../archive/root-app/core.js';
 
 const source = () => readFileSync(new URL('../templates/V10.2_Home_FitnessPilot_Import.csv', import.meta.url), 'utf8');
 test('V10.2 Home keeps 24 entries, four days and 62 prescribed sets', () => {
